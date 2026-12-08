@@ -7,6 +7,22 @@
 - **Change every** can be set to 0 minutes (shown as Never) to switch
   automatic changes off. The images then change only with Next, Next
   Individual or Next Spanned.
+- **Monitors** setting: the connected monitors, drawn as they are
+  arranged, ticked where this wallpaper is shown. Plasma sets the
+  wallpaper type per monitor and the dialog only for its own; Apply now
+  sets it on the ticked monitors, and Plasma's Image wallpaper on the ones
+  you untick.
+
+### Changed
+
+- Spanned images stretch across the monitors that show this wallpaper,
+  not across every connected monitor.
+- Monitor sizes are shown and corrected on each monitor in
+  **Monitors**, which replaces the Monitor Sizes button.
+- The Context Menu button is now the **Desktop menu** row at the end of
+  the settings, and lists the entries shown.
+- **Individual images** is now called **Positioning**, as in the built-in
+  Slideshow, and comes before the spanned-image settings.
 
 ## 1.1.0 (2026-11-11)
 

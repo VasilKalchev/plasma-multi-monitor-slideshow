@@ -241,7 +241,7 @@ WallpaperItem {
             }
             return list;
         }
-        var screens = Qt.application.screens;
+        var screens = SpanState.screens;
         var names = [];
         for (var i = 0; i < screens.length; i++) {
             if (screens[i].name !== "" && names.indexOf(screens[i].name) === -1) {
@@ -558,7 +558,8 @@ WallpaperItem {
     // -- keeping geometry current --
     // Geometry is computed when an image loads, not bound, so it has to be
     // refreshed by hand whenever something it depends on changes: this
-    // screen's own size, or any screen's position, size or pixel density.
+    // screen's own size, or any screen's position, size or pixel density,
+    // or which screens run the wallpaper.
     // Without this, a display that appears for a moment (a TV being turned
     // on) left a screen drawing its image at a stale size - Plasma briefly
     // resizes or rebuilds the wallpaper views, and the size taken during
@@ -566,7 +567,7 @@ WallpaperItem {
     // changes (a TV powering on can flip the layout back and forth for a
     // while) settles into one recompute against the final layout.
     readonly property string screenLayout: {
-        var screens = Qt.application.screens;
+        var screens = SpanState.screens;
         var parts = [];
         for (var i = 0; i < screens.length; i++) {
             var s = screens[i];
@@ -584,13 +585,35 @@ WallpaperItem {
 
     // -- cross-screen spanning geometry --
     readonly property string myScreenName: Screen.name
+    // The name this screen is counted under in SpanState.screens; null
+    // until it is.
+    property var shownOnName: null
+    function countScreen() {
+        if (shownOnName !== myScreenName) {
+            if (shownOnName !== null) {
+                SpanState.shownOn(shownOnName, false);
+            }
+            shownOnName = myScreenName;
+            SpanState.shownOn(shownOnName, true);
+        }
+    }
+    // Deferred: the name is first read while a binding that depends on
+    // SpanState.screens (currentSource) is being worked out, and counting
+    // the screen then made that binding a loop. A fresh closure per
+    // screen: callLater merges calls to the same function.
+    onMyScreenNameChanged: Qt.callLater(function () { root.countScreen(); })
+    Component.onDestruction: {
+        if (shownOnName !== null) {
+            SpanState.shownOn(shownOnName, false);
+        }
+    }
     readonly property real myVX: Screen.virtualX
     readonly property real myVY: Screen.virtualY
 
     // All span geometry is worked out on a shared "desk" (see desk.js),
     // plus which screen on it is this one.
     function deskLayout() {
-        var desk = Desk.layout(Qt.application.screens, root.matchPhysicalSize, root.monitorSizes);
+        var desk = Desk.layout(SpanState.screens, root.matchPhysicalSize, root.monitorSizes);
         // Find this screen by connector name first (a mirrored screen is one
         // of the names of the entry it shares): while the layout is
         // changing, this item's own position can lag behind the screen list,
@@ -611,7 +634,7 @@ WallpaperItem {
     // screens at the same position (mirrors) once, like
     // SpanState.screenCount.
     function myScreenIndex() {
-        var screens = Qt.application.screens;
+        var screens = SpanState.screens;
         var mx = root.myVX, my = root.myVY;
         for (var i = 0; i < screens.length; i++) {
             if (root.myScreenName !== "" && screens[i].name === root.myScreenName) {
@@ -702,6 +725,7 @@ WallpaperItem {
     }
 
     Component.onCompleted: {
+        countScreen();
         root.loading = !nothingToShow;
         SpanState.logDesk(deskLayout());
         syncConfig();

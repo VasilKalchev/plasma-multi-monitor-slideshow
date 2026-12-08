@@ -27,6 +27,8 @@ ColumnLayout {
 
     property string folder: ""
     property bool isSpan: false
+    // The screens a spanned image stretches over.
+    property var screens: Qt.application.screens
     // SlideshowOrder. Random shows the images shuffled: a new shuffle for
     // each folder and each change to it, not the slideshow's own sequence.
     property int order: 0
@@ -87,7 +89,7 @@ ColumnLayout {
             return Screen.height > 0 ? Screen.width / Screen.height : 16 / 9;
         }
         // Mirrored screens are one place in the row (see desk.js).
-        var row = Desk.layout(Qt.application.screens, false, {}).list;
+        var row = Desk.layout(root.screens, false, {}).list;
         var w = 0, h = 0;
         for (var i = 0; i < row.length; i++) {
             w += row[i].w;

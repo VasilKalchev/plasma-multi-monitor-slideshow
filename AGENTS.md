@@ -129,6 +129,11 @@ script refuses to replace a folder that is a git checkout.
   instead (this also notices a drive with the folders mounted after
   login). A screen still scanning for the same settings doesn't restart
   its scan on a tick, so a slow folder can finish.
+- **The settings dialog has its own QML engine**, so `config.qml` sees
+  a separate `SpanState` (a different `baseSeed`), not the wallpapers'
+  one. What the page needs to know about the running wallpapers it asks
+  the shell for over D-Bus (`evaluateScript` through `dbus-send` and the
+  executable engine), as the **Monitors** ticks do.
 - **`property var` arrays** don't reliably notify on in-place mutation
   (`.push()`, `.shift()`, index assignment). Always assign a new array
   (`.slice()` and modify the copy).

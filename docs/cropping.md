@@ -59,8 +59,9 @@ Where each monitor goes on the desk follows Display Configuration:
 
 The pixel sizes come from Qt's `pixelDensity`, which comes from the size
 the monitor reports (its EDID). If a monitor reports a wrong size, enter
-the right diagonal under **Monitor Sizes…** in the settings; the plugin
-then works out its pixel size from that and its resolution. With **Same
+the right diagonal by clicking its size under **Monitors** in the
+settings; the plugin then works out its pixel size from that and its
+resolution. With **Same
 physical size on every monitor** off, every `f` is 1.
 
 With identical monitors every `f` is 1 and the desk is just the pixel

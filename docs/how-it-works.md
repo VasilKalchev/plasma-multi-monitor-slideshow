@@ -82,7 +82,7 @@ So a slow image never fades in a blank frame, a spanned image never
 jumps into place after it appears, and changing images never flashes
 black. The layer that faded out then lets go of its image.
 
-Individual images fill their screen the way the **Individual images**
+Individual images fill their screen the way the **Positioning**
 setting says. By default they are scaled to cover it, with the overflow
 cut evenly from both sides. A mode that can leave part of the screen free
 (**Scaled, Keep Proportions** and **Centered**) gets a backdrop inside the
@@ -93,12 +93,14 @@ The layer fades in once the backdrop is decoded too.
 A spanned image has to line up across screens, so every screen works out
 the same layout and then draws only its own part:
 
-1. **The desk.** The screens are laid out as they physically sit next to
-   each other, measured in pixels of the largest screen. Mirrored screens
+1. **The desk.** The screens that show the wallpaper (see
+   [Which monitors show it](#which-monitors-show-it)) are laid out as
+   they physically sit next to each other, measured in pixels of the
+   largest screen. Mirrored screens
    (at the same position) are one place on the desk. A screen with
    bigger pixels takes more room on the desk than its pixel count suggests.
    The pixel sizes come from the sizes the monitors report, or from the
-   user's corrections in **Monitor Sizes…** (kept per make and model, or
+   user's corrections under **Monitors** (kept per make and model, or
    per connector for a monitor that reports neither, in `MonitorSizes`).
    Vertical alignment follows Display Configuration: a screen aligned to
    the top of the largest one stays aligned to its top.
@@ -131,6 +133,33 @@ A running wallpaper doesn't always get notified when the dialog saves, so
 settings are read again at every image change. **Next** applies
 them right away.
 
+## Which monitors show it
+
+The wallpaper type is per screen too, and only a screen that runs the
+plugin takes part. Each screen's wallpaper adds its connector name to
+`SpanState`, and `SpanState.screens` is the screens that did (all of
+them until one has). The desk, the screen count for individual turns and
+each screen's place in the row come from it, so a spanned image
+stretches across the screens that show it, and a screen switched to
+another wallpaper drops out within the geometry refresh's 1.5 seconds.
+
+The settings page draws the connected monitors under **Monitors**, as
+they are arranged, with a tick next to each name; the dialog's own is
+highlighted and has none. While it is open in the desktop's
+dialog, it asks the shell every 3 seconds,
+through Plasma's scripting interface (`evaluateScript` over D-Bus, run
+with `dbus-send`), which of the current activity's connected monitors
+use the plugin, as `[desktop id, uses it, "x,y"]` for each. Monitors are
+matched to screens by position. The dialog's own desktop
+(`Plasmoid.id`) is always ticked and can't be unticked: the dialog sets
+the plugin there on Apply anyway. Ticks wait for Apply: Plasma calls the
+page's `saveConfig()`, which sets the plugin on the newly ticked
+monitors and `org.kde.image` on the newly unticked ones that ran it, with
+the same interface. A monitor switched over picks up the settings as
+above. The page can't ask `SpanState` instead: the dialog runs in a QML
+engine of its own, with its own copy of the singleton. Its notes and
+the thumbnails' shape follow the ticks.
+
 ## The settings page
 
 The page lists the individual and spanning folders on the left, and a
@@ -149,8 +178,8 @@ find the spanned-image settings that make no difference for the
 connected monitors: **Same physical size on every monitor** when all
 monitors have the same pixel size, **Always center on the bezel between
 the monitors** when the middle join is already the middle of the monitors.
-Those are grayed out, with the reason below them. **Monitor Sizes…** shows
-each monitor's reported size and saves a correction as
+Those are grayed out, with the reason below them. **Monitors** shows
+each monitor's size on it, and clicking that saves a correction as
 `<make> <model>=<inches>` in `MonitorSizes` (`<connector>=<inches>` for a
 monitor that doesn't report its make and model).
 

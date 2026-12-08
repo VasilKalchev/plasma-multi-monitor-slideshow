@@ -61,8 +61,37 @@ QtObject {
     property int _turnsScreens: -1
     property var _sortKeys: ({})     // url -> { name: lowercase file name, time: ms, url }
 
+    // The screens that run the wallpaper: Plasma keeps a wallpaper type
+    // for each monitor, and a spanned image stretches over the monitors
+    // that show it, not over all of them. Every screen's wallpaper adds
+    // its connector name here (see main.qml); _shownOn counts them, as a
+    // screen's old wallpaper can outlive the new one for a moment. All
+    // screens until one has.
+    property var _shownOn: ({})
+    function shownOn(name, shown) {
+        if (!name) {
+            return;
+        }
+        var counts = Object.assign({}, _shownOn);
+        counts[name] = (counts[name] || 0) + (shown ? 1 : -1);
+        if (counts[name] <= 0) {
+            delete counts[name];
+        }
+        _shownOn = counts;
+    }
+    readonly property var screens: {
+        var all = Qt.application.screens;
+        var list = [];
+        for (var i = 0; i < all.length; i++) {
+            if (_shownOn[all[i].name]) {
+                list.push(all[i]);
+            }
+        }
+        return list.length > 0 ? list : all;
+    }
+
     // Screens at distinct positions; mirrored screens show the same image.
-    readonly property int screenCount: Math.max(1, Desk.screenCount(Qt.application.screens))
+    readonly property int screenCount: Math.max(1, Desk.screenCount(screens))
 
     // -- deterministic seeded PRNG (mulberry32) --
     function mulberry32(seed) {
