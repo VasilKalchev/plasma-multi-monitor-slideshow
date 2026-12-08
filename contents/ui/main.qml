@@ -332,6 +332,34 @@ WallpaperItem {
         }
     }
 
+    // -- the same actions from a command (contents/next.sh) --
+    // The script writes "<action> <time>" to the Command setting of one
+    // desktop running the plugin; Plasma passes the change to that
+    // desktop's wallpaper, which advances the slideshow every screen
+    // shares. The stored value also arrives as a change when the
+    // wallpaper starts, so a command older than the wallpaper is ignored.
+    // Not in sharedKeys: copying it to the other screens would advance
+    // once per screen.
+    readonly property real createdAt: Date.now()
+    readonly property string command: cfg.Command || ""
+    onCommandChanged: {
+        var parts = command.split(" ");
+        var action = parts[0];
+        if (!(Number(parts[1]) > createdAt)) {
+            return;
+        }
+        if (action === "next") {
+            SpanState.advance();
+        } else if (action === "individual") {
+            SpanState.advanceToSingle();
+        } else if (action === "spanned") {
+            SpanState.advanceToSpan();
+        } else {
+            return;
+        }
+        SpanState.restartTimer();
+    }
+
     // -- folder scanning: flat, one level deep --
     // One FolderListModel per folder, created by the Instantiator below with
     // its `folder` bound at construction, and torn down once every folder

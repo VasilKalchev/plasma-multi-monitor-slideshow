@@ -12,6 +12,8 @@
   wallpaper type per monitor and the dialog only for its own; Apply now
   sets it on the ticked monitors, and Plasma's Image wallpaper on the ones
   you untick.
+- `contents/next.sh` runs Next, Next Individual or Next Spanned from a
+  command, so they can be put on keyboard shortcuts.
 
 ### Changed
 

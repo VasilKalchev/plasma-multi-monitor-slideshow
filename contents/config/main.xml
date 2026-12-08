@@ -54,6 +54,10 @@
       <label>When the settings were last edited (ms since the epoch); the newest settings are shared by every screen</label>
       <default></default>
     </entry>
+    <entry name="Command" type="String">
+      <label>Written by contents/next.sh: "next", "individual" or "spanned" and the time; each change runs that action once</label>
+      <default></default>
+    </entry>
     <entry name="ShowWallpaperHeader" type="Bool">
       <label>Show the "Wallpaper" context menu separator label</label>
       <default>false</default>

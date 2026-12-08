@@ -107,7 +107,8 @@ script refuses to replace a folder that is a git checkout.
   `cfg_<Name>` and `cfg_<Name>Default` property in `config.qml`, call
   `stamp()` when edited, and be listed in `sharedKeys` in `main.qml`, or it
   won't be shared across screens (see "One set of settings" in
-  how-it-works.md).
+  how-it-works.md). `Command`, written by `contents/next.sh`, is the
+  exception: shared, it would run once per screen.
 - **Translations domain**: every `i18nd()` uses
   `"plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"`.
 - **FolderListModel** must get its `folder` at construction (an

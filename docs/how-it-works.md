@@ -19,6 +19,7 @@ together. [cropping.md](cropping.md) covers the placement math in detail.
 | `contents/ui/config.qml` | The settings page. |
 | `contents/ui/FolderListSection.qml` | One folder list on the settings page. |
 | `contents/ui/FolderImages.qml` | The thumbnail grid on the settings page. |
+| `contents/next.sh` | Runs Next, Next Individual or Next Spanned from a command. |
 | `utils/kwin-layout-keeper.py` | A separate helper for KWin's saved monitor layouts (see the README). |
 | `utils/deploy.sh` | Installs the plugin from a clone into Plasma's wallpaper folder and restarts the shell. |
 | `utils/span-test-5120x1440.png`, `utils/make-span-test.sh` | A test image for checking spanned images on two 16:9 monitors, and the script that makes it. |
@@ -190,3 +191,16 @@ Image, Next, Next Individual and Next Spanned, plus an optional
 grayed-out "Wallpaper" label. A real submenu isn't available to QML
 wallpaper plugins, so the label stands in as a heading. Each entry can be
 hidden in the settings.
+
+`contents/next.sh` runs the Next entries from outside. Plasma's
+scripting can't trigger a wallpaper's menu entries, but it can change
+its settings, and a running wallpaper hears about the change at once.
+So the script asks the shell (`evaluateScript` over D-Bus) to write
+`next`, `individual` or `spanned` and the time to the `Command`
+setting of one desktop that runs the plugin, and that desktop's
+wallpaper runs the action. The slideshow is shared, so every monitor
+follows. Nothing polls: the wallpaper only reacts to the change. The
+stored value also arrives as a change when the wallpaper starts, so a
+command older than the wallpaper is ignored. `Command` is left out of
+the shared settings, which would copy it to every screen and advance
+once per screen.

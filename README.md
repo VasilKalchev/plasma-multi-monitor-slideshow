@@ -39,7 +39,8 @@ the same moment.
   tickboxes, a thumbnail grid of each folder, and a tooltip on every
   setting.
 - **Desktop right-click menu:** Open Image, Next, Next Individual and
-  Next Spanned. Each entry can be hidden.
+  Next Spanned. Each entry can be hidden. The Next entries also work
+  from a command, for a keyboard shortcut.
 - **Settings are shared by all monitors.** Change them from any monitor.
 - **Smooth crossfades** between images, and new images in your folders
   are picked up at the next change.
@@ -200,6 +201,20 @@ To try your own monitors and images, open the
 **Open Image** and **Next** are shown by default; the others can
 be turned on under **Desktop menu**, together with a grayed-out "Wallpaper"
 label above them.
+
+### From a command or a shortcut
+
+`next.sh`, in the plugin's folder, does the same as the Next entries,
+whether they are shown in the menu or not:
+
+```sh
+sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh              # Next
+sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh individual   # Next Individual
+sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh spanned      # Next Spanned
+```
+
+To put one on a key, open System Settings → Keyboard → Shortcuts, click
+**Add New** → **Command or Script**, paste the command, and pick a key.
 
 ## Limitations
 
