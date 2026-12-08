@@ -33,7 +33,8 @@ singleton is one object that every screen sees. `SpanState` is that
 singleton. It holds:
 
 - the list of spanned images and the list of individual images;
-- a timer, and `tickCount`, which goes up by one at every image change;
+- a timer, and `tickCount`, which goes up by one at every image change
+  (an interval of 0 stops the timer, so only **Next** changes it);
 - whose turn it is: a spanned image (and which one), or individual images.
 
 When the timer fires, or someone clicks **Next**, `SpanState`
@@ -65,7 +66,8 @@ right, so no screen repeats what its neighbour just showed.
 ## Finding the images
 
 The folders are scanned when Plasma starts and again at every image
-change, so added and deleted images are picked up at the next change.
+change, so added and deleted images are picked up at the next change
+(with automatic changes off, at the next **Next**).
 Only one screen scans; the others read the result from `SpanState`. Each
 folder gets its own `FolderListModel` (Qt's folder listing), created for
 that one folder; they are all removed once every folder has reported.

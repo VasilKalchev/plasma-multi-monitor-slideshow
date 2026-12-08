@@ -110,7 +110,7 @@ Click a folder to see its images. A spanning folder shows wide previews:
 
 | Setting | What it does |
 |---|---|
-| **Change every** | How long each image stays up. |
+| **Change every** | How long each image stays up. **Never** (0 minutes) switches automatic changes off: the images change only with **Next** in the right-click menu. |
 | **Order** | **Random** shuffles all images, spanned and individual together. **A to Z**, **Z to A**, **Newest first** and **Oldest first** go through them by file name or date modified. On an individual turn, the monitors show the next images in line, left to right. |
 | **Context Menu…** | Which entries the desktop's right-click menu shows. |
 | **Same physical size on every monitor** | Scales spanned images per monitor, so they have the same real size on monitors with different pixel sizes, and lines continue straight across the bezel. |

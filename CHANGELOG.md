@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Change every** can be set to 0 minutes (shown as Never) to switch
+  automatic changes off. The images then change only with Next, Next
+  Individual or Next Spanned.
+
 ## 1.1.0 (2026-11-11)
 
 ### Added

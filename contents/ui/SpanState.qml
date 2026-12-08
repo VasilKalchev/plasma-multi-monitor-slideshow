@@ -25,6 +25,7 @@ QtObject {
 
     property var spanImages: []
     property var singleImages: []
+    // 0: no automatic changes, only Next.
     property int slideInterval: 900
 
     // Advances by one every "slideInterval" seconds (see the Timer
@@ -327,8 +328,9 @@ QtObject {
         }
         // Values the settings page can't produce (a config file edited by
         // hand): an unknown order is Random, as the page shows it, and an
-        // interval that isn't a positive number is the default. Intervals
-        // under a minute are kept; the page shows them as 1 minute.
+        // interval that isn't 0 or a positive number is the default. 0
+        // switches the timer off. Intervals under a minute are kept; the
+        // page shows them as 1 minute.
         order = sortOrder >= 1 && sortOrder <= 4 ? Math.floor(sortOrder) : 0;
         _sortKeys = sortKeys;
         if (order === 0) {
@@ -341,7 +343,7 @@ QtObject {
         spanImages = spanList;
         singleImages = singleList;
         _turnsScreens = -1;
-        slideInterval = interval >= 1 ? Math.min(Math.floor(interval), 86400) : 900;
+        slideInterval = interval === 0 ? 0 : interval >= 1 ? Math.min(Math.floor(interval), 86400) : 900;
         scanCompleted = scanClaim;
         pickCurrent();
     }
@@ -399,7 +401,8 @@ QtObject {
     // the Timer must be assigned to an explicit property instead.
     property Timer _timer: Timer {
         interval: Math.max(1, root.slideInterval) * 1000
-        running: (root.spanImages.length + root.singleImages.length) > 0
+        running: root.slideInterval > 0
+                 && (root.spanImages.length + root.singleImages.length) > 0
         repeat: true
         onTriggered: root.advance()
     }

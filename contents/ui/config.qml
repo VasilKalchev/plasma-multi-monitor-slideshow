@@ -241,13 +241,19 @@ ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
 
             QQC2.SpinBox {
-                from: 1
+                from: 0
                 to: 1440
                 editable: true
-                value: Math.max(1, Math.round(root.cfg_SlideInterval / 60))
-                textFromValue: (value, locale) => i18ndp("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "%1 minute", "%1 minutes", value)
-                valueFromText: (text, locale) => parseInt(text)
+                value: root.cfg_SlideInterval === 0 ? 0 : Math.max(1, Math.round(root.cfg_SlideInterval / 60))
+                textFromValue: (value, locale) => value === 0
+                    ? i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Never")
+                    : i18ndp("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "%1 minute", "%1 minutes", value)
+                valueFromText: (text, locale) => parseInt(text) || 0
                 onValueModified: { root.cfg_SlideInterval = value * 60; root.stamp(); }
+
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "How long each image stays up. Set it to 0 to switch automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
             }
 
             QQC2.Label {
