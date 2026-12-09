@@ -284,6 +284,8 @@ WallpaperItem {
     }
     readonly property bool similarColors: cfg.SimilarColors === true
     onSimilarColorsChanged: SpanState.matchColors = similarColors
+    readonly property int similarStrength: cfg.SimilarColorsStrength || 3
+    onSimilarStrengthChanged: SpanState.matchStrength = similarStrength
     onColorReaderChanged: readNextColor()
     Connections {
         target: SpanState
@@ -800,6 +802,7 @@ WallpaperItem {
 
     Component.onCompleted: {
         SpanState.matchColors = similarColors;
+        SpanState.matchStrength = similarStrength;
         countScreen();
         root.loading = !nothingToShow;
         SpanState.logDesk(deskLayout());

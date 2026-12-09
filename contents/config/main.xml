@@ -30,6 +30,10 @@
       <label>Random order: the individual images shown together have similar colors</label>
       <default>false</default>
     </entry>
+    <entry name="SimilarColorsStrength" type="Int">
+      <label>How closely Similar colors matches the images, 1 (slight) to 5 (strong): the grouping picks from 2, 4, 6, 9 or 12 turns ahead</label>
+      <default>3</default>
+    </entry>
     <entry name="SpanFit" type="Int">
       <label>Where spanned images that aren't full-width are centered: 0 = on all monitors together, 1 = on the join between the monitors</label>
       <default>0</default>

@@ -60,9 +60,10 @@ screen that is added in the middle of a turn is dealt a card of its own.
 The deck lives in `SpanState`, so every screen reads the same turn.
 
 **Similar colors** (Random only, with more than one screen): the deck is
-dealt in chunks of six turns (fewer for a small folder). Before a chunk is
-dealt, its cards are grouped by color: again and again, the card whose
-nearest cards are the nearest takes them as one turn, comparing the
+dealt in chunks of 2, 4, 6, 9 or 12 turns, by the strength slider (fewer
+for a small folder). A bigger chunk gives closer matches, but also more
+look-alike turns in a row. Before a chunk is dealt, its cards are grouped
+by color: again and again, the card whose nearest cards are the nearest takes them as one turn, comparing the
 dominant and average colors in CIE L\*a\*b\*. The turns keep the order
 of their first card in the shuffle. The colors of the next chunk are read
 while this one is dealt: one screen (the first by connector name) loads

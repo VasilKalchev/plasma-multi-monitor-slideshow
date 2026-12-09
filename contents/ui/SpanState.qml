@@ -72,6 +72,7 @@ QtObject {
     // of the next chunk are read while this one is dealt (see main.qml,
     // colorReader), and forgotten when it has been grouped.
     property bool matchColors: false
+    property int matchStrength: 3    // 1 to 5, see _turnsPerChunk()
     property var colorsWanted: []
     property var _colors: ({})       // url -> [dominant, average] as [r, g, b], or null
     // The colors of the cards of the chunk being dealt, kept for Next on
@@ -319,12 +320,15 @@ QtObject {
         return Math.min(turns * n, Math.floor(singleImages.length / 2));
     }
 
-    // How many turns a chunk of Similar colors has: 6, fewer for a small
-    // folder, so that a chunk's cards all differ. Under 2 there is
-    // nothing to choose from, and the cards are dealt as they come.
+    // How many turns a chunk of Similar colors has: 2, 4, 6, 9 or 12 by
+    // matchStrength, fewer for a small folder, so that a chunk's cards all
+    // differ. A bigger chunk gives the grouping more cards to choose from,
+    // so closer matches. Under 2 there is nothing to choose from, and the
+    // cards are dealt as they come.
     function _turnsPerChunk() {
         var n = _dealGroups().length;
-        return matchColors && n > 1 ? Math.min(6, Math.floor(singleImages.length / (4 * n))) : 0;
+        var turns = [2, 4, 6, 9, 12][Math.max(1, Math.min(5, matchStrength)) - 1];
+        return matchColors && n > 1 ? Math.min(turns, Math.floor(singleImages.length / (4 * n))) : 0;
     }
 
     // Adds a freshly shuffled deck to the stream once fewer than

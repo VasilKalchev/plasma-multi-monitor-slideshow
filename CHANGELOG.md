@@ -18,7 +18,8 @@
 - **Similar colors on the monitors** (Random order): the individual
   images shown at the same time are chosen to look alike. The next few
   images are looked at in a tiny size and grouped by color; every image is
-  still shown once per round.
+  still shown once per round. A slider next to it sets how closely they
+  match, from Slight to Strong.
 
 ### Changed
 

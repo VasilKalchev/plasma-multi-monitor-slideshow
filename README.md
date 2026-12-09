@@ -37,7 +37,8 @@ the same moment.
   modified (newest or oldest first).
 - **Similar colors on the monitors:** in random order, the individual
   images shown at the same time can be chosen to look alike, so a dark
-  forest doesn't end up next to a neon city.
+  forest doesn't end up next to a neon city. A slider sets how closely
+  they match.
 - **A settings page like the built-in Slideshow's:** folder lists with
   tickboxes, a thumbnail grid of each folder, and a tooltip on every
   setting.

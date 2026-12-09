@@ -38,6 +38,8 @@ ColumnLayout {
 
     property bool cfg_SimilarColors: false
     property bool cfg_SimilarColorsDefault: false
+    property int cfg_SimilarColorsStrength: 3
+    property int cfg_SimilarColorsStrengthDefault: 3
 
     property int cfg_SpanFit: 0
     property int cfg_SpanFitDefault: 0
@@ -642,16 +644,47 @@ ColumnLayout {
             }
         }
 
-        QQC2.CheckBox {
+        RowLayout {
             visible: root.monitors.length > 1
             enabled: root.cfg_SlideshowOrder === 0
-            text: i18nd(td, "Similar colors on the monitors")
-            checked: root.cfg_SimilarColors
-            onToggled: { root.cfg_SimilarColors = checked; root.stamp(); }
+            spacing: Kirigami.Units.smallSpacing
 
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round.")
+            QQC2.CheckBox {
+                text: i18nd(td, "Similar colors on the monitors")
+                checked: root.cfg_SimilarColors
+                onToggled: { root.cfg_SimilarColors = checked; root.stamp(); }
+
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round.")
+            }
+
+            // How many upcoming images the grouping picks from (see
+            // SpanState._turnsPerChunk()).
+            QQC2.Label {
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                enabled: root.cfg_SimilarColors
+                text: i18nd(td, "Slight")
+            }
+            QQC2.Slider {
+                id: strengthSlider
+                enabled: root.cfg_SimilarColors
+                from: 1
+                to: 5
+                stepSize: 1
+                snapMode: QQC2.Slider.SnapAlways
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                value: root.cfg_SimilarColorsStrength
+                onMoved: { root.cfg_SimilarColorsStrength = value; root.stamp(); }
+
+                QQC2.ToolTip.visible: hovered || pressed
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: i18nd(td, "How closely the images match. Stronger picks from more upcoming images, so the matches are closer, but similar-looking turns are also likelier to come one after another.")
+            }
+            QQC2.Label {
+                enabled: root.cfg_SimilarColors
+                text: i18nd(td, "Strong")
+            }
         }
 
         // The monitors drawn as they are arranged, like Display
