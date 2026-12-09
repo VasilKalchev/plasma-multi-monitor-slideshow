@@ -62,6 +62,8 @@
   that is missing, an image that can't be loaded and the monitor layout
   (`journalctl --user -u plasma-plasmashell.service`, lines starting with
   "Multi-monitor Slideshow:").
+- The settings page shows the installed version, with a **Check for
+  updates** link that asks the KDE Store for the latest one.
 
 ### Changed
 

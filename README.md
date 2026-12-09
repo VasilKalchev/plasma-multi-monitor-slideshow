@@ -128,6 +128,10 @@ Click a folder to see its images. A spanning folder shows wide previews:
 | **Always center on the bezel between the monitors** | Off by default. Full-width images are always centered on the bezel; with this on, panoramas are too, instead of on your monitors as a whole. See below. |
 | **Desktop menu** | Which entries the desktop's right-click menu shows; the button lists them. |
 
+Under the images, the page shows the installed version. The **Check for
+updates** link asks the KDE Store for the latest one; a newer one is installed
+with **Get New Plugins…**.
+
 **Order** and **Desktop menu** open these lists:
 
 ![The Order list open over the dialog: Random, A to Z, Z to A, Newest first, Oldest first](docs/images/order.png)

@@ -198,6 +198,14 @@ each monitor's size on it, and clicking that saves a correction as
 `<make> <model>=<inches>` in `MonitorSizes` (`<connector>=<inches>` for a
 monitor that doesn't report its make and model).
 
+Under the thumbnails, the page shows the `Version` of the installed
+`metadata.json`, which the page reads with `cat` through the
+executable engine (Qt's `XMLHttpRequest` doesn't read local files).
+The **Check for updates** link fetches the store's OCS API
+(`api.kde-look.org/ocs/v1/content/data/2375225`), which Get New Plugins
+reads too, and compares its `version`; nothing is fetched until the
+link is clicked.
+
 ## The accent color
 
 Plasma can take the accent color from the wallpaper. The shell works

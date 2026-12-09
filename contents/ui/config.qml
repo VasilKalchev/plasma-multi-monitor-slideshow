@@ -138,7 +138,10 @@ ColumnLayout {
     // Deferred, so both lists are loaded before the first pick.
     onCfg_SpanPathsChanged: Qt.callLater(ensureSelection)
     onCfg_SinglePathsChanged: Qt.callLater(ensureSelection)
-    Component.onCompleted: Qt.callLater(ensureSelection)
+    Component.onCompleted: {
+        Qt.callLater(ensureSelection);
+        shell.connectSource("cat '" + metadataPath.replace(/'/g, "'\\''") + "'");
+    }
 
     // -- monitor sizes --
     // The connected monitors, left to right, with the size each reports and
@@ -365,6 +368,72 @@ ColumnLayout {
             + " print(\"switched\");");
     }
 
+    // -- the version, and a newer one on the KDE Store --
+    // The installed metadata.json says which version this is. Qt's
+    // XMLHttpRequest doesn't read local files, so the page cats it through
+    // the executable engine. The check asks the store's OCS API, which Get
+    // New Plugins reads too, and only when the link is clicked.
+    readonly property string metadataPath: decodeURIComponent(
+        String(Qt.resolvedUrl("../../metadata.json")).replace(/^file:\/\//, ""))
+    readonly property string storeUrl: "https://store.kde.org/p/2375225/"
+    readonly property string storeApi: "https://api.kde-look.org/ocs/v1/content/data/2375225?format=json"
+    property string version: ""
+    property string latestVersion: ""
+    // "": not checked; "busy"; "current"; "newer"; "failed".
+    property string updateState: ""
+    property var updateRequest: null
+
+    // Whether version a is newer than b, by their dot-separated numbers.
+    function isNewer(a, b) {
+        const x = a.split("."), y = b.split(".");
+        for (let i = 0; i < Math.max(x.length, y.length); i++) {
+            const d = (parseInt(x[i]) || 0) - (parseInt(y[i]) || 0);
+            if (d !== 0) {
+                return d > 0;
+            }
+        }
+        return false;
+    }
+
+    function checkForUpdates() {
+        updateState = "busy";
+        const request = new XMLHttpRequest();
+        updateRequest = request;
+        request.onreadystatechange = function () {
+            if (request.readyState !== XMLHttpRequest.DONE || root.updateRequest !== request) {
+                return;
+            }
+            root.updateRequest = null;
+            let latest = "";
+            try {
+                latest = String(JSON.parse(request.responseText).data[0].version || "");
+            } catch (e) {
+            }
+            if (request.status !== 200 || !/^\d+(\.\d+)*$/.test(latest)) {
+                console.warn("Multi-monitor Slideshow: couldn't read the latest version from the KDE Store: HTTP " + request.status);
+                root.updateState = "failed";
+                return;
+            }
+            root.latestVersion = latest;
+            root.updateState = root.isNewer(latest, root.version) ? "newer" : "current";
+        };
+        request.open("GET", storeApi);
+        request.send();
+    }
+
+    // A request that never answers.
+    Timer {
+        interval: 15000
+        running: root.updateState === "busy"
+        onTriggered: {
+            if (root.updateRequest) {
+                root.updateRequest.abort();
+                root.updateRequest = null;
+            }
+            root.updateState = "failed";
+        }
+    }
+
     P5Support.DataSource {
         id: shell
         engine: "executable"
@@ -372,7 +441,13 @@ ColumnLayout {
             disconnectSource(source);
             const out = String(data["stdout"] || "");
             const list = out.match(/string "monitors (\[.*\])"/);
-            if (list) {
+            if (source.indexOf("metadata.json") !== -1) {
+                try {
+                    root.version = String(JSON.parse(out).KPlugin.Version || "");
+                } catch (e) {
+                    console.warn("Multi-monitor Slideshow: couldn't read " + root.metadataPath + ": " + data["stderr"]);
+                }
+            } else if (list) {
                 try {
                     root.shellMonitors = JSON.parse(list[1]).map(m => ({ id: m[0], shown: m[1], key: m[2] }));
                 } catch (e) {
@@ -803,6 +878,7 @@ ColumnLayout {
                 }
             }
         }
+
     }
 
     // Folders on the left, the selected folder's images on the right.
@@ -875,6 +951,53 @@ ColumnLayout {
                 folderEnabled: root.cfg_DisabledPaths.indexOf(root.selectedFolder) === -1
                 order: root.cfg_SlideshowOrder
                 screens: root.shownScreens
+            }
+
+            Kirigami.Separator {
+                Layout.fillWidth: true
+                visible: root.version !== ""
+            }
+
+            // The installed version, under the images.
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Kirigami.Units.smallSpacing
+                visible: root.version !== ""
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.Label {
+                    text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Version %1", root.version)
+                }
+
+                QQC2.Label {
+                    id: updateLabel
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    textFormat: Text.StyledText
+                    // A link, not a button: it's seldom used. "check:" runs
+                    // the check, other links open in the browser.
+                    text: {
+                        switch (root.updateState) {
+                        case "":
+                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "<a href=\"check:\">Check for updates</a>");
+                        case "busy":
+                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Checking…");
+                        case "current":
+                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "This is the latest version.");
+                        case "newer":
+                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
+                        case "failed":
+                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
+                        }
+                        return "";
+                    }
+                    onLinkActivated: (link) => link === "check:" ? root.checkForUpdates() : Qt.openUrlExternally(link)
+
+                    HoverHandler {
+                        cursorShape: updateLabel.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
+                }
             }
         }
     }
