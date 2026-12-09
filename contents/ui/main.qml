@@ -213,7 +213,21 @@ WallpaperItem {
             }
             return;
         }
+        if (awaitingDeal()) {
+            return;
+        }
         loadSource(currentSource, isSpanTurn);
+    }
+
+    // Random order, while SpanState publishes a new list of individual
+    // images and hasn't dealt this turn's cards from it yet: the image by
+    // position would be decoded only to be replaced a moment later. A
+    // screen that joins after the deal still gets one.
+    function awaitingDeal() {
+        return !isSpanTurn && SpanState.order === 0 && SpanState.singleImages.length > 0
+            && SpanState.turnSingles[root.myScreenName] === undefined
+            && SpanState.screenNext[root.myScreenName] === undefined
+            && SpanState._dealtTick !== SpanState.tickCount;
     }
 
     // Reads the list off SpanState rather than a local copy, so a screen
@@ -369,7 +383,8 @@ WallpaperItem {
         icon.name: "view-restore"
         enabled: SpanState.singleImages.length > 0
         visible: cfg.ShowNextIndividualAction === true
-        onTriggered: SpanState.step("individual")
+        // On an individual turn, only this monitor, as Next.
+        onTriggered: SpanState.nextOn(root.myScreenName, "individual")
     }
 
     PlasmaCore.Action {
@@ -382,7 +397,8 @@ WallpaperItem {
     }
 
     // -- the same actions from a command (contents/next.sh) --
-    // The script writes "<action> <time>", and for Next the connector
+    // The script writes "<action> <time>", and for Next and Next
+    // Individual the connector
     // name of the active monitor if KWin gives it, to the Command setting
     // of one desktop running the plugin; Plasma passes the change to that
     // desktop's wallpaper, which advances the slideshow every screen
@@ -401,8 +417,8 @@ WallpaperItem {
             return;
         }
         SpanState.lastCommandTime = time;
-        if (parts[0] === "next" && parts[2]) {
-            SpanState.nextOn(parts[2]);
+        if (parts[0] !== "spanned" && parts[2]) {
+            SpanState.nextOn(parts[2], parts[0]);
         } else {
             SpanState.step(parts[0]);
         }

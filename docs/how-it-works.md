@@ -107,13 +107,15 @@ quarter-size copy of the image, scaled to cover the screen and blurred.
 The layer fades in once the backdrop is decoded too. The blur effect is
 only made while it is in use.
 
-**Next** in a monitor's menu, on an individual turn, changes only that
+**Next** and **Next Individual** in a monitor's menu, on an individual
+turn, change only that
 monitor (and the ones mirroring it): `SpanState.nextOn()` gives it the
 next card of the deck (Random) or the next image after the ones in line
 for this turn (the other orders), in `screenNext`, which every screen
 reads before its own picture and which is cleared when the turn changes.
 A spanned turn is on every monitor, so there, and with one monitor, Next
-changes the turn as before. With **Similar colors**, the card is the one
+changes the turn as before, and Next Individual goes on to the next
+individual turn. With **Similar colors**, the card is the one
 of the next chunk whose colors (already read for that chunk) are nearest
 to the other monitors' images, whose colors are kept while their chunk
 is dealt; the card that moves up into the next chunk in its place has
@@ -243,7 +245,7 @@ scripting can't trigger a wallpaper's menu entries, but it can change
 its settings, and a running wallpaper hears about the change at once.
 So the script asks the shell (`evaluateScript` over D-Bus) to write
 `next`, `individual` or `spanned` and the time to the `Command`
-setting, for `next` followed by the connector name KWin gives as the
+setting, for `next` and `individual` followed by the connector name KWin gives as the
 active monitor (`activeOutputName` on `org.kde.KWin`), so that only that
 monitor changes, as with its menu's Next. It goes to one desktop that
 runs the plugin, and that desktop's wallpaper runs the action. The slideshow is shared, so every monitor

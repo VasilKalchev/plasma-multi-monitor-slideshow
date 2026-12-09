@@ -23,9 +23,9 @@
 
 ### Changed
 
-- **Next** changes only the monitor whose menu it was picked from, and
-  `next.sh` only the active one (the one with the mouse), while the turn
-  is individual images. On a spanned image it goes on to the next turn
+- **Next** and **Next Individual** change only the monitor whose menu
+  they were picked from, and `next.sh` only the active one (the one with
+  the mouse), while the turn is individual images. On a spanned image it goes on to the next turn
   on every monitor, as before. With Similar colors on, the new image is
   chosen to look like the ones on the other monitors.
 - The version in the settings is at the bottom, smaller and fainter.

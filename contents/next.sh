@@ -6,7 +6,8 @@
 #     sh next.sh              the next image on the active monitor (the one
 #                             with the mouse, unless KWin is set otherwise),
 #                             or on all of them on a spanned turn
-#     sh next.sh individual   the next individual image
+#     sh next.sh individual   the next individual image on the active
+#                             monitor, or on all of them after a spanned one
 #     sh next.sh spanned      the next spanned image
 set -eu
 case "${1:-next}" in
@@ -14,10 +15,10 @@ case "${1:-next}" in
     *) echo "usage: $0 [individual|spanned]" >&2; exit 2 ;;
 esac
 
-# Plain Next changes only the active monitor, as Next in that monitor's
-# menu does. Without an answer from KWin it changes all of them.
+# Next and Next Individual change only the active monitor, as in that
+# monitor's menu. Without an answer from KWin they change all of them.
 monitor=
-if [ "$action" = next ]; then
+if [ "$action" != spanned ]; then
     monitor=$(dbus-send --session --print-reply --dest=org.kde.KWin /KWin \
         org.kde.KWin.activeOutputName 2>/dev/null \
         | sed -n "s/^ *string \"\([A-Za-z0-9_.-]*\)\"$/ \1/p") || monitor=

@@ -239,10 +239,17 @@ QtObject {
 
     // The image is set before isSpanTurn: a screen's picture follows both,
     // and the other way round it would first load an empty spanned one.
+    //
+    // Next on one monitor's picks (screenNext) are dropped last: dropped
+    // first, those monitors would start loading the old turn's cards
+    // before the new ones are dealt, and the deal couldn't keep them out.
     function pickCurrent() {
+        _pickTurn();
         if (tickCount !== _screenNextTick && Object.keys(screenNext).length > 0) {
             screenNext = {};
         }
+    }
+    function _pickTurn() {
         var total = spanImages.length + singleImages.length;
         if (total === 0) {
             isSpanTurn = false;
@@ -842,14 +849,15 @@ QtObject {
         });
     }
 
-    // Next from one monitor's menu, or from next.sh with a connector name:
+    // Next or Next Individual (`kind` "next" or "individual") from one
+    // monitor's menu, or from next.sh with a connector name:
     // on an individual turn only that monitor (and its mirrors) changes,
     // to the next card of the deck (Random) or the next image after the
     // ones in line for this turn (the sorted orders). The other monitors
     // keep theirs until the turn ends. A spanned turn is on every monitor,
-    // so there, with one monitor, or with no image to spare, it is Next for
-    // all of them.
-    function nextOn(name) {
+    // so there, with one monitor, or with no image to spare, it is a step
+    // of `kind` for all of them.
+    function nextOn(name, kind) {
         var groups = _dealGroups();
         var group = null;
         for (var g = 0; g < groups.length && group === null; g++) {
@@ -858,7 +866,7 @@ QtObject {
             }
         }
         if (isSpanTurn || group === null || groups.length < 2 || singleImages.length <= groups.length) {
-            step("next");
+            step(kind || "next");
             return;
         }
         if (_screenNextTick !== tickCount) {
