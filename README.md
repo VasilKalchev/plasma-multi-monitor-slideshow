@@ -304,6 +304,11 @@ Thumbnails the plugin made are in
 - [Changelog](CHANGELOG.md): what changed in each version.
 - [AGENTS.md](AGENTS.md): notes for working on the code.
 
+## Support
+
+If the plugin is useful to you, you can
+[sponsor me on GitHub](https://github.com/sponsors/VasilKalchev).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
