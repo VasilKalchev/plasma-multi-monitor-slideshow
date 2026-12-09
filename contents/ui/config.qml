@@ -1004,6 +1004,50 @@ ColumnLayout {
 
     }
 
+    // The installed version, small and faint above the images, in a row
+    // of its own so the folders and the images still start level: it's
+    // seldom needed. Full strength while it has news.
+    RowLayout {
+        Layout.alignment: Qt.AlignRight
+        Layout.margins: Kirigami.Units.smallSpacing
+        visible: root.version !== ""
+        opacity: root.updateState === "newer" || root.updateState === "failed" ? 1 : 0.5
+        spacing: Kirigami.Units.largeSpacing
+
+        QQC2.Label {
+            font: Kirigami.Theme.smallFont
+            text: i18nd(td, "Version %1", root.version)
+        }
+
+        QQC2.Label {
+            id: updateLabel
+            font: Kirigami.Theme.smallFont
+            textFormat: Text.StyledText
+            // A link, not a button: it's seldom used. "check:" runs
+            // the check, other links open in the browser.
+            text: {
+                switch (root.updateState) {
+                case "":
+                    return i18nd(td, "<a href=\"check:\">Check for updates</a>");
+                case "busy":
+                    return i18nd(td, "Checking…");
+                case "current":
+                    return i18nd(td, "This is the latest version.");
+                case "newer":
+                    return i18nd(td, "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
+                case "failed":
+                    return i18nd(td, "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
+                }
+                return "";
+            }
+            onLinkActivated: (link) => link === "check:" ? root.checkForUpdates() : Qt.openUrlExternally(link)
+
+            HoverHandler {
+                cursorShape: updateLabel.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
+        }
+    }
+
     // Folders on the left, the selected folder's images on the right.
     RowLayout {
         Layout.fillWidth: true
@@ -1061,49 +1105,6 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
-
-            // The installed version, small and faint above the images: it's
-            // seldom needed. Full strength while it has news.
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                Layout.margins: Kirigami.Units.smallSpacing
-                visible: root.version !== ""
-                opacity: root.updateState === "newer" || root.updateState === "failed" ? 1 : 0.5
-                spacing: Kirigami.Units.largeSpacing
-
-                QQC2.Label {
-                    font: Kirigami.Theme.smallFont
-                    text: i18nd(td, "Version %1", root.version)
-                }
-
-                QQC2.Label {
-                    id: updateLabel
-                    font: Kirigami.Theme.smallFont
-                    textFormat: Text.StyledText
-                    // A link, not a button: it's seldom used. "check:" runs
-                    // the check, other links open in the browser.
-                    text: {
-                        switch (root.updateState) {
-                        case "":
-                            return i18nd(td, "<a href=\"check:\">Check for updates</a>");
-                        case "busy":
-                            return i18nd(td, "Checking…");
-                        case "current":
-                            return i18nd(td, "This is the latest version.");
-                        case "newer":
-                            return i18nd(td, "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
-                        case "failed":
-                            return i18nd(td, "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
-                        }
-                        return "";
-                    }
-                    onLinkActivated: (link) => link === "check:" ? root.checkForUpdates() : Qt.openUrlExternally(link)
-
-                    HoverHandler {
-                        cursorShape: updateLabel.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    }
-                }
-            }
 
             Kirigami.Separator {
                 Layout.fillWidth: true
