@@ -21,6 +21,7 @@
 */
 import QtQuick
 import QtQuick.Window
+import org.kde.kirigami as Kirigami
 import QtQml.Models
 import Qt.labs.folderlistmodel
 import org.kde.plasma.core as PlasmaCore
@@ -203,6 +204,86 @@ WallpaperItem {
         }
         var card = SpanState.turnSingles[root.myScreenName];
         return card !== undefined ? card : images[myScreenIndex() % images.length];
+    }
+
+    // -- the colors of the next individual images (Similar colors) --
+    // SpanState lists the images whose colors it wants (colorsWanted); one
+    // screen, the first by connector name, loads them one at a time at
+    // 16x16 into a hidden Image and hands Kirigami's ImageColors' dominant
+    // and average colors back. Nothing is kept here: the image is let go
+    // as soon as its colors are read. An image whose colors don't come
+    // within 3 s (one that can't be loaded, or the same palette as the
+    // one before, which emits no change) gets none.
+    readonly property bool colorReader: SpanState.matchColors && root.myScreenName !== ""
+                                        && root.myScreenName === SpanState.colorReaderName
+    property string _colorUrl: ""
+    function readNextColor() {
+        if (!colorReader) {
+            _colorUrl = "";
+            colorProbe.source = "";
+            return;
+        }
+        if (_colorUrl !== "" && SpanState.colorsWanted.indexOf(_colorUrl) !== -1) {
+            return;
+        }
+        var next = SpanState.nextColorWanted();
+        _colorUrl = next;
+        colorProbe.source = next;
+        if (next !== "") {
+            colorTimeout.restart();
+        }
+    }
+    function colorRead(ok) {
+        var url = _colorUrl;
+        colorTimeout.stop();
+        _colorUrl = "";
+        colorProbe.source = "";
+        if (url !== "") {
+            var d = colorPalette.dominant;
+            var a = colorPalette.average;
+            SpanState.setColors(url, ok ? [[d.r, d.g, d.b], [a.r, a.g, a.b]] : null);
+        }
+        Qt.callLater(function () { root.readNextColor(); });
+    }
+    readonly property bool similarColors: cfg.SimilarColors === true
+    onSimilarColorsChanged: SpanState.matchColors = similarColors
+    onColorReaderChanged: readNextColor()
+    Connections {
+        target: SpanState
+        function onColorsWantedChanged() { root.readNextColor(); }
+    }
+    Image {
+        id: colorProbe
+        visible: false
+        width: 16
+        height: 16
+        sourceSize: Qt.size(16, 16)
+        asynchronous: true
+        cache: false
+        onStatusChanged: {
+            if (root._colorUrl === "") {
+                return;
+            }
+            if (status === Image.Ready) {
+                colorPalette.update();
+            } else if (status === Image.Error) {
+                root.colorRead(false);
+            }
+        }
+    }
+    Kirigami.ImageColors {
+        id: colorPalette
+        source: colorProbe
+        onPaletteChanged: {
+            if (root._colorUrl !== "" && colorProbe.status === Image.Ready) {
+                root.colorRead(true);
+            }
+        }
+    }
+    Timer {
+        id: colorTimeout
+        interval: 3000
+        onTriggered: root.colorRead(false)
     }
 
     // -- contextual (right-click) actions, mirroring the built-in Slideshow plugin --
@@ -480,7 +561,7 @@ WallpaperItem {
     // each edit; whichever screen has the newest stamp wins, and the others
     // copy its values into their own config, so the dialog on any screen
     // shows (and edits) the same settings.
-    readonly property var sharedKeys: ["SpanPaths", "SinglePaths", "DisabledPaths", "SlideInterval", "SlideshowOrder", "SpanFit",
+    readonly property var sharedKeys: ["SpanPaths", "SinglePaths", "DisabledPaths", "SlideInterval", "SlideshowOrder", "SimilarColors", "SpanFit",
         "MatchPhysicalSize", "MonitorSizes", "SingleFillMode", "SingleBlur", "SingleColor", "ShowWallpaperHeader", "ShowOpenImageAction",
         "ShowNextAction", "ShowNextIndividualAction", "ShowNextSpannedAction"]
 
@@ -690,6 +771,7 @@ WallpaperItem {
     }
 
     Component.onCompleted: {
+        SpanState.matchColors = similarColors;
         countScreen();
         root.loading = !nothingToShow;
         SpanState.logDesk(deskLayout());

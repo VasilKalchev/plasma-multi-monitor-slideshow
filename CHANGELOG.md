@@ -14,6 +14,10 @@
   you untick.
 - `contents/next.sh` runs Next, Next Individual or Next Spanned from a
   command, so they can be put on keyboard shortcuts.
+- **Similar colors on the monitors** (Random order): the individual
+  images shown at the same time are chosen to look alike. The next few
+  images are looked at in a tiny size and grouped by color; every image is
+  still shown once per round.
 
 ### Changed
 

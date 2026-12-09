@@ -33,6 +33,9 @@ ColumnLayout {
     property int cfg_SlideshowOrder: 0
     property int cfg_SlideshowOrderDefault: 0
 
+    property bool cfg_SimilarColors: false
+    property bool cfg_SimilarColorsDefault: false
+
     property int cfg_SpanFit: 0
     property int cfg_SpanFitDefault: 0
 
@@ -453,6 +456,18 @@ ColumnLayout {
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Spanned and individual images take turns in one sequence. Random shuffles it. The other orders go through the images by file name or by date modified; on an individual turn the monitors show the next images in line, left to right.")
             }
+        }
+
+        QQC2.CheckBox {
+            visible: root.monitors.length > 1
+            enabled: root.cfg_SlideshowOrder === 0
+            text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Similar colors on the monitors")
+            checked: root.cfg_SimilarColors
+            onToggled: { root.cfg_SimilarColors = checked; root.stamp(); }
+
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round.")
         }
 
         // The monitors drawn as they are arranged, like Display

@@ -63,6 +63,28 @@ QtObject {
     property int _deckLap: 0
     property string _deckImages: ""  // singleImages the deck was made of
 
+    // Similar colors (Random order, more than one screen): the cards are
+    // dealt in chunks of a few turns, and each chunk is grouped by color
+    // before it is dealt, so the images of a turn look alike. The colors
+    // of the next chunk are read while this one is dealt (see main.qml,
+    // colorReader), and forgotten when it has been grouped.
+    property bool matchColors: false
+    property var colorsWanted: []
+    property var _colors: ({})       // url -> [dominant, average] as [r, g, b], or null
+    property var _chunk: []          // the turns of this chunk still to deal
+    property int _chunkScreens: 0    // the screens _chunk was grouped for
+    // The screen that reads the colors: the first by connector name.
+    readonly property string colorReaderName: {
+        var names = Object.keys(_shownOn);
+        if (names.length === 0) {
+            for (var i = 0; i < screens.length; i++) {
+                names.push(screens[i].name);
+            }
+        }
+        names.sort();
+        return names.length > 0 ? names[0] : "";
+    }
+
     property var _shuffledIndices: []
     property int _shuffledLap: -1
     // _singlesBefore[pos]: the single-image turns in this lap before pos.
@@ -272,7 +294,17 @@ QtObject {
     // of the next one: an image isn't shown twice in one turn or in two
     // turns in a row (while there are enough images).
     function _deckWindow() {
-        return Math.min(2 * Math.max(1, _dealGroups().length), Math.floor(singleImages.length / 2));
+        var n = Math.max(1, _dealGroups().length);
+        var turns = _turnsPerChunk() >= 2 ? 2 * _turnsPerChunk() : 2;
+        return Math.min(turns * n, Math.floor(singleImages.length / 2));
+    }
+
+    // How many turns a chunk of Similar colors has: 6, fewer for a small
+    // folder, so that a chunk's cards all differ. Under 2 there is
+    // nothing to choose from, and the cards are dealt as they come.
+    function _turnsPerChunk() {
+        var n = _dealGroups().length;
+        return matchColors && n > 1 ? Math.min(6, Math.floor(singleImages.length / (4 * n))) : 0;
     }
 
     // Adds a freshly shuffled deck to the stream once fewer than
@@ -282,6 +314,9 @@ QtObject {
         if (_deckImages !== singleImages.join("\n")) {
             _deckImages = singleImages.join("\n");
             _stream = [];
+            _chunk = [];
+            colorsWanted = [];
+            _colors = {};
         }
         var stream = _stream.slice();
         while (stream.length < need && singleImages.length > 0) {
@@ -338,17 +373,161 @@ QtObject {
         for (var name in turnSingles) {
             last.push(turnSingles[name]);
         }
+        var cards = _dealChunk(groups.length);
+        if (cards === null) {
+            cards = [];
+            _refill(groups.length + 2 * _deckWindow());
+            for (var g = 0; g < groups.length; g++) {
+                cards.push(_take(cards, last));
+            }
+        }
         var map = {};
-        var taken = [];
-        _refill(groups.length + 2 * _deckWindow());
-        for (var g = 0; g < groups.length; g++) {
-            var card = _take(taken, last);
-            taken.push(card);
-            for (var n = 0; n < groups[g].length; n++) {
-                map[groups[g][n]] = card;
+        for (var k = 0; k < groups.length; k++) {
+            for (var n = 0; n < groups[k].length; n++) {
+                map[groups[k][n]] = cards[k];
             }
         }
         turnSingles = map;
+    }
+
+    // Similar colors: the next turn of the chunk, grouping a new chunk
+    // when this one is used up; null to deal the plain way. A chunk whose
+    // colors weren't asked for yet (the first turn after a start, or after
+    // the screens changed) is dealt the plain way for one turn, and its
+    // colors are asked for meanwhile.
+    function _dealChunk(screensNow) {
+        var turns = _turnsPerChunk();
+        if (turns < 2 || screensNow !== _chunkScreens) {
+            var back = [];
+            for (var i = 0; i < _chunk.length; i++) {
+                back = back.concat(_chunk[i]);
+            }
+            if (back.length > 0) {
+                _stream = back.concat(_stream);
+            }
+            _chunk = [];
+            _chunkScreens = screensNow;
+            if (turns < 2) {
+                if (colorsWanted.length > 0) {
+                    colorsWanted = [];
+                    _colors = {};
+                }
+                return null;
+            }
+        }
+        var size = turns * screensNow;
+        if (_chunk.length === 0) {
+            _refill(2 * size + _deckWindow());
+            var next = _stream.slice(0, size);
+            var asked = 0;
+            for (var a = 0; a < next.length; a++) {
+                if (colorsWanted.indexOf(next[a]) !== -1) {
+                    asked++;
+                }
+            }
+            if (asked * 2 < size) {
+                _askColors(_stream.slice(screensNow, screensNow + size));
+                return null;
+            }
+            _stream = _stream.slice(size);
+            _chunk = _groupByColor(next, screensNow);
+            _askColors(_stream.slice(0, size));
+        }
+        var cards = _chunk[0];
+        _chunk = _chunk.slice(1);
+        _recent = _recent.concat(cards).slice(-64);
+        return cards;
+    }
+
+    function _askColors(urls) {
+        _colors = {};
+        colorsWanted = urls;
+    }
+
+    // The first wanted image whose colors haven't come yet, or "".
+    function nextColorWanted() {
+        for (var i = 0; i < colorsWanted.length; i++) {
+            if (!_colors.hasOwnProperty(colorsWanted[i])) {
+                return colorsWanted[i];
+            }
+        }
+        return "";
+    }
+
+    // colors: [dominant, average], each [r, g, b] from 0 to 1, or null.
+    function setColors(url, colors) {
+        if (colorsWanted.indexOf(url) === -1) {
+            return;
+        }
+        var map = Object.assign({}, _colors);
+        map[url] = colors;
+        _colors = map;
+    }
+
+    // CIE L*a*b* of an sRGB color, so distances follow what the eye sees.
+    function _lab(rgb) {
+        var lin = rgb.map(function (c) {
+            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        var x = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047;
+        var y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+        var z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883;
+        var f = function (t) {
+            return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+        };
+        return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+    }
+
+    // Splits a chunk into turns of `size` cards that look alike: again and
+    // again, the card whose size - 1 nearest cards are the nearest takes
+    // them. The turns are dealt in the order of their first card in the
+    // shuffle, and each turn's cards in that order too. A card without
+    // colors is far from everything.
+    function _groupByColor(cards, size) {
+        var labs = cards.map(function (url) {
+            var c = _colors[url];
+            return c ? [_lab(c[0]), _lab(c[1])] : null;
+        });
+        var dist = function (i, j) {
+            if (labs[i] === null || labs[j] === null) {
+                return 1000;
+            }
+            var d = 0;
+            for (var k = 0; k < 2; k++) {
+                d += Math.hypot(labs[i][k][0] - labs[j][k][0], labs[i][k][1] - labs[j][k][1],
+                                labs[i][k][2] - labs[j][k][2]);
+            }
+            return d;
+        };
+        var rest = [];
+        for (var r = 0; r < cards.length; r++) {
+            rest.push(r);
+        }
+        var turns = [];
+        while (rest.length > 0) {
+            var best = null;
+            var bestCost = Infinity;
+            for (var a = 0; a < rest.length; a++) {
+                var near = rest.filter(function (o) { return o !== rest[a]; })
+                               .sort(function (p, q) { return dist(rest[a], p) - dist(rest[a], q); })
+                               .slice(0, size - 1);
+                var cost = 0;
+                for (var b = 0; b < near.length; b++) {
+                    cost += dist(rest[a], near[b]);
+                }
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    best = [rest[a]].concat(near);
+                }
+            }
+            best.sort(function (p, q) { return p - q; });
+            turns.push(best);
+            rest = rest.filter(function (o) { return best.indexOf(o) === -1; });
+        }
+        turns.sort(function (p, q) { return p[0] - q[0]; });
+        return turns.map(function (t) {
+            return t.map(function (i) { return cards[i]; });
+        });
     }
 
     // A screen that joins in the middle of a turn gets a card of its own,

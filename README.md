@@ -35,6 +35,9 @@ the same moment.
   copy of the image or a color where the image leaves the monitor free.
 - **Slideshow order:** random, by name (A to Z, Z to A) or by date
   modified (newest or oldest first).
+- **Similar colors on the monitors:** in random order, the individual
+  images shown at the same time can be chosen to look alike, so a dark
+  forest doesn't end up next to a neon city.
 - **A settings page like the built-in Slideshow's:** folder lists with
   tickboxes, a thumbnail grid of each folder, and a tooltip on every
   setting.
