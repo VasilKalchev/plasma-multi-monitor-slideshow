@@ -184,6 +184,15 @@ each monitor's size on it, and clicking that saves a correction as
 `<make> <model>=<inches>` in `MonitorSizes` (`<connector>=<inches>` for a
 monitor that doesn't report its make and model).
 
+## The accent color
+
+Plasma can take the accent color from the wallpaper. The shell works
+the color out itself: it grabs the wallpaper item and picks its dominant
+color, but only when the wallpaper emits `accentColorChanged()`. The
+built-in Image wallpaper emits it when a new image is in place, and so
+does this one, when a layer has finished fading in (`layerFaded()`).
+`accentColor` itself stays transparent, which tells the shell to grab.
+
 ## The right-click menu
 
 The wallpaper adds its entries to the desktop's right-click menu: Open

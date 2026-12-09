@@ -128,8 +128,16 @@ WallpaperItem {
         }
     }
 
-    // A layer that has faded out lets go of its picture.
+    // A layer that has faded out lets go of its picture. One that has
+    // faded in tells the shell, which then takes the accent color from
+    // the wallpaper when the color scheme asks for it ("from current
+    // wallpaper"): the shell grabs this item and picks its dominant color
+    // itself, as for the built-in Image wallpaper, whose accentColor also
+    // stays transparent.
     function layerFaded(layer) {
+        if (layer.opacity === 1 && layer === front) {
+            root.accentColorChanged();
+        }
         if (layer.opacity === 0 && layer !== front && layer !== pending) {
             layer.picture = "";
             layer.source = "";

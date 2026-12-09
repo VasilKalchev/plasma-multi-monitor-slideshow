@@ -15,6 +15,11 @@
 - `contents/next.sh` runs Next, Next Individual or Next Spanned from a
   command, so they can be put on keyboard shortcuts.
 
+### Fixed
+
+- The accent color taken from the wallpaper (Colors, "From current
+  wallpaper") now follows each new image, not only the first.
+
 ### Changed
 
 - Spanned images stretch across the monitors that show this wallpaper,

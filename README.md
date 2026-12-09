@@ -42,6 +42,9 @@ the same moment.
   Next Spanned. Each entry can be hidden. The Next entries also work
   from a command, for a keyboard shortcut.
 - **Settings are shared by all monitors.** Change them from any monitor.
+- **Accent color from the wallpaper:** with System Settings → Colors &
+  Themes → Colors → Accent color set to **From current wallpaper**, the
+  accent color follows the images.
 - **Smooth crossfades** between images, and new images in your folders
   are picked up at the next change.
 
