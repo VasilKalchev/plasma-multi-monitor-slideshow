@@ -44,11 +44,6 @@ QtObject {
     // next image in line and one turn uses up one image per screen.
     property int singleStart: 0
 
-    // Random order only: how many single-image turns there have been
-    // before this one, counted from tick 0. A new value deals the screens
-    // new cards (see turnSingles).
-    property int singleTurn: 0
-
     // Random order only: the individual images of this turn, by
     // connector name. Every individual turn deals the screens the next
     // cards of one shuffled deck of the individual images, one card per
@@ -59,9 +54,11 @@ QtObject {
     property var turnSingles: ({})
     property var _stream: []         // the cards not dealt yet, in order
     property var _recent: []         // the last cards dealt, newest last
-    property int _dealtTurn: -1
+    // The tick whose cards were dealt: pickCurrent() runs again for the
+    // same tick after its rescan, and mustn't deal again.
+    property int _dealtTick: -1
     property int _deckLap: 0
-    property string _deckImages: ""  // singleImages the deck was made of
+    property string _deckImages: ""  // singleImages the deck is made of, in name order
 
     // Similar colors (Random order, more than one screen): the cards are
     // dealt in chunks of a few turns, and each chunk is grouped by color
@@ -87,8 +84,6 @@ QtObject {
 
     property var _shuffledIndices: []
     property int _shuffledLap: -1
-    // _singlesBefore[pos]: the single-image turns in this lap before pos.
-    property var _singlesBefore: []
 
     // Sorted orders only: one lap of turns, each { span: url } or
     // { single: index into singleImages }, built for _turnsScreens screens.
@@ -191,6 +186,47 @@ QtObject {
         return turns;
     }
 
+    // The lap of turns for the screens there are now.
+    function _sortedTurns() {
+        if (_turnsScreens !== screenCount) {
+            _turns = buildTurns();
+            _turnsScreens = screenCount;
+        }
+        return _turns;
+    }
+
+    // Random order: the shuffle of a lap, as pickCurrent() makes it when
+    // the slideshow gets there from the lap it is in now.
+    function _lapOrder(lap) {
+        var shuffled = shuffledOrder(rangeArray(spanImages.length + singleImages.length), baseSeed + lap);
+        // Avoid the first slot of a new lap repeating the last slot
+        // of the previous lap.
+        if (lap > 0 && _shuffledIndices.length > 0) {
+            var prevLast = _shuffledIndices[_shuffledIndices.length - 1];
+            if (shuffled[0] === prevLast && shuffled.length > 1) {
+                var t = shuffled[0];
+                shuffled[0] = shuffled[1];
+                shuffled[1] = t;
+            }
+        }
+        return shuffled;
+    }
+
+    // Whether the turn at `tick` is a spanned one, without picking or
+    // dealing it. `laps` keeps the shuffles worked out for one search.
+    function _isSpanAt(tick, laps) {
+        var total = spanImages.length + singleImages.length;
+        if (order !== 0) {
+            var turns = _sortedTurns();
+            return turns[tick % turns.length].span !== undefined;
+        }
+        var lap = Math.floor(tick / total);
+        if (laps[lap] === undefined) {
+            laps[lap] = lap === _shuffledLap ? _shuffledIndices : _lapOrder(lap);
+        }
+        return laps[lap][tick % total] < spanImages.length;
+    }
+
     // The image is set before isSpanTurn: a screen's picture follows both,
     // and the other way round it would first load an empty spanned one.
     function pickCurrent() {
@@ -201,11 +237,8 @@ QtObject {
             return;
         }
         if (order !== 0) {
-            if (_turnsScreens !== screenCount) {
-                _turns = buildTurns();
-                _turnsScreens = screenCount;
-            }
-            var turn = _turns[tickCount % _turns.length];
+            var turns = _sortedTurns();
+            var turn = turns[tickCount % turns.length];
             if (turn.span !== undefined) {
                 currentSpanImage = turn.span;
                 isSpanTurn = true;
@@ -217,42 +250,17 @@ QtObject {
             return;
         }
         var lap = Math.floor(tickCount / total);
-        var pos = tickCount % total;
-
         if (lap !== _shuffledLap) {
-            var shuffled = shuffledOrder(rangeArray(total), baseSeed + lap);
-            // Avoid the first slot of a new lap repeating the last slot
-            // of the previous lap.
-            if (lap > 0 && _shuffledIndices.length > 0) {
-                var prevLast = _shuffledIndices[_shuffledIndices.length - 1];
-                if (shuffled[0] === prevLast && shuffled.length > 1) {
-                    var t = shuffled[0];
-                    shuffled[0] = shuffled[1];
-                    shuffled[1] = t;
-                }
-            }
-            var before = [];
-            var singles = 0;
-            for (var s = 0; s < shuffled.length; s++) {
-                before.push(singles);
-                if (shuffled[s] >= spanImages.length) {
-                    singles++;
-                }
-            }
-            _shuffledIndices = shuffled;
-            _singlesBefore = before;
+            _shuffledIndices = _lapOrder(lap);
             _shuffledLap = lap;
         }
-        // Every lap has one turn per single image.
-        singleTurn = lap * singleImages.length + _singlesBefore[pos];
-
-        var idx = _shuffledIndices[pos];
+        var idx = _shuffledIndices[tickCount % total];
         if (idx < spanImages.length) {
             currentSpanImage = spanImages[idx];
             isSpanTurn = true;
         } else {
-            if (singleTurn !== _dealtTurn) {
-                _dealtTurn = singleTurn;
+            if (tickCount !== _dealtTick) {
+                _dealtTick = tickCount;
                 _deal();
             }
             isSpanTurn = false;
@@ -311,13 +319,6 @@ QtObject {
     // `need` cards are left. The new deck's first cards that are among
     // the last ones before it swap places with later cards.
     function _refill(need) {
-        if (_deckImages !== singleImages.join("\n")) {
-            _deckImages = singleImages.join("\n");
-            _stream = [];
-            _chunk = [];
-            colorsWanted = [];
-            _colors = {};
-        }
         var stream = _stream.slice();
         while (stream.length < need && singleImages.length > 0) {
             var deck = shuffledOrder(singleImages, baseSeed + 700000 + Math.imul(_deckLap, 0x9e3779b1));
@@ -533,7 +534,7 @@ QtObject {
     // A screen that joins in the middle of a turn gets a card of its own,
     // or its mirror's.
     onScreensChanged: {
-        if (order !== 0 || _dealtTurn === -1 || singleImages.length === 0) {
+        if (order !== 0 || _dealtTick === -1 || singleImages.length === 0) {
             return;
         }
         var groups = _dealGroups();
@@ -706,19 +707,26 @@ QtObject {
         // page shows them as 1 minute.
         var newOrder = sortOrder >= 1 && sortOrder <= 4 ? Math.floor(sortOrder) : 0;
         if (newOrder !== order) {
-            _dealtTurn = -1;
+            _dealtTick = -1;
         }
         order = newOrder;
         _sortKeys = sortKeys;
-        if (order === 0) {
-            spanList.sort();
-            singleList.sort();
-        } else {
+        spanList.sort();
+        singleList.sort();
+        // Other individual images, not just another order of them: a new
+        // deck, dealt at once.
+        var deckImages = singleList.join("\n");
+        if (deckImages !== _deckImages) {
+            _deckImages = deckImages;
+            _dealtTick = -1;
+            _stream = [];
+            _chunk = [];
+            colorsWanted = [];
+            _colors = {};
+        }
+        if (order !== 0) {
             spanList.sort(compareImages);
             singleList.sort(compareImages);
-        }
-        if (singleList.join("\n") !== singleImages.join("\n")) {
-            _dealtTurn = -1;
         }
         spanImages = spanList;
         singleImages = singleList;
@@ -733,45 +741,41 @@ QtObject {
         pickCurrent();
     }
 
-    // Like advance(), but keeps stepping through the existing shuffle
-    // order until it lands on a span (ultrawide) image instead of
-    // whatever's next - rather than picking an unrelated random span
-    // image out of sequence. Bounded by two laps: in Random order the
-    // next lap is reshuffled, so the next span image can be up to
-    // 2 * total - 1 steps away (the rest of this lap, then all of the
-    // next one).
-    function advanceToSpan() {
-        if (spanImages.length === 0) {
+    // Like advance(), but goes on to the next spanned (or individual)
+    // turn in the existing order, rather than picking an unrelated image
+    // out of sequence. The turns in between are skipped without being
+    // dealt or shown: stepping through them loaded every one of them on
+    // every screen, and used up their cards in the deck. Within two laps:
+    // in Random order the next lap is reshuffled, so the next spanned
+    // turn can be up to 2 * total - 1 turns away (the rest of this lap,
+    // then all of the next one).
+    function advanceTo(span) {
+        if ((span ? spanImages.length : singleImages.length) === 0) {
             return;
         }
         var total = spanImages.length + singleImages.length;
-        for (var i = 0; i < 2 * total; i++) {
-            advance();
-            if (isSpanTurn) {
+        var laps = {};
+        for (var i = 1; i <= 2 * total; i++) {
+            if (_isSpanAt(tickCount + i, laps) === span) {
+                tickCount = tickCount + i;
+                pickCurrent();
                 return;
             }
         }
     }
 
-    // Mirrors advanceToSpan(), landing on the next non-ultrawide
-    // ("single") image instead.
-    function advanceToSingle() {
-        if (singleImages.length === 0) {
-            return;
-        }
-        var total = spanImages.length + singleImages.length;
-        for (var i = 0; i < 2 * total; i++) {
+    // Next, Next Individual and Next Spanned, from the menu or next.sh:
+    // `kind` is "next", "individual" or "spanned". The next automatic
+    // change then waits a whole interval, as in the built-in Slideshow,
+    // instead of following the picture just chosen a moment later.
+    function step(kind) {
+        if (kind === "individual") {
+            advanceTo(false);
+        } else if (kind === "spanned") {
+            advanceTo(true);
+        } else {
             advance();
-            if (!isSpanTurn) {
-                return;
-            }
         }
-    }
-
-    // After a Next from the menu the next automatic change waits a whole
-    // interval, as in the built-in Slideshow, instead of following the
-    // picture just chosen a moment later.
-    function restartTimer() {
         if (_timer.running) {
             _timer.restart();
         }

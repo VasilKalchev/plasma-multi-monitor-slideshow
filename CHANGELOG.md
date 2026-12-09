@@ -36,6 +36,14 @@
 
 ### Fixed
 
+- Next Spanned and Next Individual no longer start loading every image
+  they skip over on every monitor, and the individual images they skip
+  stay in the round instead of counting as shown.
+- Adding an image to a spanning folder no longer changes the individual
+  images a moment after they appeared (Random order).
+- With Similar colors on, a change to an individual folder takes effect
+  at the next change, instead of after the images already grouped, which
+  could include a deleted one.
 - The accent color taken from the wallpaper (Colors, "From current
   wallpaper") now follows each new image, not only the first.
 

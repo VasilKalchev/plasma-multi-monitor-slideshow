@@ -7,9 +7,9 @@
         wallpaper mode, perfectly synced so all screens show the same
         picture at the same time.
       - "Single" images (from SinglePaths, ordinary wallpapers): shown one
-        per monitor. In Random order each screen walks its own shuffle of
-        the list; in the sorted orders the screens, left to right, take
-        the next images in line.
+        per monitor. In Random order the screens are dealt the next cards
+        of one shuffled deck; in the sorted orders the screens, left to
+        right, take the next images in line.
 
     Cross-screen sync (for span images, and for keeping every screen's
     rotation in lockstep about *when* to change) is handled by the
@@ -320,10 +320,7 @@ WallpaperItem {
         text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next")
         icon.name: "media-skip-forward"
         visible: cfg.ShowNextAction !== false
-        onTriggered: {
-            SpanState.advance();
-            SpanState.restartTimer();
-        }
+        onTriggered: SpanState.step("next")
     }
 
     PlasmaCore.Action {
@@ -332,10 +329,7 @@ WallpaperItem {
         icon.name: "view-restore"
         enabled: SpanState.singleImages.length > 0
         visible: cfg.ShowNextIndividualAction === true
-        onTriggered: {
-            SpanState.advanceToSingle();
-            SpanState.restartTimer();
-        }
+        onTriggered: SpanState.step("individual")
     }
 
     PlasmaCore.Action {
@@ -344,10 +338,7 @@ WallpaperItem {
         icon.name: "view-fullscreen"
         enabled: SpanState.spanImages.length > 0
         visible: cfg.ShowNextSpannedAction === true
-        onTriggered: {
-            SpanState.advanceToSpan();
-            SpanState.restartTimer();
-        }
+        onTriggered: SpanState.step("spanned")
     }
 
     // -- the same actions from a command (contents/next.sh) --
@@ -362,20 +353,9 @@ WallpaperItem {
     readonly property string command: cfg.Command || ""
     onCommandChanged: {
         var parts = command.split(" ");
-        var action = parts[0];
-        if (!(Number(parts[1]) > createdAt)) {
-            return;
+        if (Number(parts[1]) > createdAt && ["next", "individual", "spanned"].indexOf(parts[0]) !== -1) {
+            SpanState.step(parts[0]);
         }
-        if (action === "next") {
-            SpanState.advance();
-        } else if (action === "individual") {
-            SpanState.advanceToSingle();
-        } else if (action === "spanned") {
-            SpanState.advanceToSpan();
-        } else {
-            return;
-        }
-        SpanState.restartTimer();
     }
 
     // -- folder scanning: flat, one level deep --
@@ -412,6 +392,8 @@ WallpaperItem {
 
             folder: modelData.folder
             showDirs: false
+            // SpanState sorts the lists itself.
+            sortField: FolderListModel.Unsorted
             showFiles: true
             caseSensitive: false
             nameFilters: Images.nameFilters
@@ -551,19 +533,22 @@ WallpaperItem {
     }
 
     function refreshGeometry() {
-        SpanState.logDesk(deskLayout());
-        layerA.geom = computeGeomFor(layerA.span, layerA.probeSize);
-        layerB.geom = computeGeomFor(layerB.span, layerB.probeSize);
+        var desk = deskLayout();
+        SpanState.logDesk(desk);
+        layerA.geom = computeGeomFor(layerA.span, layerA.probeSize, desk);
+        layerB.geom = computeGeomFor(layerB.span, layerB.probeSize, desk);
     }
 
     // -- one set of settings for every screen --
-    // Every setting the dialog edits. ConfigStamp is set by the dialog on
-    // each edit; whichever screen has the newest stamp wins, and the others
-    // copy its values into their own config, so the dialog on any screen
-    // shows (and edits) the same settings.
-    readonly property var sharedKeys: ["SpanPaths", "SinglePaths", "DisabledPaths", "SlideInterval", "SlideshowOrder", "SimilarColors", "SpanFit",
-        "MatchPhysicalSize", "MonitorSizes", "SingleFillMode", "SingleBlur", "SingleColor", "ShowWallpaperHeader", "ShowOpenImageAction",
-        "ShowNextAction", "ShowNextIndividualAction", "ShowNextSpannedAction"]
+    // Every setting in main.xml but ConfigStamp and Command (see above).
+    // ConfigStamp is set by the dialog on each edit; whichever screen has
+    // the newest stamp wins, and the others copy its values into their own
+    // config, so the dialog on any screen shows (and edits) the same
+    // settings.
+    readonly property var sharedKeys: cfg.keys().filter(function (k) {
+        // keys() also lists each setting's default, as <Name>Default.
+        return !k.endsWith("Default") && k !== "ConfigStamp" && k !== "Command";
+    })
 
     function _stampOf(value) {
         var n = Number(value);
@@ -707,12 +692,13 @@ WallpaperItem {
     // probeSize) - each of the two crossfade layers calls this with its
     // own state, since they can be showing images of different kinds/
     // aspect ratios mid-transition. Every span branch picks a box on the
-    // desk; toLocal() converts it into this screen's own pixels.
-    function computeGeomFor(isSpan, probeSize) {
+    // desk; toLocal() converts it into this screen's own pixels. `desk` is
+    // deskLayout(), given when the caller already has it.
+    function computeGeomFor(isSpan, probeSize, desk) {
         if (!isSpan) {
             return { w: root.width, h: root.height, x: 0, y: 0, stretch: false };
         }
-        var desk = deskLayout();
+        desk = desk || deskLayout();
         var me = desk.me, ref = desk.ref, n = desk.list.length;
         function toLocal(b, stretch) {
             return {

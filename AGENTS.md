@@ -104,11 +104,12 @@ script refuses to replace a folder that is a git checkout.
 ## Gotchas
 
 - **Settings**: every setting the page edits must be in `main.xml`, have a
-  `cfg_<Name>` and `cfg_<Name>Default` property in `config.qml`, call
-  `stamp()` when edited, and be listed in `sharedKeys` in `main.qml`, or it
-  won't be shared across screens (see "One set of settings" in
-  how-it-works.md). `Command`, written by `contents/next.sh`, is the
-  exception: shared, it would run once per screen.
+  `cfg_<Name>` and `cfg_<Name>Default` property in `config.qml`, and call
+  `stamp()` when edited. Every key of `main.xml` is shared across screens
+  (`sharedKeys` in `main.qml`, see "One set of settings" in
+  how-it-works.md) except `ConfigStamp` and `Command`, written by
+  `contents/next.sh`: shared, it would run once per screen. A new
+  per-screen key has to be left out there too.
 - **Translations domain**: every `i18nd()` uses
   `"plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"`.
 - **FolderListModel** must get its `folder` at construction (an

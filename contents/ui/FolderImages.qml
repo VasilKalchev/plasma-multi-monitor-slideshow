@@ -197,6 +197,8 @@ ColumnLayout {
             required property string modelData
             folder: modelData
             showDirs: false
+            // Only looked up by name: no need to sort.
+            sortField: FolderListModel.Unsorted
             nameFilters: ["*.jpg"]
 
             function report() {
@@ -225,6 +227,8 @@ ColumnLayout {
             readonly property url wanted: modelData
             folder: modelData
             showDirs: false
+            // Only looked up by name: no need to sort.
+            sortField: FolderListModel.Unsorted
             nameFilters: ["*.png"]
 
             function report() {
@@ -249,7 +253,8 @@ ColumnLayout {
     // the URI and modification time, so an edited image gets a new
     // thumbnail) if it's there, else the freedesktop cache that Dolphin
     // and the file dialogs fill (keyed by the MD5 of the file's encoded
-    // URI). `save` is where a thumbnail made from the image itself goes.
+    // URI): `cached`, or "" if neither has one. `save` is where a
+    // thumbnail made from the image itself goes.
     function thumbnailPlan(fileUrl, modified) {
         var uri = String(fileUrl);
         try {
@@ -259,14 +264,14 @@ ColumnLayout {
         var mtime = modified instanceof Date ? modified.getTime() : 0;
         var name = Qt.md5(uri + "|" + mtime) + ".jpg";
         var own = root.ownThumbnails + "/" + root.ownSize + "/" + name;
-        var sources = [];
+        var cached = "";
         if (root.ownIndex[name] === true && root.ownIndexDir === root.ownThumbnails + "/" + root.ownSize) {
-            sources.push(own);
+            cached = own;
         } else if (root.sharedSize !== "" && root.sharedIndex[Qt.md5(uri) + ".png"] === true
                    && root.sharedIndexDir === root.sharedThumbnails + "/" + root.sharedSize) {
-            sources.push(root.sharedThumbnails + "/" + root.sharedSize + "/" + Qt.md5(uri) + ".png");
+            cached = root.sharedThumbnails + "/" + root.sharedSize + "/" + Qt.md5(uri) + ".png";
         }
-        return { sources: sources, save: root.localPath(own), name: name, size: root.ownSize };
+        return { cached: cached, save: root.localPath(own), name: name, size: root.ownSize };
     }
 
     // A thumbnail saved just now is in the cache too: the listing above was
@@ -292,6 +297,8 @@ ColumnLayout {
             readonly property url wanted: modelData
             folder: modelData
             showDirs: false
+            // `rows` puts them in order.
+            sortField: FolderListModel.Unsorted
             showFiles: true
             caseSensitive: false
             nameFilters: Images.nameFilters
@@ -387,7 +394,6 @@ ColumnLayout {
 
                     // 0 = waiting for grid.pump(), 1 = loading, 2 = done
                     property int thumbState: 0
-                    property var sources: []
                     property string savePath: ""
                     property string saveName: ""
                     property int makeSize: 0
@@ -398,27 +404,25 @@ ColumnLayout {
                     function start() {
                         thumbState = 1;
                         var plan = root.thumbnailPlan(fileUrl, fileModified);
-                        sources = plan.sources;
                         savePath = plan.save;
                         saveName = plan.name;
                         makeSize = plan.size;
-                        next();
-                    }
-                    // Tries the next cached thumbnail; when none is left,
-                    // makes one from the image itself.
-                    function next() {
-                        if (sources.length === 0) {
-                            if (made) {
-                                finish();
-                            } else {
-                                made = true;
-                                maker.source = fileUrl;
-                            }
-                            return;
+                        if (plan.cached !== "") {
+                            thumb.source = plan.cached;
+                        } else {
+                            make();
                         }
-                        var rest = sources.slice();
-                        thumb.source = rest.shift();
-                        sources = rest;
+                    }
+                    // Makes a thumbnail from the image itself, when there
+                    // is no cached one or it can't be read. Once only: if
+                    // what it made can't be shown either, the cell is done.
+                    function make() {
+                        if (made) {
+                            finish();
+                        } else {
+                            made = true;
+                            maker.source = fileUrl;
+                        }
                     }
                     // Shows and caches the thumbnail `maker` just decoded.
                     // If the grab can't run, shows the image directly.
@@ -507,7 +511,7 @@ ColumnLayout {
                                 if (status === Image.Ready) {
                                     cell.finish();
                                 } else if (status === Image.Error) {
-                                    cell.next();
+                                    cell.make();
                                 }
                             }
                         }

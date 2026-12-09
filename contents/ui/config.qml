@@ -234,16 +234,24 @@ ColumnLayout {
         return notes.join(" ");
     }
 
-    // The shown context-menu entries, for the Desktop menu button.
-    readonly property var shownMenuEntries: {
-        const names = [];
-        if (cfg_ShowWallpaperHeader) names.push(i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "\"Wallpaper\" label"));
-        if (cfg_ShowOpenImageAction) names.push(i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Open Image"));
-        if (cfg_ShowNextAction) names.push(i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next"));
-        if (cfg_ShowNextIndividualAction) names.push(i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Individual"));
-        if (cfg_ShowNextSpannedAction) names.push(i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Spanned"));
-        return names;
-    }
+    // The wallpaper's entries in the desktop's right-click menu: the
+    // setting that shows each, its name in the Desktop menu popup, its
+    // name on the button (`short`, if it differs) and its tooltip.
+    readonly property var menuEntries: [
+        { key: "ShowWallpaperHeader", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "\"Wallpaper\" separator label"),
+          short: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "\"Wallpaper\" label"),
+          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "A grayed-out \"Wallpaper\" heading above the entries below") },
+        { key: "ShowOpenImageAction", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Open Image"),
+          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Opens the image shown on that monitor in your image viewer") },
+        { key: "ShowNextAction", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next"),
+          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips to the next image in the sequence, spanned or individual") },
+        { key: "ShowNextIndividualAction", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Individual"),
+          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips ahead to the next turn of individual images, one per monitor") },
+        { key: "ShowNextSpannedAction", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Spanned"),
+          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips ahead to the next spanned image") }
+    ]
+    // The shown ones, for the Desktop menu button.
+    readonly property var shownMenuEntries: menuEntries.filter(e => root["cfg_" + e.key]).map(e => e.short || e.text)
 
     // -- the monitors that show the wallpaper --
     // Plasma keeps a wallpaper type for each monitor, and this dialog only
@@ -779,45 +787,18 @@ ColumnLayout {
                 contentItem: ColumnLayout {
                     spacing: 0
 
-                    QQC2.CheckBox {
-                        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "\"Wallpaper\" separator label")
-                        checked: root.cfg_ShowWallpaperHeader
-                        onToggled: { root.cfg_ShowWallpaperHeader = checked; root.stamp(); }
-                        QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "A grayed-out \"Wallpaper\" heading above the entries below")
-                    }
-                    QQC2.CheckBox {
-                        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Open Image")
-                        checked: root.cfg_ShowOpenImageAction
-                        onToggled: { root.cfg_ShowOpenImageAction = checked; root.stamp(); }
-                        QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Opens the image shown on that monitor in your image viewer")
-                    }
-                    QQC2.CheckBox {
-                        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next")
-                        checked: root.cfg_ShowNextAction
-                        onToggled: { root.cfg_ShowNextAction = checked; root.stamp(); }
-                        QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips to the next image in the sequence, spanned or individual")
-                    }
-                    QQC2.CheckBox {
-                        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Individual")
-                        checked: root.cfg_ShowNextIndividualAction
-                        onToggled: { root.cfg_ShowNextIndividualAction = checked; root.stamp(); }
-                        QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips ahead to the next turn of individual images, one per monitor")
-                    }
-                    QQC2.CheckBox {
-                        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Spanned")
-                        checked: root.cfg_ShowNextSpannedAction
-                        onToggled: { root.cfg_ShowNextSpannedAction = checked; root.stamp(); }
-                        QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips ahead to the next spanned image")
+                    Repeater {
+                        model: root.menuEntries
+
+                        QQC2.CheckBox {
+                            required property var modelData
+                            text: modelData.text
+                            checked: root["cfg_" + modelData.key]
+                            onToggled: { root["cfg_" + modelData.key] = checked; root.stamp(); }
+                            QQC2.ToolTip.visible: hovered
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            QQC2.ToolTip.text: modelData.tip
+                        }
                     }
                 }
             }
