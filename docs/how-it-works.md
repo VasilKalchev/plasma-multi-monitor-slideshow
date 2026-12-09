@@ -103,7 +103,20 @@ cut evenly from both sides. A mode that can leave part of the screen free
 (**Scaled, Keep Proportions** and **Centered**) gets a backdrop inside the
 same layer, under the image: the background color, and for **Blur** a
 quarter-size copy of the image, scaled to cover the screen and blurred.
-The layer fades in once the backdrop is decoded too.
+The layer fades in once the backdrop is decoded too. The blur effect is
+only made while it is in use.
+
+**Next** in a monitor's menu, on an individual turn, changes only that
+monitor (and the ones mirroring it): `SpanState.nextOn()` gives it the
+next card of the deck (Random) or the next image after the ones in line
+for this turn (the other orders), in `screenNext`, which every screen
+reads before its own picture and which is cleared when the turn changes.
+A spanned turn is on every monitor, so there, and with one monitor, Next
+changes the turn as before. With **Similar colors**, the card is the one
+of the next chunk whose colors (already read for that chunk) are nearest
+to the other monitors' images, whose colors are kept while their chunk
+is dealt; the card that moves up into the next chunk in its place has
+its colors read too.
 
 A spanned image has to line up across screens, so every screen works out
 the same layout and then draws only its own part:
@@ -121,7 +134,8 @@ the same layout and then draws only its own part:
    the top of the largest one stays aligned to its top.
 2. **The image's box.** The image gets a box on the desk. The plugin
    first checks the image's shape (read from a small, fast decode of the
-   image). If cutting it into one slice per screen gives screen-shaped
+   image by one screen, which hands it to the others through `SpanState`,
+   where it is kept for the next time). If cutting it into one slice per screen gives screen-shaped
    slices, each slice becomes one unit the size of the largest screen, laid
    side by side so the largest screen's slice sits exactly on it.
    Otherwise the image is a panorama, scaled to cover a box: the
@@ -198,7 +212,7 @@ each monitor's size on it, and clicking that saves a correction as
 `<make> <model>=<inches>` in `MonitorSizes` (`<connector>=<inches>` for a
 monitor that doesn't report its make and model).
 
-Under the thumbnails, the page shows the `Version` of the installed
+At the bottom right, small and faint, the page shows the `Version` of the installed
 `metadata.json`, which the page reads with `cat` through the
 executable engine (Qt's `XMLHttpRequest` doesn't read local files).
 The **Check for updates** link fetches the store's OCS API
@@ -228,10 +242,15 @@ scripting can't trigger a wallpaper's menu entries, but it can change
 its settings, and a running wallpaper hears about the change at once.
 So the script asks the shell (`evaluateScript` over D-Bus) to write
 `next`, `individual` or `spanned` and the time to the `Command`
-setting of one desktop that runs the plugin, and that desktop's
-wallpaper runs the action. The slideshow is shared, so every monitor
+setting, for `next` followed by the connector name KWin gives as the
+active monitor (`activeOutputName` on `org.kde.KWin`), so that only that
+monitor changes, as with its menu's Next. It goes to one desktop that
+runs the plugin, and that desktop's wallpaper runs the action. The slideshow is shared, so every monitor
 follows. Nothing polls: the wallpaper only reacts to the change. The
 stored value also arrives as a change when the wallpaper starts, so a
 command older than the wallpaper is ignored. `Command` is left out of
 the shared settings, which would copy it to every screen and advance
-once per screen.
+once per screen. System Settings' **Set for all screens** switch copies
+it anyway, with the plugin's other settings, so `SpanState` also
+remembers the time of the last command carried out and ignores it when
+it comes again.

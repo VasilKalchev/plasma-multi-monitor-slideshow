@@ -128,7 +128,7 @@ Click a folder to see its images. A spanning folder shows wide previews:
 | **Always center on the bezel between the monitors** | Off by default. Full-width images are always centered on the bezel; with this on, panoramas are too, instead of on your monitors as a whole. See below. |
 | **Desktop menu** | Which entries the desktop's right-click menu shows; the button lists them. |
 
-Under the images, the page shows the installed version. The **Check for
+At the bottom, the page shows the installed version. The **Check for
 updates** link asks the KDE Store for the latest one; a newer one is installed
 with **Get New Plugins…**.
 
@@ -204,7 +204,7 @@ To try your own monitors and images, open the
 | Entry | What it does |
 |---|---|
 | **Open Image** | Opens the image on that monitor in your image viewer. |
-| **Next** | Skips to the next image in the slideshow. |
+| **Next** | Skips to the next image on that monitor; the others keep theirs. On a spanned image, every monitor goes on to the next image. |
 | **Next Individual** | Skips ahead to the next turn of individual images. |
 | **Next Spanned** | Skips ahead to the next spanned image. |
 
@@ -218,7 +218,7 @@ label above them.
 whether they are shown in the menu or not:
 
 ```sh
-sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh              # Next
+sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh              # Next, on the monitor with the mouse
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh individual   # Next Individual
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh spanned      # Next Spanned
 ```

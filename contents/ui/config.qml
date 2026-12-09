@@ -276,6 +276,7 @@ ColumnLayout {
     // keyed by position ("x,y", as SpanState and Desk do). Empty until it
     // answers.
     property var shellMonitors: []
+    property string shellMonitorsAnswer: ""
     // Ticks changed since the last Apply, by position.
     property var pendingShown: ({})
     // "": idle; "busy": applying the ticks; "failed".
@@ -451,6 +452,12 @@ ColumnLayout {
                     console.warn("Multi-monitor Slideshow: couldn't read " + root.metadataPath + ": " + data["stderr"]);
                 }
             } else if (list) {
+                // The same answer every 3 s, mostly: reassigning it would
+                // lay out the desk and the notes again for nothing.
+                if (list[1] === root.shellMonitorsAnswer) {
+                    return;
+                }
+                root.shellMonitorsAnswer = list[1];
                 try {
                     root.shellMonitors = JSON.parse(list[1]).map(m => ({ id: m[0], shown: m[1], key: m[2] }));
                 } catch (e) {
@@ -955,52 +962,48 @@ ColumnLayout {
                 order: root.cfg_SlideshowOrder
                 screens: root.shownScreens
             }
+        }
+    }
 
-            Kirigami.Separator {
-                Layout.fillWidth: true
-                visible: root.version !== ""
+    // The installed version, small and faint at the bottom right: it's
+    // seldom needed. Full strength while it has news.
+    RowLayout {
+        Layout.alignment: Qt.AlignRight
+        Layout.topMargin: Kirigami.Units.smallSpacing
+        visible: root.version !== ""
+        opacity: root.updateState === "newer" || root.updateState === "failed" ? 1 : 0.5
+        spacing: Kirigami.Units.largeSpacing
+
+        QQC2.Label {
+            font: Kirigami.Theme.smallFont
+            text: i18nd(td, "Version %1", root.version)
+        }
+
+        QQC2.Label {
+            id: updateLabel
+            font: Kirigami.Theme.smallFont
+            textFormat: Text.StyledText
+            // A link, not a button: it's seldom used. "check:" runs
+            // the check, other links open in the browser.
+            text: {
+                switch (root.updateState) {
+                case "":
+                    return i18nd(td, "<a href=\"check:\">Check for updates</a>");
+                case "busy":
+                    return i18nd(td, "Checking…");
+                case "current":
+                    return i18nd(td, "This is the latest version.");
+                case "newer":
+                    return i18nd(td, "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
+                case "failed":
+                    return i18nd(td, "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
+                }
+                return "";
             }
+            onLinkActivated: (link) => link === "check:" ? root.checkForUpdates() : Qt.openUrlExternally(link)
 
-            // The installed version, under the images.
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.margins: Kirigami.Units.smallSpacing
-                visible: root.version !== ""
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.Label {
-                    text: i18nd(td, "Version %1", root.version)
-                }
-
-                QQC2.Label {
-                    id: updateLabel
-                    Layout.leftMargin: Kirigami.Units.largeSpacing
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    textFormat: Text.StyledText
-                    // A link, not a button: it's seldom used. "check:" runs
-                    // the check, other links open in the browser.
-                    text: {
-                        switch (root.updateState) {
-                        case "":
-                            return i18nd(td, "<a href=\"check:\">Check for updates</a>");
-                        case "busy":
-                            return i18nd(td, "Checking…");
-                        case "current":
-                            return i18nd(td, "This is the latest version.");
-                        case "newer":
-                            return i18nd(td, "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
-                        case "failed":
-                            return i18nd(td, "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
-                        }
-                        return "";
-                    }
-                    onLinkActivated: (link) => link === "check:" ? root.checkForUpdates() : Qt.openUrlExternally(link)
-
-                    HoverHandler {
-                        cursorShape: updateLabel.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    }
-                }
+            HoverHandler {
+                cursorShape: updateLabel.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
         }
     }

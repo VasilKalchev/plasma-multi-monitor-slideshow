@@ -52,6 +52,12 @@ QtObject {
     // one of the screens, and no two screens can land on the same image.
     // The deck is reshuffled when it runs out; see _deal().
     property var turnSingles: ({})
+    // Next on one monitor (see nextOn()): the image a monitor shows instead
+    // of its own for the rest of this turn, by connector name, in every
+    // order. Cleared when the turn changes.
+    property var screenNext: ({})
+    property int _screenNextTick: -1
+    property int _screenNextTaken: 0  // sorted orders: images taken past the turn's
     property var _stream: []         // the cards not dealt yet, in order
     property var _recent: []         // the last cards dealt, newest last
     // The tick whose cards were dealt: pickCurrent() runs again for the
@@ -68,6 +74,9 @@ QtObject {
     property bool matchColors: false
     property var colorsWanted: []
     property var _colors: ({})       // url -> [dominant, average] as [r, g, b], or null
+    // The colors of the cards of the chunk being dealt, kept for Next on
+    // one monitor (nextOn()), which matches the new card to the others.
+    property var _dealtColors: ({})
     property var _chunk: []          // the turns of this chunk still to deal
     property int _chunkScreens: 0    // the screens _chunk was grouped for
     // The screen that reads the colors: the first by connector name.
@@ -230,6 +239,9 @@ QtObject {
     // The image is set before isSpanTurn: a screen's picture follows both,
     // and the other way round it would first load an empty spanned one.
     function pickCurrent() {
+        if (tickCount !== _screenNextTick && Object.keys(screenNext).length > 0) {
+            screenNext = {};
+        }
         var total = spanImages.length + singleImages.length;
         if (total === 0) {
             isSpanTurn = false;
@@ -374,6 +386,9 @@ QtObject {
         for (var name in turnSingles) {
             last.push(turnSingles[name]);
         }
+        for (var other in screenNext) {
+            last.push(screenNext[other]);
+        }
         var cards = _dealChunk(groups.length);
         if (cards === null) {
             cards = [];
@@ -412,6 +427,7 @@ QtObject {
                 if (colorsWanted.length > 0) {
                     colorsWanted = [];
                     _colors = {};
+                    _dealtColors = {};
                 }
                 return null;
             }
@@ -432,6 +448,11 @@ QtObject {
             }
             _stream = _stream.slice(size);
             _chunk = _groupByColor(next, screensNow);
+            var kept = {};
+            for (var k = 0; k < next.length; k++) {
+                kept[next[k]] = _colors[next[k]] || null;
+            }
+            _dealtColors = kept;
             _askColors(_stream.slice(0, size));
         }
         var cards = _chunk[0];
@@ -484,22 +505,25 @@ QtObject {
     // them. The turns are dealt in the order of their first card in the
     // shuffle, and each turn's cards in that order too. A card without
     // colors is far from everything.
+    function _labs(colors) {
+        return colors ? [_lab(colors[0]), _lab(colors[1])] : null;
+    }
+
+    // How far apart two cards' colors look, from their _labs().
+    function _labDist(a, b) {
+        if (a === null || b === null) {
+            return 1000;
+        }
+        var d = 0;
+        for (var k = 0; k < 2; k++) {
+            d += Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1], a[k][2] - b[k][2]);
+        }
+        return d;
+    }
+
     function _groupByColor(cards, size) {
-        var labs = cards.map(function (url) {
-            var c = _colors[url];
-            return c ? [_lab(c[0]), _lab(c[1])] : null;
-        });
-        var dist = function (i, j) {
-            if (labs[i] === null || labs[j] === null) {
-                return 1000;
-            }
-            var d = 0;
-            for (var k = 0; k < 2; k++) {
-                d += Math.hypot(labs[i][k][0] - labs[j][k][0], labs[i][k][1] - labs[j][k][1],
-                                labs[i][k][2] - labs[j][k][2]);
-            }
-            return d;
-        };
+        var labs = cards.map(function (url) { return _labs(_colors[url]); });
+        var dist = function (i, j) { return _labDist(labs[i], labs[j]); };
         var rest = [];
         for (var r = 0; r < cards.length; r++) {
             rest.push(r);
@@ -708,6 +732,7 @@ QtObject {
         var newOrder = sortOrder >= 1 && sortOrder <= 4 ? Math.floor(sortOrder) : 0;
         if (newOrder !== order) {
             _dealtTick = -1;
+            screenNext = {};
         }
         order = newOrder;
         _sortKeys = sortKeys;
@@ -721,8 +746,10 @@ QtObject {
             _dealtTick = -1;
             _stream = [];
             _chunk = [];
+            screenNext = {};
             colorsWanted = [];
             _colors = {};
+            _dealtColors = {};
         }
         if (order !== 0) {
             spanList.sort(compareImages);
@@ -779,6 +806,200 @@ QtObject {
         if (_timer.running) {
             _timer.restart();
         }
+    }
+
+    // The images on the monitors on an individual turn, Next on one
+    // monitor included: one per position in `groups` (_dealGroups()). In
+    // the sorted orders a position's place in line is its place on the
+    // desk, left to right (main.qml's myScreenIndex()).
+    function _shownSingles(groups) {
+        var row = groups.map(function (g, i) { return i; });
+        if (order !== 0) {
+            var pos = groups.map(function (g) {
+                for (var i = 0; i < screens.length; i++) {
+                    if (screens[i].name === g[0]) {
+                        return [screens[i].virtualX, screens[i].virtualY];
+                    }
+                }
+                return [0, 0];
+            });
+            var byDesk = row.slice().sort(function (a, b) {
+                return pos[a][0] - pos[b][0] || pos[a][1] - pos[b][1];
+            });
+            row = row.map(function (i) { return byDesk.indexOf(i); });
+        }
+        return groups.map(function (g, i) {
+            var picked = screenNext[g[0]];
+            if (picked !== undefined) {
+                return picked;
+            }
+            return order === 0 ? turnSingles[g[0]]
+                               : singleImages[(singleStart + row[i]) % singleImages.length];
+        });
+    }
+
+    // Next from one monitor's menu, or from next.sh with a connector name:
+    // on an individual turn only that monitor (and its mirrors) changes,
+    // to the next card of the deck (Random) or the next image after the
+    // ones in line for this turn (the sorted orders). The other monitors
+    // keep theirs until the turn ends. A spanned turn is on every monitor,
+    // so there, with one monitor, or with no image to spare, it is Next for
+    // all of them.
+    function nextOn(name) {
+        var groups = _dealGroups();
+        var group = null;
+        for (var g = 0; g < groups.length && group === null; g++) {
+            if (groups[g].indexOf(name) !== -1) {
+                group = groups[g];
+            }
+        }
+        if (isSpanTurn || group === null || groups.length < 2 || singleImages.length <= groups.length) {
+            step("next");
+            return;
+        }
+        if (_screenNextTick !== tickCount) {
+            _screenNextTick = tickCount;
+            _screenNextTaken = 0;
+        }
+        var shown = _shownSingles(groups);
+        var card;
+        if (order === 0) {
+            // Until the stream holds a card that isn't on a monitor; a
+            // whole deck holds every image.
+            var need = 1 + _deckWindow();
+            _refill(need);
+            while (!_stream.some(function (c) { return shown.indexOf(c) === -1; })) {
+                need = _stream.length + singleImages.length;
+                _refill(need);
+            }
+            card = _matchingCard(shown, groups, group) || _take(shown, []);
+            _askMovedColors(groups.length);
+        } else {
+            for (var i = 0; i < singleImages.length; i++) {
+                card = singleImages[(singleStart + screenCount + _screenNextTaken) % singleImages.length];
+                _screenNextTaken++;
+                if (shown.indexOf(card) === -1) {
+                    break;
+                }
+            }
+        }
+        var map = Object.assign({}, screenNext);
+        for (var n = 0; n < group.length; n++) {
+            map[group[n]] = card;
+        }
+        screenNext = map;
+        if (_timer.running) {
+            _timer.restart();
+        }
+    }
+
+    // Similar colors: of the cards whose colors have been read for the
+    // next chunk, the one that looks most like the images on the other
+    // monitors; null when none can be chosen. Only from the next chunk, at
+    // the front of the stream: a card taken from further on would bring
+    // the next copy of an image nearer to the last one, past what
+    // _deckWindow() keeps apart.
+    function _matchingCard(shown, groups, group) {
+        if (_turnsPerChunk() < 2) {
+            return null;
+        }
+        var others = [];
+        for (var g = 0; g < groups.length; g++) {
+            if (groups[g] !== group) {
+                var c = _dealtColors[shown[g]] || _colors[shown[g]];
+                if (c) {
+                    others.push(_labs(c));
+                }
+            }
+        }
+        if (others.length === 0) {
+            return null;
+        }
+        var size = _turnsPerChunk() * groups.length;
+        var best = -1;
+        var bestCost = Infinity;
+        for (var i = 0; i < Math.min(size, _stream.length); i++) {
+            var url = _stream[i];
+            if (shown.indexOf(url) !== -1 || !_colors[url]) {
+                continue;
+            }
+            var labs = _labs(_colors[url]);
+            var cost = 0;
+            for (var o = 0; o < others.length; o++) {
+                cost += _labDist(labs, others[o]);
+            }
+            if (cost < bestCost) {
+                bestCost = cost;
+                best = i;
+            }
+        }
+        if (best === -1) {
+            return null;
+        }
+        var stream = _stream.slice();
+        var card = stream.splice(best, 1)[0];
+        _stream = stream;
+        _recent = _recent.concat([card]).slice(-64);
+        var kept = Object.assign({}, _dealtColors);
+        kept[card] = _colors[card];
+        _dealtColors = kept;
+        return card;
+    }
+
+    // Similar colors: a card has left the next chunk; the one that moved
+    // up into it has its colors read too, so the chunk is still grouped by
+    // color.
+    function _askMovedColors(screensNow) {
+        var turns = _turnsPerChunk();
+        var moved = _stream[turns * screensNow - 1];
+        if (turns >= 2 && moved !== undefined && colorsWanted.indexOf(moved) === -1) {
+            colorsWanted = colorsWanted.concat([moved]);
+        }
+    }
+
+    // The time of the last command from next.sh that was carried out. The
+    // Set for all screens switch in System Settings copies the Command
+    // setting to every monitor, which would otherwise run it once more on
+    // each of them.
+    property real lastCommandTime: 0
+
+    // -- the shape of spanned images, measured once for every screen --
+    // Keyed by main.qml's _probeKey() (the URL and the modification time),
+    // so a replaced file is measured again. One screen probes an image
+    // (claimProbe()); the others wait for probeFinished. Kept here, not per
+    // screen, so it also survives Plasma rebuilding the wallpapers when a
+    // display comes or goes. A probe that failed isn't kept: the file may
+    // have been half-written.
+    property var _probeSizes: ({})
+    property var _probing: ({})      // key -> when a screen started probing it
+    // result: the size; (-1, -1) if the image couldn't be measured;
+    // (0, 0) if the probing screen gave up (it moved on or was destroyed),
+    // and a waiting screen should probe it itself.
+    signal probeFinished(string key, size result)
+
+    // The size, a copy (see "A QML value type" in AGENTS.md), or undefined.
+    function probeSize(key) {
+        var s = _probeSizes[key];
+        return s !== undefined ? Qt.size(s.width, s.height) : undefined;
+    }
+
+    // Whether the caller is to probe the image: nobody is, or the screen
+    // that is has taken longer than scanClaimGrace.
+    function claimProbe(key) {
+        var since = _probing[key];
+        if (since !== undefined && Date.now() - since < scanClaimGrace) {
+            return false;
+        }
+        _probing[key] = Date.now();
+        return true;
+    }
+
+    function probed(key, result) {
+        delete _probing[key];
+        if (result.width > 0) {
+            _probeSizes[key] = Qt.size(result.width, result.height);
+        }
+        probeFinished(key, Qt.size(result.width, result.height));
     }
 
     // QtObject has no default property to hold a bare child element, so

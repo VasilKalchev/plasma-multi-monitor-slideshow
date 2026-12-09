@@ -21,6 +21,11 @@ Image {
     // A spanned picture's natural size; (0, 0) until measured, (-1, -1) if
     // it couldn't be.
     property size probeSize: Qt.size(0, 0)
+    // The picture's key in SpanState's probe cache (main.qml's _probeKey()),
+    // and whether this layer probes it for every screen: when it doesn't,
+    // main.qml fills probeSize in once another screen has measured it.
+    property string probeKey: ""
+    property bool probeOwned: false
     // Whether `geom` can be final: a spanned picture is placed by its shape.
     readonly property bool placed: !span || probeSize.width !== 0
     property var geom: ({ w: 1, h: 1, x: 0, y: 0, stretch: false })
@@ -36,7 +41,8 @@ Image {
                                                   || singleFillMode === Image.Pad)
     // The blurred copy is decoded (or can't be): main.qml fades the layer
     // in only then, so the backdrop doesn't appear after the picture.
-    readonly property bool backdropReady: !(hasBackdrop && blurBackdrop)
+    readonly property bool blurred: hasBackdrop && blurBackdrop
+    readonly property bool backdropReady: !blurred
         || backdrop.status === Image.Ready || backdrop.status === Image.Error
     // Whether this is the opaque layer; the other one fades out.
     property bool shown: false
@@ -82,19 +88,25 @@ Image {
         cache: false
         fillMode: Image.PreserveAspectCrop
         sourceSize: Qt.size(Math.ceil(layer.width / 4), Math.ceil(layer.height / 4))
-        source: layer.hasBackdrop && layer.blurBackdrop ? layer.source : ""
-        layer.enabled: true
+        source: layer.blurred ? layer.source : ""
+        // `layer` in an expression is the root's id; this sets the item's own.
+        layer.enabled: layer.blurred
         layer.textureSize: Qt.size(Math.ceil(width / 4), Math.ceil(height / 4))
     }
-    MultiEffect {
+    // Made only while the backdrop is blurred: with the default fill mode
+    // it never is, and an idle MultiEffect still costs its shaders.
+    Loader {
         z: -1
         anchors.fill: parent
-        visible: layer.hasBackdrop && layer.blurBackdrop && backdrop.status === Image.Ready
-        source: backdrop
-        autoPaddingEnabled: false
-        blurEnabled: true
-        blur: 1
-        blurMax: 64
+        active: layer.blurred
+        visible: backdrop.status === Image.Ready
+        sourceComponent: MultiEffect {
+            source: backdrop
+            autoPaddingEnabled: false
+            blurEnabled: true
+            blur: 1
+            blurMax: 64
+        }
     }
 
     // Loads a spanned picture on its own, to learn its true shape (needed
@@ -106,14 +118,14 @@ Image {
     // bitmap never exists. Height 0 means "preserve aspect ratio".
     // sourceSize reads back as the *requested* size (1024x0), so the
     // natural size is read from implicitWidth/implicitHeight, which reflect
-    // the loaded pixmap. Skipped when probeSize is already known (main.qml
-    // caches it per picture).
+    // the loaded pixmap. Only on the screen that probes the picture for all
+    // of them (`probeOwned`); skipped when probeSize is already known.
     Image {
         visible: false
         asynchronous: true
         cache: false
         sourceSize: Qt.size(1024, 0)
-        source: layer.span && layer.probeSize.width === 0 ? layer.picture : ""
+        source: layer.span && layer.probeOwned && layer.probeSize.width === 0 ? layer.picture : ""
         onStatusChanged: {
             if (status === Image.Ready) {
                 layer.probeSize = Qt.size(implicitWidth, implicitHeight);

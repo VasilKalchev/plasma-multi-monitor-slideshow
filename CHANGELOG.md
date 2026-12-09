@@ -21,6 +21,12 @@
 
 ### Changed
 
+- **Next** changes only the monitor whose menu it was picked from, and
+  `next.sh` only the active one (the one with the mouse), while the turn
+  is individual images. On a spanned image it goes on to the next turn
+  on every monitor, as before. With Similar colors on, the new image is
+  chosen to look like the ones on the other monitors.
+- The version in the settings is at the bottom, smaller and fainter.
 - Random order deals the individual images to the monitors like cards
   from one shuffled deck, so each image is shown once per round, on one
   of the monitors. Each monitor used to go through the whole folder on
@@ -36,6 +42,11 @@
 
 ### Fixed
 
+- After `next.sh`, applying the settings with **Set for all screens** on
+  in System Settings no longer runs it again once per monitor.
+- A spanned image is measured by one monitor for all of them, and only
+  once per shell session, not again after a display comes or goes.
+- The blur effect is only made when the background is blurred.
 - Next Spanned and Next Individual no longer start loading every image
   they skip over on every monitor, and the individual images they skip
   stay in the round instead of counting as shown.

@@ -69,17 +69,43 @@ WallpaperItem {
     readonly property bool isSpanTurn: SpanState.isSpanTurn
     property string currentSource: isSpanTurn ? SpanState.currentSpanImage : computeMySingleSource()
 
-    // Cache of image -> natural pixel size, so an image that has
-    // already been shown once never needs to be re-probed. Without this,
-    // a short rotation interval could keep resetting the probe before it
-    // finishes loading, permanently falling back to panorama treatment
-    // for images that are actually pre-composed multi-monitor halves.
-    // Keyed by the URL and the file's modification time, so a file
-    // replaced by one of another shape is measured again. A probe that
-    // failed isn't kept: the file may have been half-written.
-    property var _probeCache: ({})
+    // The natural sizes of spanned images are kept in SpanState, so an
+    // image that has been shown once is never probed again, and one screen
+    // probes it for all of them. Without the cache, a short rotation
+    // interval could keep resetting the probe before it finishes loading,
+    // permanently falling back to panorama treatment for images that are
+    // actually pre-composed multi-monitor halves. Keyed by the URL and the
+    // file's modification time, so a file replaced by one of another shape
+    // is measured again.
     function _probeKey(src) {
         return src + "|" + SpanState.modifiedTime(src);
+    }
+
+    // A layer that stops probing before its probe finishes hands the probe
+    // to a screen waiting for it.
+    function releaseProbe(layer) {
+        if (layer.probeOwned) {
+            layer.probeOwned = false;
+            SpanState.probed(layer.probeKey, Qt.size(0, 0));
+        }
+    }
+
+    Connections {
+        target: SpanState
+        function onProbeFinished(key, result) {
+            [layerA, layerB].forEach(function (layer) {
+                if (!layer.span || layer.probeKey !== key || layer.probeOwned
+                        || layer.probeSize.width !== 0 || layer.picture === "") {
+                    return;
+                }
+                if (result.width === 0) {
+                    layer.probeOwned = SpanState.claimProbe(key);
+                } else {
+                    layer.probeSize = Qt.size(result.width, result.height);
+                    root.layerMeasured(layer);
+                }
+            });
+        }
     }
 
     // Two picture layers (ImageLayer.qml), crossfaded, so changing
@@ -102,12 +128,16 @@ WallpaperItem {
         var layer = front.picture === "" ? front : back;
         // Emptied first: the layer's old picture would otherwise start
         // decoding again at the new picture's size.
+        releaseProbe(layer);
         layer.source = "";
         layer.span = isSpan;
-        var known = _probeCache[_probeKey(src)];
+        layer.probeKey = _probeKey(src);
+        var known = SpanState.probeSize(layer.probeKey);
         layer.probeSize = known !== undefined ? known : Qt.size(0, 0);
         layer.geom = computeGeomFor(isSpan, layer.probeSize);
         layer.picture = src;
+        // One screen measures it for all; the others wait (onProbeFinished).
+        layer.probeOwned = isSpan && known === undefined && SpanState.claimProbe(layer.probeKey);
         // A spanned picture that hasn't been measured waits for its probe
         // (layerMeasured()); until then the layer is empty.
         layer.source = layer.placed ? src : "";
@@ -143,21 +173,20 @@ WallpaperItem {
             root.accentColorChanged();
         }
         if (layer.opacity === 0 && layer !== front && layer !== pending) {
+            releaseProbe(layer);
             layer.picture = "";
             layer.source = "";
         }
     }
 
+    // Called when this screen's probe finishes, or another screen's.
     function layerMeasured(layer) {
-        if (layer.probeSize.width < 0) {
-            console.warn(SpanState.logPrefix + "can't measure " + layer.picture + ", placing it as a panorama");
-        } else {
-            var cache = _probeCache;
-            // A copy: layer.probeSize itself is a reference to the layer's
-            // property, and would read (0, 0) once the layer moves on to
-            // its next picture.
-            cache[_probeKey(layer.picture)] = Qt.size(layer.probeSize.width, layer.probeSize.height);
-            _probeCache = cache;
+        if (layer.probeOwned) {
+            layer.probeOwned = false;
+            if (layer.probeSize.width < 0) {
+                console.warn(SpanState.logPrefix + "can't measure " + layer.picture + ", placing it as a panorama");
+            }
+            SpanState.probed(layer.probeKey, layer.probeSize);
         }
         // The geometry first, then the picture, so it is decoded once.
         layer.geom = computeGeomFor(layer.span, layer.probeSize);
@@ -177,6 +206,7 @@ WallpaperItem {
                 && currentSource === front.picture
                 && isSpanTurn === front.span) {
             if (pending === back) {
+                releaseProbe(back);
                 back.picture = "";
                 back.source = "";
                 pending = null;
@@ -201,6 +231,10 @@ WallpaperItem {
         var images = SpanState.singleImages;
         if (images.length === 0) {
             return "";
+        }
+        var picked = SpanState.screenNext[root.myScreenName];
+        if (picked !== undefined) {
+            return picked;
         }
         if (SpanState.order !== 0) {
             return images[(SpanState.singleStart + myScreenIndex()) % images.length];
@@ -323,7 +357,8 @@ WallpaperItem {
         text: i18nd(td, "Next")
         icon.name: "media-skip-forward"
         visible: cfg.ShowNextAction !== false
-        onTriggered: SpanState.step("next")
+        // On an individual turn, only this monitor (see SpanState.nextOn()).
+        onTriggered: SpanState.nextOn(root.myScreenName)
     }
 
     PlasmaCore.Action {
@@ -345,18 +380,28 @@ WallpaperItem {
     }
 
     // -- the same actions from a command (contents/next.sh) --
-    // The script writes "<action> <time>" to the Command setting of one
-    // desktop running the plugin; Plasma passes the change to that
+    // The script writes "<action> <time>", and for Next the connector
+    // name of the active monitor if KWin gives it, to the Command setting
+    // of one desktop running the plugin; Plasma passes the change to that
     // desktop's wallpaper, which advances the slideshow every screen
     // shares. The stored value also arrives as a change when the
-    // wallpaper starts, so a command older than the wallpaper is ignored.
-    // Not in sharedKeys: copying it to the other screens would advance
-    // once per screen.
+    // wallpaper starts, so a command older than the wallpaper is ignored,
+    // and so is one already carried out (System Settings' Set for all
+    // screens copies it to every monitor). Not in sharedKeys: copying it
+    // to the other screens would advance once per screen.
     readonly property real createdAt: Date.now()
     readonly property string command: cfg.Command || ""
     onCommandChanged: {
         var parts = command.split(" ");
-        if (Number(parts[1]) > createdAt && ["next", "individual", "spanned"].indexOf(parts[0]) !== -1) {
+        var time = Number(parts[1]);
+        if (!(time > createdAt && time > SpanState.lastCommandTime)
+                || ["next", "individual", "spanned"].indexOf(parts[0]) === -1) {
+            return;
+        }
+        SpanState.lastCommandTime = time;
+        if (parts[0] === "next" && parts[2]) {
+            SpanState.nextOn(parts[2]);
+        } else {
             SpanState.step(parts[0]);
         }
     }
@@ -637,6 +682,8 @@ WallpaperItem {
     // screen: callLater merges calls to the same function.
     onMyScreenNameChanged: Qt.callLater(function () { root.countScreen(); })
     Component.onDestruction: {
+        releaseProbe(layerA);
+        releaseProbe(layerB);
         if (shownOnName !== null) {
             SpanState.shownOn(shownOnName, false);
         }
