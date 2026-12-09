@@ -85,6 +85,68 @@ ColumnLayout {
     // since been corrected); otherwise the older settings would win.
     property string cfg_ConfigStamp: ""
     property string cfg_ConfigStampDefault: ""
+    // Change every: the times the list offers, in seconds (0 = Never).
+    readonly property var intervalPresets: [0, 60, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400]
+
+    function intervalText(s) {
+        if (s <= 0) {
+            return i18nd(td, "Never");
+        }
+        var parts = [];
+        var h = Math.floor(s / 3600);
+        var m = Math.floor(s % 3600 / 60);
+        var sec = s % 60;
+        if (h > 0) {
+            parts.push(i18ndp(td, "%1 hour", "%1 hours", h));
+        }
+        if (m > 0) {
+            parts.push(i18ndp(td, "%1 minute", "%1 minutes", m));
+        }
+        if (sec > 0) {
+            parts.push(i18ndp(td, "%1 second", "%1 seconds", sec));
+        }
+        return parts.join(" ");
+    }
+
+    // Seconds from a typed time: a preset's text, "never", "h:mm", or
+    // numbers with units (d, h, m, s, spelled out or not; a number
+    // without one is minutes), up to a day. -1 if it can't be read.
+    function parseInterval(text) {
+        var t = text.trim().toLowerCase();
+        for (var i = 0; i < intervalPresets.length; i++) {
+            if (intervalText(intervalPresets[i]).toLowerCase() === t) {
+                return intervalPresets[i];
+            }
+        }
+        if (t === "never") {
+            return 0;
+        }
+        var hm = /^(\d+):(\d{1,2})$/.exec(t);
+        if (hm) {
+            return Math.min(86400, parseInt(hm[1]) * 3600 + parseInt(hm[2]) * 60);
+        }
+        var units = [[/^(d|days?)$/, 86400], [/^(h|hrs?|hours?)$/, 3600],
+                     [/^(|m|mins?|minutes?)$/, 60], [/^(s|secs?|seconds?)$/, 1]];
+        var re = /(\d+(?:[.,]\d+)?)\s*([a-z]*)[\s,]*/g;
+        var total = 0;
+        var used = 0;
+        var match;
+        while ((match = re.exec(t)) !== null && match.index === used) {
+            var unit = -1;
+            for (var u = 0; u < units.length; u++) {
+                if (units[u][0].test(match[2])) {
+                    unit = units[u][1];
+                }
+            }
+            if (unit < 0) {
+                return -1;
+            }
+            total += parseFloat(match[1].replace(",", ".")) * unit;
+            used = re.lastIndex;
+        }
+        return used > 0 && used === t.length ? Math.min(86400, Math.round(total)) : -1;
+    }
+
     function stamp() {
         cfg_ConfigStamp = String(Math.max(Date.now(), (Number(cfg_ConfigStamp) || 0) + 1));
     }
@@ -512,20 +574,49 @@ ColumnLayout {
             Kirigami.FormData.label: i18nd(td, "Change every:")
             spacing: Kirigami.Units.smallSpacing
 
-            QQC2.SpinBox {
-                from: 0
-                to: 1440
+            QQC2.ComboBox {
+                id: intervalCombo
                 editable: true
-                value: root.cfg_SlideInterval === 0 ? 0 : Math.max(1, Math.round(root.cfg_SlideInterval / 60))
-                textFromValue: (value, locale) => value === 0
-                    ? i18nd(td, "Never")
-                    : i18ndp(td, "%1 minute", "%1 minutes", value)
-                valueFromText: (text, locale) => parseInt(text) || 0
-                onValueModified: { root.cfg_SlideInterval = value * 60; root.stamp(); }
+                textRole: "text"
+                valueRole: "value"
+                model: root.intervalPresets.map(function (s) {
+                    return { value: s, text: root.intervalText(s) };
+                })
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 9
 
-                QQC2.ToolTip.visible: hovered
+                // Shows cfg_SlideInterval: its preset, or its own text.
+                function show() {
+                    currentIndex = indexOfValue(root.cfg_SlideInterval);
+                    editText = root.intervalText(root.cfg_SlideInterval);
+                }
+                function commit() {
+                    var s = root.parseInterval(editText);
+                    if (s >= 0 && s !== root.cfg_SlideInterval) {
+                        root.cfg_SlideInterval = s;
+                        root.stamp();
+                    }
+                    show();
+                }
+                Component.onCompleted: show()
+                Connections {
+                    target: root
+                    function onCfg_SlideIntervalChanged() { intervalCombo.show(); }
+                }
+                onActivated: (index) => {
+                    root.cfg_SlideInterval = root.intervalPresets[index];
+                    root.stamp();
+                }
+                // After the ComboBox's own handling of the typed text.
+                onAccepted: Qt.callLater(commit)
+                Connections {
+                    target: intervalCombo.contentItem
+                    ignoreUnknownSignals: true
+                    function onEditingFinished() { Qt.callLater(intervalCombo.commit); }
+                }
+
+                QQC2.ToolTip.visible: hovered && !popup.visible
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Set it to 0 to switch automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
+                QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Pick a time or type one, such as 45, 1h 30m or 2:15; a number on its own is minutes. Never switches automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
             }
 
             QQC2.Label {

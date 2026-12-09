@@ -4,9 +4,10 @@
 
 ### Added
 
-- **Change every** can be set to 0 minutes (shown as Never) to switch
-  automatic changes off. The images then change only with Next, Next
-  Individual or Next Spanned.
+- **Change every** is a list of times (from Never to a day) that you can
+  also type into: `45`, `1h 30m` or `2:15`. Never switches automatic
+  changes off; the images then change only with Next, Next Individual or
+  Next Spanned.
 - **Monitors** setting: the connected monitors, drawn as they are
   arranged, ticked where this wallpaper is shown. Plasma sets the
   wallpaper type per monitor and the dialog only for its own; Apply now

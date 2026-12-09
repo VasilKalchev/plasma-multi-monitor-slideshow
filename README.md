@@ -119,7 +119,7 @@ Click a folder to see its images. A spanning folder shows wide previews:
 
 | Setting | What it does |
 |---|---|
-| **Change every** | How long each image stays up. **Never** (0 minutes) switches automatic changes off: the images change only with **Next** in the right-click menu. |
+| **Change every** | How long each image stays up. Pick a time from the list or type one, such as `45`, `1h 30m` or `2:15` (a number on its own is minutes). **Never** switches automatic changes off: the images change only with **Next** in the right-click menu. |
 | **Order** | **Random** shuffles all images, spanned and individual together. **A to Z**, **Z to A**, **Newest first** and **Oldest first** go through them by file name or date modified. On an individual turn, the monitors show the next images in line, left to right. |
 | **Monitors** | Your monitors, drawn as they are arranged in Display Configuration, when there are several. The tick next to each monitor's name says whether it shows this wallpaper. Applying sets the wallpaper type on the ticked monitors, and Plasma's Image wallpaper on the ones you untick. The monitor the dialog belongs to is highlighted and has no tick, as it always shows this wallpaper: to show another one there, change **Wallpaper type**. Each monitor shows its size, as it reports it; click the size to correct a wrong one. |
 | **Positioning** | How an individual image fills its monitor, like **Positioning** in the built-in Slideshow: **Scaled and Cropped** (the default) covers the monitor and cuts off what doesn't fit, **Scaled** stretches the image to the monitor's shape, **Scaled, Keep Proportions** shows the whole image, **Centered** shows it at its own size (smaller only if it's larger than the monitor), **Tiled** repeats it. |
