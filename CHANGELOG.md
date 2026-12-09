@@ -9,26 +9,29 @@
   changes off; the images then change only with Next, Next Individual or
   Next Spanned.
 - **Monitors** setting: the connected monitors, drawn as they are
-  arranged, ticked where this wallpaper is shown. Plasma sets the
-  wallpaper type per monitor and the dialog only for its own; Apply now
-  sets it on the ticked monitors, and Plasma's Image wallpaper on the ones
-  you untick.
+  arranged; click one to put it in the slideshow or take it out. Plasma
+  sets the wallpaper type per monitor and the dialog only for its own;
+  Apply now sets it on the monitors you put in, and Plasma's Image
+  wallpaper on the ones you take out.
 - `contents/next.sh` runs Next, Next Individual or Next Spanned from a
   command, so they can be put on keyboard shortcuts.
 - **Similar colors on the monitors** (Random order): the individual
   images shown at the same time are chosen to look alike. The next few
   images are looked at in a tiny size and grouped by color; every image is
-  still shown once per round. A slider next to it sets how closely they
-  match, from Slight to Strong.
+  still shown once per round. A slider sets how closely they match, from
+  Off through Very weak to Very strong.
 
 ### Changed
 
 - **Next** and **Next Individual** change only the monitor whose menu
   they were picked from, and `next.sh` only the active one (the one with
-  the mouse), while the turn is individual images. On a spanned image it goes on to the next turn
-  on every monitor, as before. With Similar colors on, the new image is
+  the mouse), while the turn is individual images. On a spanned image
+  they go on to the next turn on every monitor, as before. With Similar colors on, the new image is
   chosen to look like the ones on the other monitors.
-- The version in the settings is at the bottom, smaller and fainter.
+- The version in the settings is above the image previews, smaller and
+  fainter.
+- A settings change reaches every monitor as soon as you press Apply. The
+  other monitors used to take it at the next image change.
 - Random order deals the individual images to the monitors like cards
   from one shuffled deck, so each image is shown once per round, on one
   of the monitors. Each monitor used to go through the whole folder on

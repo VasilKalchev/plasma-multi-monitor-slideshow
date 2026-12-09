@@ -91,12 +91,12 @@ and restarts Plasma. To update, run `git pull` and `utils/deploy.sh` again.
 
 1. Right-click the desktop and choose **Desktop and Wallpaper…**
 2. Set **Wallpaper type** to **Multi-monitor Slideshow**.
-3. **Tick the other monitors under Monitors**, near the top of the
-   settings. Plasma keeps a separate wallpaper type for each monitor, and
-   the dialog only sets it for the monitor you right-clicked; on Apply,
-   the ticks set it for the other monitors too. Leave a monitor unticked to
-   keep another wallpaper there: spanned images then stretch across the
-   ticked monitors only. The plugin's settings are shared, so you only
+3. **Click the other monitors under Monitors**, near the top of the
+   settings, so they are highlighted too. Plasma keeps a separate
+   wallpaper type for each monitor, and the dialog only sets it for the
+   monitor you right-clicked; on Apply, the highlighted monitors get it
+   too. Leave a monitor plain to keep another wallpaper there: spanned
+   images then stretch across the highlighted monitors only. The plugin's settings are shared, so you only
    add folders and pick options once.
 4. Add folders:
    - **Individual folders** for ordinary wallpapers, one per monitor.
@@ -108,7 +108,7 @@ and restarts Plasma. To update, run `git pull` and `utils/deploy.sh` again.
    **Apply**.
 
 If a spanned image shows on only one monitor, step 3 was missed: the
-other monitors aren't ticked under **Monitors**.
+other monitors aren't highlighted under **Monitors**.
 
 ### Settings
 
@@ -122,14 +122,15 @@ Click a folder to see its images. A spanning folder shows wide previews:
 |---|---|
 | **Change every** | How long each image stays up. Pick a time from the list or type one, such as `45`, `1h 30m` or `2:15` (a number on its own is minutes). **Never** switches automatic changes off: the images change only with **Next** in the right-click menu. |
 | **Order** | **Random** shuffles all images, spanned and individual together. **A to Z**, **Z to A**, **Newest first** and **Oldest first** go through them by file name or date modified. On an individual turn, the monitors show the next images in line, left to right. |
-| **Monitors** | Your monitors, drawn as they are arranged in Display Configuration, when there are several. The tick next to each monitor's name says whether it shows this wallpaper. Applying sets the wallpaper type on the ticked monitors, and Plasma's Image wallpaper on the ones you untick. The monitor the dialog belongs to is highlighted and has no tick, as it always shows this wallpaper: to show another one there, change **Wallpaper type**. Each monitor shows its size, as it reports it; click the size to correct a wrong one. |
+| **Similar colors** | Random order, with several monitors: the individual images shown at the same time are chosen to look alike. The slider goes from **Off** through **Very weak** to **Very strong**; stronger gives closer matches, but look-alike images also come one after another more often. |
+| **Monitors** | Your monitors, drawn as they are arranged in Display Configuration, when there are several. Click a monitor to put it in the slideshow (highlighted) or take it out (plain). Applying sets the wallpaper type on the monitors you put in, and Plasma's Image wallpaper on the ones you take out. The monitor the dialog belongs to is drawn strongest, in bold, and is always in: to show another wallpaper there, change **Wallpaper type**. Under each monitor is its size, as it reports it; click the size to correct a wrong one. |
 | **Positioning** | How an individual image fills its monitor, like **Positioning** in the built-in Slideshow: **Scaled and Cropped** (the default) covers the monitor and cuts off what doesn't fit, **Scaled** stretches the image to the monitor's shape, **Scaled, Keep Proportions** shows the whole image, **Centered** shows it at its own size (smaller only if it's larger than the monitor), **Tiled** repeats it. |
 | **Background** | For **Scaled, Keep Proportions** and **Centered**: what fills the part of the monitor the image leaves free, a blurred copy of the image or a color you pick. |
 | **Same physical size on every monitor** | Scales spanned images per monitor, so they have the same real size on monitors with different pixel sizes, and lines continue straight across the bezel. |
 | **Always center on the bezel between the monitors** | Off by default. Full-width images are always centered on the bezel; with this on, panoramas are too, instead of on your monitors as a whole. See below. |
 | **Desktop menu** | Which entries the desktop's right-click menu shows; the button lists them. |
 
-At the bottom, the page shows the installed version. The **Check for
+Above the image previews, the page shows the installed version. The **Check for
 updates** link asks the KDE Store for the latest one; a newer one is installed
 with **Get New Plugins…**.
 

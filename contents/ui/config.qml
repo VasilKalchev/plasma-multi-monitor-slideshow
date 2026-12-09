@@ -20,8 +20,8 @@ ColumnLayout {
     property var configDialog
     property var wallpaperConfiguration
 
-    // Turns on Apply for changes that aren't cfg_ values: the ticks under
-    // Monitors.
+    // Turns on Apply for changes that aren't cfg_ values: clicks on the
+    // monitors under Monitors.
     signal configurationChanged
 
     property list<string> cfg_SpanPaths: []
@@ -327,9 +327,9 @@ ColumnLayout {
     // Plasma keeps a wallpaper type for each monitor, and this dialog only
     // sets it for the monitor it was opened on. The page asks the shell,
     // through its scripting interface, which of the current activity's
-    // connected monitors use the plugin, shows them as ticks, and on Apply
-    // sets the plugin on the ticked ones and Plasma's Image wallpaper on
-    // the unticked ones. It can't ask the wallpapers: the dialog runs in a
+    // connected monitors use the plugin, draws them so a click puts one in
+    // or takes it out, and on Apply sets the plugin on the ones in and
+    // Plasma's Image wallpaper on the ones taken out. It can't ask the wallpapers: the dialog runs in a
     // QML engine of its own, with its own SpanState. Only in the shell:
     // System Settings > Wallpaper has no monitor of its own.
     readonly property string pluginId: "com.github.vasilkalchev.multimonitorslideshow"
@@ -343,7 +343,7 @@ ColumnLayout {
     property string shellMonitorsAnswer: ""
     // Ticks changed since the last Apply, by position.
     property var pendingShown: ({})
-    // "": idle; "busy": applying the ticks; "failed".
+    // "": idle; "busy": applying the monitor choice; "failed".
     property string showOnState: ""
 
     function posKey(x, y) {
@@ -379,7 +379,7 @@ ColumnLayout {
     }
 
     // The screens a spanned image stretches over, for the notes below and
-    // the thumbnails' shape: the ticked ones, or all until the shell answers.
+    // the thumbnails' shape: the ones in the slideshow, or all until the shell answers.
     readonly property var shownScreens: {
         const all = Qt.application.screens;
         const list = [];
@@ -539,8 +539,8 @@ ColumnLayout {
         }
     }
 
-    // While the page is open, ask again every few seconds, so the ticks
-    // follow changes made elsewhere (in another monitor's dialog). A shell
+    // While the page is open, ask again every few seconds, so the drawing
+    // follows changes made elsewhere (in another monitor's dialog). A shell
     // that doesn't answer leaves the row hidden.
     Timer {
         interval: 3000
@@ -645,50 +645,45 @@ ColumnLayout {
         }
 
         RowLayout {
+            Kirigami.FormData.label: i18nd(td, "Similar colors:")
             visible: root.monitors.length > 1
             enabled: root.cfg_SlideshowOrder === 0
             spacing: Kirigami.Units.smallSpacing
 
-            QQC2.CheckBox {
-                text: i18nd(td, "Similar colors on the monitors")
-                checked: root.cfg_SimilarColors
-                onToggled: { root.cfg_SimilarColors = checked; root.stamp(); }
-
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round.")
-            }
-
-            // How many upcoming images the grouping picks from (see
-            // SpanState._turnsPerChunk()).
-            QQC2.Label {
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                enabled: root.cfg_SimilarColors
-                text: i18nd(td, "Slight")
-            }
+            // One slider for both settings: its lowest step is Off
+            // (SimilarColors false), the others are the strength, how
+            // many upcoming images the grouping picks from (see
+            // SpanState._turnsPerChunk()). The strength is kept while off.
             QQC2.Slider {
                 id: strengthSlider
-                enabled: root.cfg_SimilarColors
-                from: 1
+                from: 0
                 to: 5
                 stepSize: 1
                 snapMode: QQC2.Slider.SnapAlways
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-                value: root.cfg_SimilarColorsStrength
-                onMoved: { root.cfg_SimilarColorsStrength = value; root.stamp(); }
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+                value: root.cfg_SimilarColors ? root.cfg_SimilarColorsStrength : 0
+                onMoved: {
+                    root.cfg_SimilarColors = value > 0;
+                    if (value > 0) {
+                        root.cfg_SimilarColorsStrength = value;
+                    }
+                    root.stamp();
+                }
 
                 QQC2.ToolTip.visible: hovered || pressed
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd(td, "How closely the images match. Stronger picks from more upcoming images, so the matches are closer, but similar-looking turns are also likelier to come one after another.")
+                QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round. Stronger picks from more upcoming images, so the matches are closer, but similar-looking turns are also likelier to come one after another.")
             }
+            // The step's name, in a fixed width so the slider stays put.
             QQC2.Label {
-                enabled: root.cfg_SimilarColors
-                text: i18nd(td, "Strong")
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+                text: [i18nd(td, "Off"), i18nd(td, "Very weak"), i18nd(td, "Weak"), i18nd(td, "Medium"),
+                       i18nd(td, "Strong"), i18nd(td, "Very strong")][strengthSlider.value]
             }
         }
 
         // The monitors drawn as they are arranged, like Display
-        // Configuration does, each with its tick (in the shell) and its
+        // Configuration does, each clickable (in the shell) and with its
         // size under it.
         ColumnLayout {
             Kirigami.FormData.label: i18nd(td, "Monitors:")
@@ -720,8 +715,8 @@ ColumnLayout {
                         id: monitor
                         required property var modelData
                         readonly property string key: root.posKey(modelData.x, modelData.y)
-                        // Ticks only once the shell has said where the
-                        // wallpaper runs.
+                        // Clickable only once the shell has said where
+                        // the wallpaper runs.
                         readonly property bool tickable: root.shellEntry(key) !== undefined
                         readonly property bool own: root.isOwn(key)
                         readonly property bool shown: tickable && root.shownAt(key)
@@ -733,14 +728,17 @@ ColumnLayout {
                         width: Math.round(modelData.w * showOnMap.scale - 2 * gap)
                         height: Math.round(modelData.h * showOnMap.scale - 2 * gap)
                         radius: Kirigami.Units.cornerRadius
-                        // This dialog's monitor is highlighted; the ticks
-                        // under the drawing say which others show it.
-                        color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor,
-                                                                 own ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor,
-                                                                 own ? 0.5 : 0.08)
-                        border.width: 1
-                        border.color: own ? Kirigami.Theme.highlightColor
-                                    : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.3)
+                        // Click a monitor to put it in or take it out. One
+                        // in the slideshow is tinted with the highlight
+                        // color, one left out is plain and faint, and this
+                        // dialog's monitor, always in, is the strongest.
+                        color: own ? Kirigami.Theme.highlightColor
+                             : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor,
+                                                                 shown ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor,
+                                                                 shown ? 0.35 : 0.04)
+                        border.width: shown ? 2 : 1
+                        border.color: shown ? Kirigami.Theme.highlightColor
+                                    : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
 
                         // Also over this dialog's monitor, which takes no clicks.
                         HoverHandler {
@@ -754,78 +752,69 @@ ColumnLayout {
                             onClicked: root.setShown(monitor.key, !monitor.shown)
                         }
 
-                        // The size; click it to correct it.
-                        QQC2.ToolButton {
-                            id: sizeButton
-                            anchors.centerIn: parent
-                            padding: Kirigami.Units.smallSpacing / 2
+                        QQC2.Label {
+                            anchors.fill: parent
+                            anchors.margins: Kirigami.Units.smallSpacing / 2
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            opacity: monitor.shown || !monitor.tickable ? 1 : 0.5
+                            color: monitor.own ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                             font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            font.italic: monitor.modelData.corrected
-                            text: root.inchesText(monitor.modelData.inches)
-                            onClicked: {
-                                sizePopup.connector = monitor.modelData.connector;
-                                sizePopup.parent = sizeButton;
-                                sizePopup.open();
-                            }
-
-                            QQC2.ToolTip.visible: hovered && !sizePopup.visible
-                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            QQC2.ToolTip.text: (monitor.modelData.corrected
-                                ? i18nd(td, "%1: %2, corrected from the reported %3", monitor.modelData.name, root.inchesText(monitor.modelData.inches), root.inchesText(monitor.modelData.reported))
-                                : i18nd(td, "%1: %2, as the monitor reports it", monitor.modelData.name, root.inchesText(monitor.modelData.inches)))
-                                + "\n" + i18nd(td, "Click to correct a wrong size")
+                            font.bold: monitor.own
+                            text: monitor.modelData.model
                         }
 
-                        QQC2.ToolTip.visible: monitorHover.hovered && !sizeButton.hovered
+                        QQC2.ToolTip.visible: monitorHover.hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         QQC2.ToolTip.text: modelData.name + "\n" + (!tickable ? ""
-                            : own ? i18nd(td, "This dialog's monitor. To show another wallpaper on it, change Wallpaper type above.")
-                            : i18nd(td, "Plasma keeps a wallpaper type for each monitor. On Apply, a ticked monitor gets this wallpaper, and one you untick gets Plasma's Image wallpaper. Spanned images stretch across the ticked monitors."))
+                            : own ? i18nd(td, "This dialog's monitor, always in the slideshow. To show another wallpaper on it, change Wallpaper type above.")
+                            : i18nd(td, "Click to put this monitor in the slideshow or take it out. Plasma keeps a wallpaper type for each monitor: on Apply, a monitor you put in gets this wallpaper, and one you take out gets Plasma's Image wallpaper. Spanned images stretch across the monitors in the slideshow."))
                     }
                 }
             }
 
-            // The names, each under its monitor's middle, with the ticks.
+            // The sizes, each under its monitor's middle; click one to
+            // correct it.
             Item {
                 implicitWidth: showOnMap.implicitWidth
-                implicitHeight: nameMetrics.implicitHeight
+                implicitHeight: sizeMetrics.implicitHeight
 
-                // A tick, for the row's height.
-                QQC2.CheckBox {
-                    id: nameMetrics
+                QQC2.ToolButton {
+                    id: sizeMetrics
                     visible: false
-                    padding: 0
+                    padding: Kirigami.Units.smallSpacing / 2
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    text: "0"
                 }
 
                 Repeater {
                     model: root.monitors
 
-                    // The tick next to the name; this dialog's monitor has
-                    // none, as Apply sets the wallpaper there anyway.
-                    RowLayout {
-                        id: nameRow
+                    QQC2.ToolButton {
+                        id: sizeButton
                         required property var modelData
-                        readonly property string key: root.posKey(modelData.x, modelData.y)
                         readonly property real middle: (modelData.x - showOnMap.box.x + modelData.w / 2) * showOnMap.scale
                         width: Math.min(implicitWidth, modelData.w * showOnMap.scale)
                         x: Math.round(middle - width / 2)
-                        // The full height, so names line up with and
-                        // without a tick.
-                        height: parent.height
-                        spacing: Kirigami.Units.smallSpacing / 2
+                        padding: Kirigami.Units.smallSpacing / 2
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        font.italic: modelData.corrected
+                        text: root.inchesText(modelData.inches)
+                        onClicked: {
+                            sizePopup.connector = modelData.connector;
+                            sizePopup.parent = sizeButton;
+                            sizePopup.open();
+                        }
 
-                        QQC2.CheckBox {
-                            visible: root.shellEntry(nameRow.key) !== undefined && !root.isOwn(nameRow.key)
-                            padding: 0
-                            checked: root.shownAt(nameRow.key)
-                            onToggled: root.setShown(nameRow.key, checked)
-                        }
-                        QQC2.Label {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            text: nameRow.modelData.model
-                        }
+                        QQC2.ToolTip.visible: hovered && !sizePopup.visible
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        QQC2.ToolTip.text: (modelData.corrected
+                            ? i18nd(td, "%1: %2, corrected from the reported %3", modelData.name, root.inchesText(modelData.inches), root.inchesText(modelData.reported))
+                            : i18nd(td, "%1: %2, as the monitor reports it", modelData.name, root.inchesText(modelData.inches)))
+                            + "\n" + i18nd(td, "Click to correct a wrong size")
                     }
                 }
 
@@ -1073,6 +1062,49 @@ ColumnLayout {
             Layout.fillHeight: true
             spacing: 0
 
+            // The installed version, small and faint above the images: it's
+            // seldom needed. Full strength while it has news.
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Layout.margins: Kirigami.Units.smallSpacing
+                visible: root.version !== ""
+                opacity: root.updateState === "newer" || root.updateState === "failed" ? 1 : 0.5
+                spacing: Kirigami.Units.largeSpacing
+
+                QQC2.Label {
+                    font: Kirigami.Theme.smallFont
+                    text: i18nd(td, "Version %1", root.version)
+                }
+
+                QQC2.Label {
+                    id: updateLabel
+                    font: Kirigami.Theme.smallFont
+                    textFormat: Text.StyledText
+                    // A link, not a button: it's seldom used. "check:" runs
+                    // the check, other links open in the browser.
+                    text: {
+                        switch (root.updateState) {
+                        case "":
+                            return i18nd(td, "<a href=\"check:\">Check for updates</a>");
+                        case "busy":
+                            return i18nd(td, "Checking…");
+                        case "current":
+                            return i18nd(td, "This is the latest version.");
+                        case "newer":
+                            return i18nd(td, "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
+                        case "failed":
+                            return i18nd(td, "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
+                        }
+                        return "";
+                    }
+                    onLinkActivated: (link) => link === "check:" ? root.checkForUpdates() : Qt.openUrlExternally(link)
+
+                    HoverHandler {
+                        cursorShape: updateLabel.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
+                }
+            }
+
             Kirigami.Separator {
                 Layout.fillWidth: true
             }
@@ -1085,49 +1117,6 @@ ColumnLayout {
                 folderEnabled: root.cfg_DisabledPaths.indexOf(root.selectedFolder) === -1
                 order: root.cfg_SlideshowOrder
                 screens: root.shownScreens
-            }
-        }
-    }
-
-    // The installed version, small and faint at the bottom right: it's
-    // seldom needed. Full strength while it has news.
-    RowLayout {
-        Layout.alignment: Qt.AlignRight
-        Layout.topMargin: Kirigami.Units.smallSpacing
-        visible: root.version !== ""
-        opacity: root.updateState === "newer" || root.updateState === "failed" ? 1 : 0.5
-        spacing: Kirigami.Units.largeSpacing
-
-        QQC2.Label {
-            font: Kirigami.Theme.smallFont
-            text: i18nd(td, "Version %1", root.version)
-        }
-
-        QQC2.Label {
-            id: updateLabel
-            font: Kirigami.Theme.smallFont
-            textFormat: Text.StyledText
-            // A link, not a button: it's seldom used. "check:" runs
-            // the check, other links open in the browser.
-            text: {
-                switch (root.updateState) {
-                case "":
-                    return i18nd(td, "<a href=\"check:\">Check for updates</a>");
-                case "busy":
-                    return i18nd(td, "Checking…");
-                case "current":
-                    return i18nd(td, "This is the latest version.");
-                case "newer":
-                    return i18nd(td, "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
-                case "failed":
-                    return i18nd(td, "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
-                }
-                return "";
-            }
-            onLinkActivated: (link) => link === "check:" ? root.checkForUpdates() : Qt.openUrlExternally(link)
-
-            HoverHandler {
-                cursorShape: updateLabel.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
         }
     }

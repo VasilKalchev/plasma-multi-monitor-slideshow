@@ -60,7 +60,7 @@ screen that is added in the middle of a turn is dealt a card of its own.
 The deck lives in `SpanState`, so every screen reads the same turn.
 
 **Similar colors** (Random only, with more than one screen): the deck is
-dealt in chunks of 2, 4, 6, 9 or 12 turns, by the strength slider (fewer
+dealt in chunks of 2, 4, 6, 9 or 12 turns, by the slider's steps above Off (fewer
 for a small folder). A bigger chunk gives closer matches, but also more
 look-alike turns in a row. Before a chunk is dealt, its cards are grouped
 by color: again and again, the card whose nearest cards are the nearest takes them as one turn, comparing the
@@ -157,13 +157,12 @@ removed, moved or resized.
 Plasma stores wallpaper settings per screen, and the settings dialog only
 edits the screen it was opened on. To keep one set of settings, the
 settings page stamps every edit with the time. Each screen offers its
-settings to `SpanState` at startup and at every image change;
-`SpanState` keeps the newest, and screens with older settings copy them
-into their own.
+settings to `SpanState` at startup, at every image change, and when
+its stamp changes (Apply in its dialog); `SpanState` keeps the newest,
+and screens with older settings copy them into their own at once.
 
-A running wallpaper doesn't always get notified when the dialog saves, so
-settings are read again at every image change. **Next** applies
-them right away.
+The folders are scanned again at the next image change; **Next**
+applies them right away.
 
 ## Which monitors show it
 
@@ -176,21 +175,22 @@ stretches across the screens that show it, and a screen switched to
 another wallpaper drops out within the geometry refresh's 1.5 seconds.
 
 The settings page draws the connected monitors under **Monitors**, as
-they are arranged, with a tick next to each name; the dialog's own is
-highlighted and has none. While it is open in the desktop's
+they are arranged; a click puts a monitor in or takes it out (in is
+tinted with the highlight color), and the dialog's own is drawn
+strongest. While it is open in the desktop's
 dialog, it asks the shell every 3 seconds,
 through Plasma's scripting interface (`evaluateScript` over D-Bus, run
 with `dbus-send`), which of the current activity's connected monitors
 use the plugin, as `[desktop id, uses it, "x,y"]` for each. Monitors are
 matched to screens by position. The dialog's own desktop
-(`Plasmoid.id`) is always ticked and can't be unticked: the dialog sets
-the plugin there on Apply anyway. Ticks wait for Apply: Plasma calls the
-page's `saveConfig()`, which sets the plugin on the newly ticked
-monitors and `org.kde.image` on the newly unticked ones that ran it, with
+(`Plasmoid.id`) is always in and can't be taken out: the dialog sets
+the plugin there on Apply anyway. Clicks wait for Apply: Plasma calls the
+page's `saveConfig()`, which sets the plugin on the monitors put in and
+`org.kde.image` on the ones taken out that ran it, with
 the same interface. A monitor switched over picks up the settings as
 above. The page can't ask `SpanState` instead: the dialog runs in a QML
 engine of its own, with its own copy of the singleton. Its notes and
-the thumbnails' shape follow the ticks.
+the thumbnails' shape follow the clicks.
 
 ## The settings page
 
@@ -215,7 +215,7 @@ each monitor's size on it, and clicking that saves a correction as
 `<make> <model>=<inches>` in `MonitorSizes` (`<connector>=<inches>` for a
 monitor that doesn't report its make and model).
 
-At the bottom right, small and faint, the page shows the `Version` of the installed
+Above the image previews, small and faint, the page shows the `Version` of the installed
 `metadata.json`, which the page reads with `cat` through the
 executable engine (Qt's `XMLHttpRequest` doesn't read local files).
 The **Check for updates** link fetches the store's OCS API

@@ -652,6 +652,13 @@ WallpaperItem {
         }
     }
 
+    // Apply in the dialog stamps this screen's settings: offer them at
+    // once, so the other screens take them now rather than at the next
+    // image change. (Adopting another screen's settings changes the stamp
+    // too; offering an equal stamp does nothing.)
+    readonly property string ownStamp: cfg.ConfigStamp || ""
+    onOwnStampChanged: syncConfig()
+
     // -- keeping geometry current --
     // Geometry is computed when an image loads, not bound, so it has to be
     // refreshed by hand whenever something it depends on changes: this
