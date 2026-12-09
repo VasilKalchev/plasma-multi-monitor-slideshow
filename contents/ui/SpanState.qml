@@ -52,7 +52,7 @@ QtObject {
     // one of the screens, and no two screens can land on the same image.
     // The deck is reshuffled when it runs out; see _deal().
     property var turnSingles: ({})
-    // Next on one monitor (see nextOn()): the image a monitor shows instead
+    // Next Individual on one monitor (see nextOn()): the image a monitor shows instead
     // of its own for the rest of this turn, by connector name, in every
     // order. Cleared when the turn changes.
     property var screenNext: ({})
@@ -75,8 +75,8 @@ QtObject {
     property int matchStrength: 3    // 1 to 5, see _turnsPerChunk()
     property var colorsWanted: []
     property var _colors: ({})       // url -> [dominant, average] as [r, g, b], or null
-    // The colors of the cards of the chunk being dealt, kept for Next on
-    // one monitor (nextOn()), which matches the new card to the others.
+    // The colors of the cards of the chunk being dealt, kept for Next
+    // Individual on one monitor (nextOn()), which matches the new card to the others.
     property var _dealtColors: ({})
     property var _chunk: []          // the turns of this chunk still to deal
     property int _chunkScreens: 0    // the screens _chunk was grouped for
@@ -240,7 +240,7 @@ QtObject {
     // The image is set before isSpanTurn: a screen's picture follows both,
     // and the other way round it would first load an empty spanned one.
     //
-    // Next on one monitor's picks (screenNext) are dropped last: dropped
+    // Next Individual's picks on one monitor (screenNext) are dropped last: dropped
     // first, those monitors would start loading the old turn's cards
     // before the new ones are dealt, and the deal couldn't keep them out.
     function pickCurrent() {
@@ -849,15 +849,15 @@ QtObject {
         });
     }
 
-    // Next or Next Individual (`kind` "next" or "individual") from one
-    // monitor's menu, or from next.sh with a connector name:
+    // Next Individual from one monitor's menu, or from next.sh with a
+    // connector name:
     // on an individual turn only that monitor (and its mirrors) changes,
     // to the next card of the deck (Random) or the next image after the
     // ones in line for this turn (the sorted orders). The other monitors
     // keep theirs until the turn ends. A spanned turn is on every monitor,
-    // so there, with one monitor, or with no image to spare, it is a step
-    // of `kind` for all of them.
-    function nextOn(name, kind) {
+    // so there, with one monitor, or with no image to spare, it goes on to
+    // the next individual turn on all of them.
+    function nextOn(name) {
         var groups = _dealGroups();
         var group = null;
         for (var g = 0; g < groups.length && group === null; g++) {
@@ -866,7 +866,7 @@ QtObject {
             }
         }
         if (isSpanTurn || group === null || groups.length < 2 || singleImages.length <= groups.length) {
-            step(kind || "next");
+            step("individual");
             return;
         }
         if (_screenNextTick !== tickCount) {

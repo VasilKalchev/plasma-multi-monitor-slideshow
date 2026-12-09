@@ -373,8 +373,7 @@ WallpaperItem {
         text: i18nd(td, "Next")
         icon.name: "media-skip-forward"
         visible: cfg.ShowNextAction !== false
-        // On an individual turn, only this monitor (see SpanState.nextOn()).
-        onTriggered: SpanState.nextOn(root.myScreenName)
+        onTriggered: SpanState.step("next")
     }
 
     PlasmaCore.Action {
@@ -383,8 +382,8 @@ WallpaperItem {
         icon.name: "view-restore"
         enabled: SpanState.singleImages.length > 0
         visible: cfg.ShowNextIndividualAction === true
-        // On an individual turn, only this monitor, as Next.
-        onTriggered: SpanState.nextOn(root.myScreenName, "individual")
+        // On an individual turn, only this monitor (see SpanState.nextOn()).
+        onTriggered: SpanState.nextOn(root.myScreenName)
     }
 
     PlasmaCore.Action {
@@ -397,9 +396,8 @@ WallpaperItem {
     }
 
     // -- the same actions from a command (contents/next.sh) --
-    // The script writes "<action> <time>", and for Next and Next
-    // Individual the connector
-    // name of the active monitor if KWin gives it, to the Command setting
+    // The script writes "<action> <time>", and for Next Individual the
+    // connector name of the active monitor if KWin gives it, to the Command setting
     // of one desktop running the plugin; Plasma passes the change to that
     // desktop's wallpaper, which advances the slideshow every screen
     // shares. The stored value also arrives as a change when the
@@ -417,8 +415,8 @@ WallpaperItem {
             return;
         }
         SpanState.lastCommandTime = time;
-        if (parts[0] !== "spanned" && parts[2]) {
-            SpanState.nextOn(parts[2], parts[0]);
+        if (parts[0] === "individual" && parts[2]) {
+            SpanState.nextOn(parts[2]);
         } else {
             SpanState.step(parts[0]);
         }

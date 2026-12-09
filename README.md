@@ -206,8 +206,8 @@ To try your own monitors and images, open the
 | Entry | What it does |
 |---|---|
 | **Open Image** | Opens the image on that monitor in your image viewer. |
-| **Next** | Skips to the next image on that monitor; the others keep theirs. On a spanned image, every monitor goes on to the next image. |
-| **Next Individual** | On individual images, the same as **Next**. On a spanned image, skips ahead to the next turn of individual images on every monitor. |
+| **Next** | Skips to the next image in the sequence, spanned or individual, on every monitor. |
+| **Next Individual** | On individual images, skips to the next image on that monitor only; the others keep theirs. On a spanned image, skips ahead to the next turn of individual images on every monitor. |
 | **Next Spanned** | Skips ahead to the next spanned image. |
 
 **Open Image** and **Next** are shown by default; the others can
@@ -220,7 +220,7 @@ label above them.
 whether they are shown in the menu or not:
 
 ```sh
-sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh              # Next, on the monitor with the mouse
+sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh              # Next
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh individual   # Next Individual, on the monitor with the mouse
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh spanned      # Next Spanned
 ```

@@ -316,7 +316,7 @@ ColumnLayout {
         { key: "ShowNextAction", text: i18nd(td, "Next"),
           tip: i18nd(td, "Skips to the next image in the sequence, spanned or individual") },
         { key: "ShowNextIndividualAction", text: i18nd(td, "Next Individual"),
-          tip: i18nd(td, "Skips ahead to the next turn of individual images, one per monitor") },
+          tip: i18nd(td, "The next individual image on that monitor only, or after a spanned image, the next individual images on every monitor") },
         { key: "ShowNextSpannedAction", text: i18nd(td, "Next Spanned"),
           tip: i18nd(td, "Skips ahead to the next spanned image") }
     ]
