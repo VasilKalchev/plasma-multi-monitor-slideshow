@@ -12,6 +12,9 @@ import org.kde.kirigami as Kirigami
 ColumnLayout {
     id: root
 
+    // The translation domain of every i18nd*() call in this file.
+    readonly property string td: "plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"
+
     property string title: ""
     property string toolTip: ""
     property list<string> paths: []
@@ -39,8 +42,8 @@ ColumnLayout {
         actions: [
             Kirigami.Action {
                 icon.name: "list-add-symbolic"
-                text: i18ndc("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "@action:button the thing being added is a folder", "Add…")
-                Accessible.name: i18ndc("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "@action:button", "Add Folder…")
+                text: i18ndc(td, "@action:button the thing being added is a folder", "Add…")
+                Accessible.name: i18ndc(td, "@action:button", "Add Folder…")
                 onTriggered: folderDialogLoader.active = true
             }
         ]
@@ -93,7 +96,7 @@ ColumnLayout {
                         checked: baseListItem.folderEnabled
                         onToggled: root.folderEnabledToggled(baseListItem.modelData, checked)
                         QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Use this folder in the slideshow")
+                        QQC2.ToolTip.text: i18nd(td, "Use this folder in the slideshow")
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     }
 
@@ -108,7 +111,7 @@ ColumnLayout {
 
                     QQC2.ToolButton {
                         icon.name: "edit-delete-remove-symbolic"
-                        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Remove Folder")
+                        text: i18nd(td, "Remove Folder")
                         display: QQC2.Button.IconOnly
                         onClicked: {
                             const list = root.paths.slice();
@@ -122,7 +125,7 @@ ColumnLayout {
 
                     QQC2.ToolButton {
                         icon.name: "document-open-folder"
-                        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Open Folder…")
+                        text: i18nd(td, "Open Folder…")
                         display: QQC2.Button.IconOnly
                         onClicked: Qt.openUrlExternally(baseListItem.modelData)
                         QQC2.ToolTip.visible: hovered
@@ -136,7 +139,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.largeSpacing * 4
                 visible: pathsView.count === 0
-                text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "There are no folders configured")
+                text: i18nd(td, "There are no folders configured")
             }
         }
     }

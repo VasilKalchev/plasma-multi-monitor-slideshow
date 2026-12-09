@@ -13,6 +13,9 @@ import "desk.js" as Desk
 ColumnLayout {
     id: root
 
+    // The translation domain of every i18nd*() call in this file.
+    readonly property string td: "plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"
+
     // Set by Plasma when it loads the page; unused here.
     property var configDialog
     property var wallpaperConfiguration
@@ -52,11 +55,11 @@ ColumnLayout {
     property color cfg_SingleColor: "black"
     property color cfg_SingleColorDefault: "black"
     readonly property var fillModes: [
-        { value: Image.PreserveAspectCrop, text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Scaled and Cropped") },
-        { value: Image.Stretch, text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Scaled") },
-        { value: Image.PreserveAspectFit, text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Scaled, Keep Proportions") },
-        { value: Image.Pad, text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Centered") },
-        { value: Image.Tile, text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Tiled") }
+        { value: Image.PreserveAspectCrop, text: i18nd(td, "Scaled and Cropped") },
+        { value: Image.Stretch, text: i18nd(td, "Scaled") },
+        { value: Image.PreserveAspectFit, text: i18nd(td, "Scaled, Keep Proportions") },
+        { value: Image.Pad, text: i18nd(td, "Centered") },
+        { value: Image.Tile, text: i18nd(td, "Tiled") }
     ]
     // Only these two can leave part of the monitor free.
     readonly property bool fillModeHasBackground: cfg_SingleFillMode === Image.PreserveAspectFit
@@ -182,12 +185,12 @@ ColumnLayout {
     }
     function monitorName(s) {
         const model = monitorModel(s);
-        return model !== s.name ? i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "%1 (%2)", model, s.name) : s.name;
+        return model !== s.name ? i18nd(td, "%1 (%2)", model, s.name) : s.name;
     }
 
     function inchesText(inches) {
-        return inches > 0 ? i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "%1″", inches.toFixed(1))
-                          : i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "unknown");
+        return inches > 0 ? i18nd(td, "%1″", inches.toFixed(1))
+                          : i18nd(td, "unknown");
     }
 
     // A size within 0.05″ of the reported one isn't a correction.
@@ -220,19 +223,19 @@ ColumnLayout {
     // Why some of them are greyed out.
     readonly property string spanNote: {
         if (!spanFoldersInUse) {
-            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "These only affect images from spanning folders, and no spanning folder is in use.");
+            return i18nd(td, "These only affect images from spanning folders, and no spanning folder is in use.");
         }
         if (!severalMonitors) {
-            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Only one monitor shows this wallpaper, so spanned images are shown like individual ones.");
+            return i18nd(td, "Only one monitor shows this wallpaper, so spanned images are shown like individual ones.");
         }
         const notes = [];
         if (!physicalDesk.usePhys) {
-            notes.push(i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "A monitor doesn't report its size; click its size under Monitors."));
+            notes.push(i18nd(td, "A monitor doesn't report its size; click its size under Monitors."));
         } else if (!pixelSizesDiffer) {
-            notes.push(i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Your monitors have the same pixel size, so spanned images are the same size on each already."));
+            notes.push(i18nd(td, "Your monitors have the same pixel size, so spanned images are the same size on each already."));
         }
         if (!joinMatters) {
-            notes.push(i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Your monitors are arranged symmetrically, so centering on the bezel changes nothing."));
+            notes.push(i18nd(td, "Your monitors are arranged symmetrically, so centering on the bezel changes nothing."));
         }
         return notes.join(" ");
     }
@@ -241,17 +244,17 @@ ColumnLayout {
     // setting that shows each, its name in the Desktop menu popup, its
     // name on the button (`short`, if it differs) and its tooltip.
     readonly property var menuEntries: [
-        { key: "ShowWallpaperHeader", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "\"Wallpaper\" separator label"),
-          short: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "\"Wallpaper\" label"),
-          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "A grayed-out \"Wallpaper\" heading above the entries below") },
-        { key: "ShowOpenImageAction", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Open Image"),
-          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Opens the image shown on that monitor in your image viewer") },
-        { key: "ShowNextAction", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next"),
-          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips to the next image in the sequence, spanned or individual") },
-        { key: "ShowNextIndividualAction", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Individual"),
-          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips ahead to the next turn of individual images, one per monitor") },
-        { key: "ShowNextSpannedAction", text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Spanned"),
-          tip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Skips ahead to the next spanned image") }
+        { key: "ShowWallpaperHeader", text: i18nd(td, "\"Wallpaper\" separator label"),
+          short: i18nd(td, "\"Wallpaper\" label"),
+          tip: i18nd(td, "A grayed-out \"Wallpaper\" heading above the entries below") },
+        { key: "ShowOpenImageAction", text: i18nd(td, "Open Image"),
+          tip: i18nd(td, "Opens the image shown on that monitor in your image viewer") },
+        { key: "ShowNextAction", text: i18nd(td, "Next"),
+          tip: i18nd(td, "Skips to the next image in the sequence, spanned or individual") },
+        { key: "ShowNextIndividualAction", text: i18nd(td, "Next Individual"),
+          tip: i18nd(td, "Skips ahead to the next turn of individual images, one per monitor") },
+        { key: "ShowNextSpannedAction", text: i18nd(td, "Next Spanned"),
+          tip: i18nd(td, "Skips ahead to the next spanned image") }
     ]
     // The shown ones, for the Desktop menu button.
     readonly property var shownMenuEntries: menuEntries.filter(e => root["cfg_" + e.key]).map(e => e.short || e.text)
@@ -490,7 +493,7 @@ ColumnLayout {
         Layout.bottomMargin: Kirigami.Units.largeSpacing
         visible: root.showOnState === "failed"
         type: Kirigami.MessageType.Error
-        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Couldn't set the wallpaper type on the other monitors. Right-click the desktop on each of them, choose Desktop and Wallpaper…, and set Wallpaper type there.")
+        text: i18nd(td, "Couldn't set the wallpaper type on the other monitors. Right-click the desktop on each of them, choose Desktop and Wallpaper…, and set Wallpaper type there.")
     }
 
     // The settings, laid out like the built-in Slideshow's.
@@ -499,7 +502,7 @@ ColumnLayout {
         Layout.bottomMargin: Kirigami.Units.largeSpacing
 
         RowLayout {
-            Kirigami.FormData.label: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Change every:")
+            Kirigami.FormData.label: i18nd(td, "Change every:")
             spacing: Kirigami.Units.smallSpacing
 
             QQC2.SpinBox {
@@ -508,56 +511,56 @@ ColumnLayout {
                 editable: true
                 value: root.cfg_SlideInterval === 0 ? 0 : Math.max(1, Math.round(root.cfg_SlideInterval / 60))
                 textFromValue: (value, locale) => value === 0
-                    ? i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Never")
-                    : i18ndp("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "%1 minute", "%1 minutes", value)
+                    ? i18nd(td, "Never")
+                    : i18ndp(td, "%1 minute", "%1 minutes", value)
                 valueFromText: (text, locale) => parseInt(text) || 0
                 onValueModified: { root.cfg_SlideInterval = value * 60; root.stamp(); }
 
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "How long each image stays up. Set it to 0 to switch automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
+                QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Set it to 0 to switch automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
             }
 
             QQC2.Label {
                 Layout.leftMargin: Kirigami.Units.largeSpacing
-                text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Order:")
+                text: i18nd(td, "Order:")
             }
 
             QQC2.ComboBox {
                 id: orderCombo
                 model: [
-                    i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Random"),
-                    i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "A to Z"),
-                    i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Z to A"),
-                    i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Newest first"),
-                    i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Oldest first")
+                    i18nd(td, "Random"),
+                    i18nd(td, "A to Z"),
+                    i18nd(td, "Z to A"),
+                    i18nd(td, "Newest first"),
+                    i18nd(td, "Oldest first")
                 ]
                 currentIndex: Math.max(0, Math.min(4, root.cfg_SlideshowOrder))
                 onActivated: (index) => { root.cfg_SlideshowOrder = index; root.stamp(); }
 
                 QQC2.ToolTip.visible: hovered && !popup.visible
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Spanned and individual images take turns in one sequence. Random shuffles it. The other orders go through the images by file name or by date modified; on an individual turn the monitors show the next images in line, left to right.")
+                QQC2.ToolTip.text: i18nd(td, "Spanned and individual images take turns in one sequence. Random shuffles it. The other orders go through the images by file name or by date modified; on an individual turn the monitors show the next images in line, left to right.")
             }
         }
 
         QQC2.CheckBox {
             visible: root.monitors.length > 1
             enabled: root.cfg_SlideshowOrder === 0
-            text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Similar colors on the monitors")
+            text: i18nd(td, "Similar colors on the monitors")
             checked: root.cfg_SimilarColors
             onToggled: { root.cfg_SimilarColors = checked; root.stamp(); }
 
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round.")
+            QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round.")
         }
 
         // The monitors drawn as they are arranged, like Display
         // Configuration does, each with its tick (in the shell) and its
         // size under it.
         ColumnLayout {
-            Kirigami.FormData.label: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Monitors:")
+            Kirigami.FormData.label: i18nd(td, "Monitors:")
             visible: root.monitors.length > 1
             enabled: root.showOnState !== "busy"
             spacing: 0
@@ -637,16 +640,16 @@ ColumnLayout {
                             QQC2.ToolTip.visible: hovered && !sizePopup.visible
                             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                             QQC2.ToolTip.text: (monitor.modelData.corrected
-                                ? i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "%1: %2, corrected from the reported %3", monitor.modelData.name, root.inchesText(monitor.modelData.inches), root.inchesText(monitor.modelData.reported))
-                                : i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "%1: %2, as the monitor reports it", monitor.modelData.name, root.inchesText(monitor.modelData.inches)))
-                                + "\n" + i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Click to correct a wrong size")
+                                ? i18nd(td, "%1: %2, corrected from the reported %3", monitor.modelData.name, root.inchesText(monitor.modelData.inches), root.inchesText(monitor.modelData.reported))
+                                : i18nd(td, "%1: %2, as the monitor reports it", monitor.modelData.name, root.inchesText(monitor.modelData.inches)))
+                                + "\n" + i18nd(td, "Click to correct a wrong size")
                         }
 
                         QQC2.ToolTip.visible: monitorHover.hovered && !sizeButton.hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         QQC2.ToolTip.text: modelData.name + "\n" + (!tickable ? ""
-                            : own ? i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "This dialog's monitor. To show another wallpaper on it, change Wallpaper type above.")
-                            : i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Plasma keeps a wallpaper type for each monitor. On Apply, a ticked monitor gets this wallpaper, and one you untick gets Plasma's Image wallpaper. Spanned images stretch across the ticked monitors."))
+                            : own ? i18nd(td, "This dialog's monitor. To show another wallpaper on it, change Wallpaper type above.")
+                            : i18nd(td, "Plasma keeps a wallpaper type for each monitor. On Apply, a ticked monitor gets this wallpaper, and one you untick gets Plasma's Image wallpaper. Spanned images stretch across the ticked monitors."))
                     }
                 }
             }
@@ -707,7 +710,7 @@ ColumnLayout {
                         QQC2.Label {
                             Layout.maximumWidth: Kirigami.Units.gridUnit * 20
                             wrapMode: Text.Wrap
-                            text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "The size of %1, measured diagonally, as the monitor reports it. If it's wrong, enter the right one.", sizePopup.monitor ? sizePopup.monitor.name : "")
+                            text: i18nd(td, "The size of %1, measured diagonally, as the monitor reports it. If it's wrong, enter the right one.", sizePopup.monitor ? sizePopup.monitor.name : "")
                         }
 
                         RowLayout {
@@ -739,7 +742,7 @@ ColumnLayout {
 
                                 QQC2.ToolTip.visible: hovered
                                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                                QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Back to the reported size, %1", sizePopup.monitor ? root.inchesText(sizePopup.monitor.reported) : "")
+                                QQC2.ToolTip.text: i18nd(td, "Back to the reported size, %1", sizePopup.monitor ? root.inchesText(sizePopup.monitor.reported) : "")
                             }
                         }
                     }
@@ -749,7 +752,7 @@ ColumnLayout {
 
         RowLayout {
             id: positioningRow
-            Kirigami.FormData.label: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Positioning:")
+            Kirigami.FormData.label: i18nd(td, "Positioning:")
             spacing: Kirigami.Units.smallSpacing
 
             QQC2.ComboBox {
@@ -762,20 +765,20 @@ ColumnLayout {
 
                 QQC2.ToolTip.visible: hovered && !popup.visible
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "How an individual image fills its monitor. Scaled and Cropped covers the monitor and cuts off what doesn't fit. Scaled stretches the image to the monitor's shape. Scaled, Keep Proportions shows the whole image. Centered shows it at its own size, made smaller only if it's larger than the monitor. Tiled repeats it.")
+                QQC2.ToolTip.text: i18nd(td, "How an individual image fills its monitor. Scaled and Cropped covers the monitor and cuts off what doesn't fit. Scaled stretches the image to the monitor's shape. Scaled, Keep Proportions shows the whole image. Centered shows it at its own size, made smaller only if it's larger than the monitor. Tiled repeats it.")
             }
 
             QQC2.Label {
                 Layout.leftMargin: Kirigami.Units.largeSpacing
                 enabled: root.fillModeHasBackground
-                text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Background:")
+                text: i18nd(td, "Background:")
             }
 
             QQC2.ComboBox {
                 enabled: root.fillModeHasBackground
                 model: [
-                    i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Blur"),
-                    i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Solid color")
+                    i18nd(td, "Blur"),
+                    i18nd(td, "Solid color")
                 ]
                 currentIndex: root.cfg_SingleBlur ? 0 : 1
                 onActivated: (index) => { root.cfg_SingleBlur = index === 0; root.stamp(); }
@@ -783,8 +786,8 @@ ColumnLayout {
                 QQC2.ToolTip.visible: hovered && !popup.visible
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 QQC2.ToolTip.text: root.fillModeHasBackground
-                    ? i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "What fills the part of the monitor the image leaves free: a blurred copy of the image, or a color")
-                    : i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Only Scaled, Keep Proportions and Centered can leave part of the monitor free")
+                    ? i18nd(td, "What fills the part of the monitor the image leaves free: a blurred copy of the image, or a color")
+                    : i18nd(td, "Only Scaled, Keep Proportions and Centered can leave part of the monitor free")
             }
 
             // `color` is the dialog's own property, which the dialog
@@ -794,7 +797,7 @@ ColumnLayout {
                 visible: !root.cfg_SingleBlur
                 enabled: root.fillModeHasBackground
                 showAlphaChannel: false
-                dialogTitle: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Select Background Color")
+                dialogTitle: i18nd(td, "Select Background Color")
                 Component.onCompleted: color = root.cfg_SingleColor
                 onAccepted: (color) => { root.cfg_SingleColor = color; root.stamp(); }
             }
@@ -802,32 +805,32 @@ ColumnLayout {
 
         RowLayout {
             id: spannedRow
-            Kirigami.FormData.label: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Spanned images:")
+            Kirigami.FormData.label: i18nd(td, "Spanned images:")
             enabled: root.spanSettingsApply
             spacing: Kirigami.Units.smallSpacing
 
             QQC2.CheckBox {
-                text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Same physical size on every monitor")
+                text: i18nd(td, "Same physical size on every monitor")
                 enabled: root.pixelSizesDiffer
                 checked: root.cfg_MatchPhysicalSize
                 onToggled: { root.cfg_MatchPhysicalSize = checked; root.stamp(); }
 
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Monitors with different pixel sizes show the same image at different sizes: a 23″ 1080p monitor's pixels are about 14% larger than a 27″ 1440p monitor's. When on, spanned images are scaled per monitor so they have the same real size on every monitor, and lines continue straight across the bezel. This uses the size each monitor reports; correct a wrong one by clicking it under Monitors.")
+                QQC2.ToolTip.text: i18nd(td, "Monitors with different pixel sizes show the same image at different sizes: a 23″ 1080p monitor's pixels are about 14% larger than a 27″ 1440p monitor's. When on, spanned images are scaled per monitor so they have the same real size on every monitor, and lines continue straight across the bezel. This uses the size each monitor reports; correct a wrong one by clicking it under Monitors.")
             }
         }
 
         QQC2.CheckBox {
             id: centerCheck
             enabled: root.spanSettingsApply && root.joinMatters
-            text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Always center on the bezel between the monitors")
+            text: i18nd(td, "Always center on the bezel between the monitors")
             checked: root.cfg_SpanFit === 1
             onToggled: { root.cfg_SpanFit = checked ? 1 : 0; root.stamp(); }
 
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Full-width images, as wide as all of your monitors together (such as a 32:9 image on two 16:9 monitors), are always centered on the bezel. Other spanned images, panoramas, are centered on your monitors as a whole when this is off, which cuts off the least. When it's on, they're centered on the bezel between the two middle monitors too (with an odd number, on the middle monitor's center), so a two-part wallpaper made for other monitors, such as two 16:10 halves, still splits on the bezel. More is cut off at the edges.")
+            QQC2.ToolTip.text: i18nd(td, "Full-width images, as wide as all of your monitors together (such as a 32:9 image on two 16:9 monitors), are always centered on the bezel. Other spanned images, panoramas, are centered on your monitors as a whole when this is off, which cuts off the least. When it's on, they're centered on the bezel between the two middle monitors too (with an odd number, on the middle monitor's center), so a two-part wallpaper made for other monitors, such as two 16:10 halves, still splits on the bezel. More is cut off at the edges.")
         }
 
         // No wider than the rows above: a wider note widened the form,
@@ -845,15 +848,15 @@ ColumnLayout {
         // The wallpaper entries in the desktop's right-click menu.
         QQC2.Button {
             id: menuButton
-            Kirigami.FormData.label: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Desktop menu:")
+            Kirigami.FormData.label: i18nd(td, "Desktop menu:")
             icon.name: "application-menu"
             text: root.shownMenuEntries.length > 0 ? root.shownMenuEntries.join(", ")
-                : i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "No entries")
+                : i18nd(td, "No entries")
             onClicked: menuPopup.opened ? menuPopup.close() : menuPopup.open()
 
             QQC2.ToolTip.visible: hovered && !menuPopup.visible
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            QQC2.ToolTip.text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "The wallpaper's entries in the desktop's right-click menu. Click to choose them.")
+            QQC2.ToolTip.text: i18nd(td, "The wallpaper's entries in the desktop's right-click menu. Click to choose them.")
 
             QQC2.Popup {
                 id: menuPopup
@@ -902,8 +905,8 @@ ColumnLayout {
             FolderListSection {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                title: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Individual folders")
-                toolTip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Ordinary wallpapers, a different one on each monitor")
+                title: i18nd(td, "Individual folders")
+                toolTip: i18nd(td, "Ordinary wallpapers, a different one on each monitor")
                 paths: root.cfg_SinglePaths
                 disabledPaths: root.cfg_DisabledPaths
                 selectedFolder: root.selectedFolder
@@ -919,8 +922,8 @@ ColumnLayout {
             FolderListSection {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                title: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Spanning folders")
-                toolTip: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Wide images, each shown across all monitors together")
+                title: i18nd(td, "Spanning folders")
+                toolTip: i18nd(td, "Wide images, each shown across all monitors together")
                 paths: root.cfg_SpanPaths
                 disabledPaths: root.cfg_DisabledPaths
                 selectedFolder: root.selectedFolder
@@ -966,7 +969,7 @@ ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
 
                 QQC2.Label {
-                    text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Version %1", root.version)
+                    text: i18nd(td, "Version %1", root.version)
                 }
 
                 QQC2.Label {
@@ -980,15 +983,15 @@ ColumnLayout {
                     text: {
                         switch (root.updateState) {
                         case "":
-                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "<a href=\"check:\">Check for updates</a>");
+                            return i18nd(td, "<a href=\"check:\">Check for updates</a>");
                         case "busy":
-                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Checking…");
+                            return i18nd(td, "Checking…");
                         case "current":
-                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "This is the latest version.");
+                            return i18nd(td, "This is the latest version.");
                         case "newer":
-                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
+                            return i18nd(td, "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
                         case "failed":
-                            return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
+                            return i18nd(td, "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
                         }
                         return "";
                     }

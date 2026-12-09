@@ -32,6 +32,9 @@ import "images.js" as Images
 WallpaperItem {
     id: root
 
+    // The translation domain of every i18nd*() call in this file.
+    readonly property string td: "plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"
+
     readonly property var cfg: root.configuration
 
     // SpanFit: where a panorama (a spanned image that isn't full-width, see
@@ -296,7 +299,7 @@ WallpaperItem {
 
     PlasmaCore.Action {
         id: wallpaperHeaderAction
-        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Wallpaper")
+        text: i18nd(td, "Wallpaper")
         enabled: false
         // Independently removable via its own config toggle, but also
         // auto-hides once every entry under it is hidden, rather than
@@ -308,7 +311,7 @@ WallpaperItem {
 
     PlasmaCore.Action {
         id: openWallpaperAction
-        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Open Image")
+        text: i18nd(td, "Open Image")
         icon.name: "document-open"
         enabled: root.currentSource !== ""
         visible: cfg.ShowOpenImageAction !== false
@@ -317,7 +320,7 @@ WallpaperItem {
 
     PlasmaCore.Action {
         id: nextAction
-        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next")
+        text: i18nd(td, "Next")
         icon.name: "media-skip-forward"
         visible: cfg.ShowNextAction !== false
         onTriggered: SpanState.step("next")
@@ -325,7 +328,7 @@ WallpaperItem {
 
     PlasmaCore.Action {
         id: nextIndividualAction
-        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Individual")
+        text: i18nd(td, "Next Individual")
         icon.name: "view-restore"
         enabled: SpanState.singleImages.length > 0
         visible: cfg.ShowNextIndividualAction === true
@@ -334,7 +337,7 @@ WallpaperItem {
 
     PlasmaCore.Action {
         id: nextSpannedAction
-        text: i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Next Spanned")
+        text: i18nd(td, "Next Spanned")
         icon.name: "view-fullscreen"
         enabled: SpanState.spanImages.length > 0
         visible: cfg.ShowNextSpannedAction === true
@@ -650,11 +653,13 @@ WallpaperItem {
         // changing, this item's own position can lag behind the screen list,
         // and a position match would then pick the wrong screen.
         desk.me = desk.list[0];
+        desk.found = false;
         for (var m = 0; m < desk.list.length; m++) {
             var d = desk.list[m];
             if (root.myScreenName !== "" ? d.names.indexOf(root.myScreenName) !== -1
                                          : (d.x === root.myVX && d.y === root.myVY)) {
                 desk.me = d;
+                desk.found = true;
                 break;
             }
         }
@@ -662,29 +667,19 @@ WallpaperItem {
     }
 
     // This screen's place in the row of screens, left to right, counting
-    // screens at the same position (mirrors) once, like
-    // SpanState.screenCount.
+    // mirrors once (the desk's order, like SpanState.screenCount). A screen
+    // not in the list yet goes by its own position.
     function myScreenIndex() {
-        var screens = SpanState.screens;
-        var mx = root.myVX, my = root.myVY;
-        for (var i = 0; i < screens.length; i++) {
-            if (root.myScreenName !== "" && screens[i].name === root.myScreenName) {
-                mx = screens[i].virtualX;
-                my = screens[i].virtualY;
-                break;
-            }
+        var desk = deskLayout();
+        if (desk.found) {
+            return desk.list.indexOf(desk.me);
         }
-        var seen = {};
-        var index = 0;
-        for (var j = 0; j < screens.length; j++) {
-            var s = screens[j];
-            var key = s.virtualX + "," + s.virtualY;
-            if (seen[key] === undefined && (s.virtualX < mx || (s.virtualX === mx && s.virtualY < my))) {
-                seen[key] = true;
-                index++;
-            }
+        var i = 0;
+        while (i < desk.list.length
+               && (desk.list[i].x < root.myVX || (desk.list[i].x === root.myVX && desk.list[i].y < root.myVY))) {
+            i++;
         }
-        return index;
+        return i;
     }
 
     // Geometry for a display layer: where to position/size it so it shows

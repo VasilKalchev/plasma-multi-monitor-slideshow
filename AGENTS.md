@@ -110,8 +110,10 @@ script refuses to replace a folder that is a git checkout.
   how-it-works.md) except `ConfigStamp` and `Command`, written by
   `contents/next.sh`: shared, it would run once per screen. A new
   per-screen key has to be left out there too.
-- **Translations domain**: every `i18nd()` uses
-  `"plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"`.
+- **Translations domain**: every `i18nd()` (and `i18ndc()`, `i18ndp()`)
+  passes `td`, a property on the root of each file that holds
+  `"plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"`. A
+  new file that translates needs its own.
 - **FolderListModel** must get its `folder` at construction (an
   `Instantiator` with the folder as its model) and never be reassigned. A
   new model starts scanning its default folder at once; reassigning

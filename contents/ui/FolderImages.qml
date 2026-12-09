@@ -25,6 +25,9 @@ import "images.js" as Images
 ColumnLayout {
     id: root
 
+    // The translation domain of every i18nd*() call in this file.
+    readonly property string td: "plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"
+
     property string folder: ""
     property bool isSpan: false
     // The screens a spanned image stretches over.
@@ -309,11 +312,11 @@ ColumnLayout {
         Layout.fillWidth: true
         text: {
             if (root.folder === "") {
-                return i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Images");
+                return i18nd(td, "Images");
             }
             const name = root.folder.replace(/\/+$/, "").split("/").pop();
             const count = root.files ? root.files.count : 0;
-            return i18ndp("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "%2: %1 image", "%2: %1 images", count, decodeURIComponent(name));
+            return i18ndp(td, "%2: %1 image", "%2: %1 images", count, decodeURIComponent(name));
         }
     }
 
@@ -533,8 +536,8 @@ ColumnLayout {
                     width: parent.width - Kirigami.Units.largeSpacing * 4
                     visible: grid.count === 0
                     text: root.folder === ""
-                        ? i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "Select a folder to see its images")
-                        : i18nd("plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow", "There are no images in this folder")
+                        ? i18nd(td, "Select a folder to see its images")
+                        : i18nd(td, "There are no images in this folder")
                 }
             }
         }
