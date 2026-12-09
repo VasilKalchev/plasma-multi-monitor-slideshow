@@ -45,10 +45,23 @@ QtObject {
     property int singleStart: 0
 
     // Random order only: how many single-image turns there have been
-    // before this one, counted from tick 0. Each screen's walk through its
-    // own shuffle of the single images goes by this, not by tickCount, so
-    // the spanned turns in between don't make it skip images.
+    // before this one, counted from tick 0. A new value deals the screens
+    // new cards (see turnSingles).
     property int singleTurn: 0
+
+    // Random order only: the individual images of this turn, by
+    // connector name. Every individual turn deals the screens the next
+    // cards of one shuffled deck of the individual images, one card per
+    // position (mirrored screens share theirs), in the order of the
+    // screens' connector names. So each image is shown once per deck, on
+    // one of the screens, and no two screens can land on the same image.
+    // The deck is reshuffled when it runs out; see _deal().
+    property var turnSingles: ({})
+    property var _stream: []         // the cards not dealt yet, in order
+    property var _recent: []         // the last cards dealt, newest last
+    property int _dealtTurn: -1
+    property int _deckLap: 0
+    property string _deckImages: ""  // singleImages the deck was made of
 
     property var _shuffledIndices: []
     property int _shuffledLap: -1
@@ -216,8 +229,160 @@ QtObject {
             currentSpanImage = spanImages[idx];
             isSpanTurn = true;
         } else {
+            if (singleTurn !== _dealtTurn) {
+                _dealtTurn = singleTurn;
+                _deal();
+            }
             isSpanTurn = false;
             currentSpanImage = "";
+        }
+    }
+
+    // -- the deck of individual images (Random order) --
+
+    // The screens a turn deals to: one entry per position, each the
+    // sorted connector names at it, ordered by their first name. Names,
+    // not positions, decide the order (see "Screen identity" in
+    // AGENTS.md): positions change during every display reconfiguration.
+    function _dealGroups() {
+        var byPos = {};
+        var groups = [];
+        for (var i = 0; i < screens.length; i++) {
+            var s = screens[i];
+            if (!s.name) {
+                continue;
+            }
+            var key = s.virtualX + "," + s.virtualY;
+            if (byPos[key] === undefined) {
+                byPos[key] = [];
+                groups.push(byPos[key]);
+            }
+            if (byPos[key].indexOf(s.name) === -1) {
+                byPos[key].push(s.name);
+            }
+        }
+        for (var g = 0; g < groups.length; g++) {
+            groups[g].sort();
+        }
+        groups.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+        return groups;
+    }
+
+    // How many cards around the end of a deck must differ from the start
+    // of the next one: an image isn't shown twice in one turn or in two
+    // turns in a row (while there are enough images).
+    function _deckWindow() {
+        return Math.min(2 * Math.max(1, _dealGroups().length), Math.floor(singleImages.length / 2));
+    }
+
+    // Adds a freshly shuffled deck to the stream once fewer than
+    // `need` cards are left. The new deck's first cards that are among
+    // the last ones before it swap places with later cards.
+    function _refill(need) {
+        if (_deckImages !== singleImages.join("\n")) {
+            _deckImages = singleImages.join("\n");
+            _stream = [];
+        }
+        var stream = _stream.slice();
+        while (stream.length < need && singleImages.length > 0) {
+            var deck = shuffledOrder(singleImages, baseSeed + 700000 + Math.imul(_deckLap, 0x9e3779b1));
+            _deckLap++;
+            var w = _deckWindow();
+            var before = _recent.concat(stream).slice(-w);
+            for (var i = 0; i < w; i++) {
+                if (before.indexOf(deck[i]) === -1) {
+                    continue;
+                }
+                for (var j = w; j < deck.length; j++) {
+                    if (before.indexOf(deck[j]) === -1) {
+                        var t = deck[i];
+                        deck[i] = deck[j];
+                        deck[j] = t;
+                        break;
+                    }
+                }
+            }
+            stream = stream.concat(deck);
+        }
+        _stream = stream;
+    }
+
+    // Takes the next card that isn't in `taken` and, if one is left,
+    // wasn't in the last turn either.
+    function _take(taken, last) {
+        var stream = _stream.slice();
+        var pick = -1;
+        for (var i = 0; i < stream.length && pick === -1; i++) {
+            if (taken.indexOf(stream[i]) === -1 && last.indexOf(stream[i]) === -1) {
+                pick = i;
+            }
+        }
+        for (var j = 0; j < stream.length && pick === -1; j++) {
+            if (taken.indexOf(stream[j]) === -1) {
+                pick = j;
+            }
+        }
+        if (pick === -1) {
+            pick = 0;
+        }
+        var card = stream.splice(pick, 1)[0];
+        _stream = stream;
+        _recent = _recent.concat([card]).slice(-64);
+        return card;
+    }
+
+    // Deals this turn's cards: one per position, in name order.
+    function _deal() {
+        var groups = _dealGroups();
+        var last = [];
+        for (var name in turnSingles) {
+            last.push(turnSingles[name]);
+        }
+        var map = {};
+        var taken = [];
+        _refill(groups.length + 2 * _deckWindow());
+        for (var g = 0; g < groups.length; g++) {
+            var card = _take(taken, last);
+            taken.push(card);
+            for (var n = 0; n < groups[g].length; n++) {
+                map[groups[g][n]] = card;
+            }
+        }
+        turnSingles = map;
+    }
+
+    // A screen that joins in the middle of a turn gets a card of its own,
+    // or its mirror's.
+    onScreensChanged: {
+        if (order !== 0 || _dealtTurn === -1 || singleImages.length === 0) {
+            return;
+        }
+        var groups = _dealGroups();
+        var map = Object.assign({}, turnSingles);
+        var taken = [];
+        for (var name in map) {
+            taken.push(map[name]);
+        }
+        var changed = false;
+        for (var g = 0; g < groups.length; g++) {
+            var card = undefined;
+            for (var n = 0; n < groups[g].length && card === undefined; n++) {
+                card = map[groups[g][n]];
+            }
+            if (card === undefined) {
+                _refill(1 + _deckWindow());
+                card = _take(taken, []);
+                taken.push(card);
+            }
+            for (var m = 0; m < groups[g].length; m++) {
+                if (map[groups[g][m]] !== card) {
+                    map[groups[g][m]] = card;
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            turnSingles = map;
         }
     }
 
@@ -360,7 +525,11 @@ QtObject {
         // interval that isn't 0 or a positive number is the default. 0
         // switches the timer off. Intervals under a minute are kept; the
         // page shows them as 1 minute.
-        order = sortOrder >= 1 && sortOrder <= 4 ? Math.floor(sortOrder) : 0;
+        var newOrder = sortOrder >= 1 && sortOrder <= 4 ? Math.floor(sortOrder) : 0;
+        if (newOrder !== order) {
+            _dealtTurn = -1;
+        }
+        order = newOrder;
         _sortKeys = sortKeys;
         if (order === 0) {
             spanList.sort();
@@ -368,6 +537,9 @@ QtObject {
         } else {
             spanList.sort(compareImages);
             singleList.sort(compareImages);
+        }
+        if (singleList.join("\n") !== singleImages.join("\n")) {
+            _dealtTurn = -1;
         }
         spanImages = spanList;
         singleImages = singleList;

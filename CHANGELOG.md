@@ -15,13 +15,12 @@
 - `contents/next.sh` runs Next, Next Individual or Next Spanned from a
   command, so they can be put on keyboard shortcuts.
 
-### Fixed
-
-- The accent color taken from the wallpaper (Colors, "From current
-  wallpaper") now follows each new image, not only the first.
-
 ### Changed
 
+- Random order deals the individual images to the monitors like cards
+  from one shuffled deck, so each image is shown once per round, on one
+  of the monitors. Each monitor used to go through the whole folder on
+  its own, so with two monitors every image came up twice per round.
 - Spanned images stretch across the monitors that show this wallpaper,
   not across every connected monitor.
 - Monitor sizes are shown and corrected on each monitor in
@@ -30,6 +29,11 @@
   the settings, and lists the entries shown.
 - **Individual images** is now called **Positioning**, as in the built-in
   Slideshow, and comes before the spanned-image settings.
+
+### Fixed
+
+- The accent color taken from the wallpaper (Colors, "From current
+  wallpaper") now follows each new image, not only the first.
 
 ## 1.1.0 (2026-11-11)
 
