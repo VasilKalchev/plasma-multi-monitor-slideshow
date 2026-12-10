@@ -223,7 +223,14 @@ whether they are shown in the menu or not:
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh              # Next
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh individual   # Next Individual, on the monitor with the mouse
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh spanned      # Next Spanned
+sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh color teal   # images in a color
 ```
+
+`color` takes a color name (`teal`, `orange`) or a hex code (`'#3a6ea5'`,
+quoted for the shell, or `3a6ea5`). The wallpaper reads the colors of
+the next 64 individual images and 32 spanned ones, which takes a few
+seconds, and shows what comes closest to that color: a spanned image,
+or one individual image per monitor. It stays until the next change.
 
 To put one on a key, open System Settings → Keyboard → Shortcuts, click
 **Add New** → **Command or Script**, paste the command, and pick a key.

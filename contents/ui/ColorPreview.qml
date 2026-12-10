@@ -165,11 +165,10 @@ Window {
     readonly property bool reading: readCount < toRead.length
 
     // One image at a time, as main.qml does: the probe decodes it at
-    // 16x16, grabs itself and hands the grab to ImageColors. ImageColors
-    // given the item itself reads its fallback palette, not the image,
-    // and probes grabbing at the same time got each other's pictures. The
-    // probe is drawn, in a box of no size that clips it away: a hidden
-    // item grabs as nothing.
+    // 16x16 and grabs itself, and a Canvas draws the grab and reads its
+    // pixels (Colors.imageColors()). Both are drawn, in a box of no size
+    // that clips them away: a hidden item grabs as nothing, and a hidden
+    // Canvas doesn't paint.
     property string probing: ""
     onToReadChanged: readNext()
     function readNext() {
@@ -219,8 +218,8 @@ Window {
                     const url = root.probing;
                     const started = grabToImage(function (result) {
                         if (root.probing === url) {
-                            imageColors.source = result.image;
-                            imageColors.update();
+                            probeCanvas.grab = result.url;
+                            probeCanvas.requestPaint();
                         }
                     });
                     if (!started) {
@@ -231,19 +230,27 @@ Window {
                 }
             }
         }
-    }
-    Kirigami.ImageColors {
-        id: imageColors
-        onPaletteChanged: {
-            if (root.probing !== "" && probe.status === Image.Ready) {
-                const d = imageColors.dominant;
-                const a = imageColors.average;
-                root.probed([[d.r, d.g, d.b], [a.r, a.g, a.b]]);
+        Canvas {
+            id: probeCanvas
+            width: 16
+            height: 16
+            property string grab: ""
+            onPaint: {
+                const grabbed = grab;
+                grab = "";
+                if (grabbed === "" || root.probing === "") {
+                    return;
+                }
+                const ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                ctx.drawImage(grabbed, 0, 0, width, height);
+                const colors = Colors.imageColors(ctx.getImageData(0, 0, width, height).data);
+                unloadImage(grabbed);
+                root.probed(colors);
             }
         }
     }
-    // An image whose palette doesn't come (one that can't be read, or the
-    // same palette as the one before, which emits no change) gets none.
+    // An image whose colors don't come (one that can't be read) gets none.
     Timer {
         id: probeTimeout
         interval: 3000

@@ -5,7 +5,7 @@
     groups the way the slideshow does.
 
     An image's colors are [dominant, average], each [r, g, b] from 0 to 1,
-    as Kirigami's ImageColors reads them from a 16x16 copy; null when they
+    as imageColors() reads them from a 16x16 copy; null when they
     couldn't be read.
 */
 .pragma library
@@ -20,6 +20,58 @@
 function turnsPerChunk(strength, positions, images) {
     var turns = [2, 4, 6, 9, 12][Math.max(1, Math.min(5, strength)) - 1];
     return positions > 1 ? Math.min(turns, Math.floor(images / (4 * positions))) : 0;
+}
+
+// An image's [dominant, average] from its pixels (a Canvas's
+// getImageData().data of the 16x16 copy: r, g, b, a from 0 to 255), or
+// null when every pixel is transparent. Every pixel that isn't counts,
+// grays, black and white included. (Kirigami's ImageColors, used before,
+// skips the pixels with little color: a dark or gray image then has
+// none, and reads as the theme's background.) The dominant color is the
+// mean of the largest group of pixels that look alike: those within a
+// small distance of the pixel that has the most such neighbours.
+function imageColors(data) {
+    var rgbs = [];
+    var labsOf = [];
+    var sum = [0, 0, 0];
+    for (var i = 0; i + 3 < data.length; i += 4) {
+        if (data[i + 3] < 128) {
+            continue;
+        }
+        var rgb = [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255];
+        rgbs.push(rgb);
+        labsOf.push(lab(rgb));
+        for (var c = 0; c < 3; c++) {
+            sum[c] += rgb[c];
+        }
+    }
+    var n = rgbs.length;
+    if (n === 0) {
+        return null;
+    }
+    var near = 12 * 12;
+    var best = [];
+    for (var p = 0; p < n; p++) {
+        var a = labsOf[p];
+        var group = [];
+        for (var q = 0; q < n; q++) {
+            var b = labsOf[q];
+            var d0 = a[0] - b[0], d1 = a[1] - b[1], d2 = a[2] - b[2];
+            if (d0 * d0 + d1 * d1 + d2 * d2 < near) {
+                group.push(q);
+            }
+        }
+        if (group.length > best.length) {
+            best = group;
+        }
+    }
+    var dom = [0, 0, 0];
+    for (var g = 0; g < best.length; g++) {
+        for (var k = 0; k < 3; k++) {
+            dom[k] += rgbs[best[g]][k] / best.length;
+        }
+    }
+    return [dom, sum.map(function (s) { return s / n; })];
 }
 
 // CIE L*a*b* of an sRGB color, so distances follow what the eye sees.

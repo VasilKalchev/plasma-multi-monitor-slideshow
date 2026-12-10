@@ -16,7 +16,11 @@
   Apply now sets it on the monitors you put in, and Plasma's Image
   wallpaper on the ones you take out.
 - `contents/next.sh` runs Next, Next Individual or Next Spanned from a
-  command, so they can be put on keyboard shortcuts.
+  command, so they can be put on keyboard shortcuts. `next.sh color teal`
+  (or `'#3a6ea5'`) shows the wallpaper in that color: the next 64
+  individual images and 32 spanned ones are looked at in a tiny size, and
+  the closest spanned image, or the closest individual ones, go on the
+  monitors. It works with Similar colors off too.
 - **Similar colors on the monitors** (Random order): the individual
   images shown at the same time are chosen to look alike. The next few
   images are looked at in a tiny size and grouped by color; every image is

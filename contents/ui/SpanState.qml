@@ -223,19 +223,25 @@ QtObject {
         return shuffled;
     }
 
-    // Whether the turn at `tick` is a spanned one, without picking or
-    // dealing it. `laps` keeps the shuffles worked out for one search.
-    function _isSpanAt(tick, laps) {
+    // The spanned image of the turn at `tick`, or "" for an individual
+    // turn, without picking or dealing it. `laps` keeps the shuffles
+    // worked out for one search.
+    function _spanAt(tick, laps) {
         var total = spanImages.length + singleImages.length;
         if (order !== 0) {
             var turns = _sortedTurns();
-            return turns[tick % turns.length].span !== undefined;
+            var turn = turns[tick % turns.length];
+            return turn.span !== undefined ? turn.span : "";
         }
         var lap = Math.floor(tick / total);
         if (laps[lap] === undefined) {
             laps[lap] = lap === _shuffledLap ? _shuffledIndices : _lapOrder(lap);
         }
-        return laps[lap][tick % total] < spanImages.length;
+        var idx = laps[lap][tick % total];
+        return idx < spanImages.length ? spanImages[idx] : "";
+    }
+    function _isSpanAt(tick, laps) {
+        return _spanAt(tick, laps) !== "";
     }
 
     // The image is set before isSpanTurn: a screen's picture follows both,
@@ -244,7 +250,22 @@ QtObject {
     // Next Individual's picks on one monitor (screenNext) are dropped last: dropped
     // first, those monitors would start loading the old turn's cards
     // before the new ones are dealt, and the deal couldn't keep them out.
+    //
+    // next.sh color's picks (_forced) in the sorted orders go into
+    // screenNext first, so no monitor starts on the turn's own images.
     function pickCurrent() {
+        if (_forced.length > 0 && order !== 0) {
+            var groups = _dealGroups();
+            var map = {};
+            for (var g = 0; g < groups.length; g++) {
+                for (var n = 0; n < groups[g].length; n++) {
+                    map[groups[g][n]] = _forced[g];
+                }
+            }
+            _screenNextTick = tickCount;
+            _screenNextTaken = 0;
+            screenNext = map;
+        }
         _pickTurn();
         if (tickCount !== _screenNextTick && Object.keys(screenNext).length > 0) {
             screenNext = {};
@@ -396,7 +417,7 @@ QtObject {
         for (var other in screenNext) {
             last.push(screenNext[other]);
         }
-        var cards = _dealChunk(groups.length);
+        var cards = _forced.length === groups.length ? _forced.slice() : _dealChunk(groups.length);
         if (cards === null) {
             cards = [];
             _refill(groups.length + 2 * _deckWindow());
@@ -473,8 +494,14 @@ QtObject {
         colorsWanted = urls;
     }
 
-    // The first wanted image whose colors haven't come yet, or "".
+    // The first wanted image whose colors haven't come yet, or "": the
+    // ones for next.sh color first, someone is waiting for those.
     function nextColorWanted() {
+        for (var s = 0; s < searchWanted.length; s++) {
+            if (!_searchColors.hasOwnProperty(searchWanted[s])) {
+                return searchWanted[s];
+            }
+        }
         for (var i = 0; i < colorsWanted.length; i++) {
             if (!_colors.hasOwnProperty(colorsWanted[i])) {
                 return colorsWanted[i];
@@ -485,12 +512,22 @@ QtObject {
 
     // colors: [dominant, average], each [r, g, b] from 0 to 1, or null.
     function setColors(url, colors) {
-        if (colorsWanted.indexOf(url) === -1) {
-            return;
+        if (colorsWanted.indexOf(url) !== -1) {
+            var map = Object.assign({}, _colors);
+            map[url] = colors;
+            _colors = map;
         }
-        var map = Object.assign({}, _colors);
-        map[url] = colors;
-        _colors = map;
+        if (searchWanted.indexOf(url) !== -1) {
+            var found = Object.assign({}, _searchColors);
+            found[url] = colors;
+            _searchColors = found;
+            _searchDone();
+        }
+    }
+
+    // Whether an image's colors are still wanted.
+    function wantsColors(url) {
+        return colorsWanted.indexOf(url) !== -1 || searchWanted.indexOf(url) !== -1;
     }
 
     // A screen that joins in the middle of a turn gets a card of its own,
@@ -688,6 +725,9 @@ QtObject {
             colorsWanted = [];
             _colors = {};
             _dealtColors = {};
+            searchWanted = [];
+            _searchSpans = [];
+            _searchColors = {};
         }
         if (order !== 0) {
             spanList.sort(compareImages);
@@ -893,6 +933,153 @@ QtObject {
         var moved = _stream[turns * screensNow - 1];
         if (turns >= 2 && moved !== undefined && colorsWanted.indexOf(moved) === -1) {
             colorsWanted = colorsWanted.concat([moved]);
+        }
+    }
+
+    // -- a turn in one color (next.sh color) --
+    // The colors of the next few individual images (the deck's next cards
+    // in Random order, the next ones in line in the sorted orders) and of
+    // the next few spanned turns' images are read, ahead of those for
+    // Similar colors. Then the nearest spanned image is weighed against
+    // the individual images nearest the color, one per position, by the
+    // farthest of them: every monitor should be in that color. A spanned
+    // image wins by going to its turn, as Next Spanned does; individual
+    // images by being the next individual turn. In Random order those
+    // leave the deck, so they aren't shown again in it; in the sorted
+    // orders they are shown instead of the turn's own images, and the line
+    // goes on as before.
+    readonly property int colorSearchSize: 64
+    readonly property int colorSearchSpanSize: 32
+    property var searchWanted: []
+    property var _searchSpans: []     // the spanned ones of searchWanted
+    property var _searchColors: ({})  // url -> [dominant, average], or null
+    property var _searchLabs: null    // the color asked for, as labs()
+    property var _forced: []          // Random: the cards of the next turn
+
+    // color: anything Qt.color() reads, such as "#3a6ea5" or "teal".
+    function showColor(color) {
+        var c;
+        try {
+            c = Qt.color(color);
+        } catch (e) {
+            c = null;
+        }
+        if (!c || !c.valid) {
+            console.warn(logPrefix + "next.sh color: not a color: " + color);
+            return;
+        }
+        var groups = _dealGroups();
+        var urls = [];
+        var shown = isSpanTurn || groups.length === 0 ? [] : _shownSingles(groups);
+        if (singleImages.length === 0 || groups.length === 0) {
+            // No individual turn to make.
+        } else if (order === 0) {
+            var need = Math.min(colorSearchSize, singleImages.length);
+            _refill(need + _deckWindow());
+            for (var i = 0; i < _stream.length && urls.length < need; i++) {
+                if (urls.indexOf(_stream[i]) === -1 && shown.indexOf(_stream[i]) === -1) {
+                    urls.push(_stream[i]);
+                }
+            }
+        } else {
+            var from = singleStart + (isSpanTurn ? 0 : screenCount);
+            for (var j = 0; j < singleImages.length && urls.length < colorSearchSize; j++) {
+                var url = singleImages[(from + j) % singleImages.length];
+                if (shown.indexOf(url) === -1) {
+                    urls.push(url);
+                }
+            }
+        }
+        // Fewer images than monitors besides the ones shown: those too.
+        for (var s = 0; singleImages.length > 0 && urls.length < groups.length && s < shown.length; s++) {
+            if (urls.indexOf(shown[s]) === -1) {
+                urls.push(shown[s]);
+            }
+        }
+        var spans = [];
+        var total = spanImages.length + singleImages.length;
+        var laps = {};
+        for (var t = 1; t <= 2 * total && spans.length < Math.min(colorSearchSpanSize, spanImages.length); t++) {
+            var span = _spanAt(tickCount + t, laps);
+            if (span !== "" && spans.indexOf(span) === -1 && !(isSpanTurn && span === currentSpanImage)) {
+                spans.push(span);
+            }
+        }
+        if (urls.length + spans.length === 0) {
+            return;
+        }
+        var lab = Colors.lab([c.r, c.g, c.b]);
+        _searchLabs = [lab, lab];
+        var known = {};
+        for (var k = 0; k < urls.length; k++) {
+            if (_colors.hasOwnProperty(urls[k])) {
+                known[urls[k]] = _colors[urls[k]];
+            }
+        }
+        _searchColors = known;
+        _searchSpans = spans;
+        searchWanted = urls.concat(spans);
+        _searchDone();
+    }
+
+    // Once every candidate's colors are in: the nearest spanned image's
+    // turn, or the next individual turn with the nearest ones.
+    function _searchDone() {
+        if (searchWanted.length === 0) {
+            return;
+        }
+        for (var i = 0; i < searchWanted.length; i++) {
+            if (!_searchColors.hasOwnProperty(searchWanted[i])) {
+                return;
+            }
+        }
+        var target = _searchLabs;
+        var dist = {};
+        for (var j = 0; j < searchWanted.length; j++) {
+            dist[searchWanted[j]] = Colors.labDist(Colors.labs(_searchColors[searchWanted[j]]), target);
+        }
+        var nearest = function (a, b) { return dist[a] - dist[b]; };
+        var spans = _searchSpans;
+        var singles = searchWanted.filter(function (u) { return spans.indexOf(u) === -1; });
+        var groups = _dealGroups();
+        var picks = singles.sort(nearest).slice(0, groups.length);
+        var span = spans.slice().sort(nearest)[0];
+        searchWanted = [];
+        _searchSpans = [];
+        _searchColors = {};
+        var singlesOk = groups.length > 0 && picks.length === groups.length;
+        if (span !== undefined && (!singlesOk || dist[span] <= dist[picks[picks.length - 1]])) {
+            var total = spanImages.length + singleImages.length;
+            var laps = {};
+            for (var t = 1; t <= 2 * total; t++) {
+                if (_spanAt(tickCount + t, laps) === span) {
+                    tickCount = tickCount + t;
+                    pickCurrent();
+                    if (_timer.running) {
+                        _timer.restart();
+                    }
+                    return;
+                }
+            }
+        }
+        if (!singlesOk) {
+            return;
+        }
+        if (order === 0) {
+            var stream = _stream.slice();
+            for (var p = 0; p < picks.length; p++) {
+                var at = stream.indexOf(picks[p]);
+                if (at !== -1) {
+                    stream.splice(at, 1);
+                }
+            }
+            _stream = stream;
+        }
+        _forced = picks;
+        step("individual");
+        _forced = [];
+        if (order === 0) {
+            _askMovedColors(groups.length);
         }
     }
 

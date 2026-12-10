@@ -21,11 +21,11 @@
 */
 import QtQuick
 import QtQuick.Window
-import org.kde.kirigami as Kirigami
 import QtQml.Models
 import Qt.labs.folderlistmodel
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
+import "colors.js" as Colors
 import "desk.js" as Desk
 import "images.js" as Images
 
@@ -258,14 +258,18 @@ WallpaperItem {
     }
 
     // -- the colors of the next individual images (Similar colors) --
-    // SpanState lists the images whose colors it wants (colorsWanted); one
+    // SpanState lists the images whose colors it wants (colorsWanted, and
+    // searchWanted for next.sh color, which works with Similar colors off); one
     // screen, the first by connector name, loads them one at a time at
-    // 16x16, grabs that and hands Kirigami's ImageColors' dominant and
-    // average colors of the grab back. Nothing is kept here: the image is let go
-    // as soon as its colors are read. An image whose colors don't come
-    // within 3 s (one that can't be loaded, or the same palette as the
-    // one before, which emits no change) gets none.
-    readonly property bool colorReader: SpanState.matchColors && root.myScreenName !== ""
+    // 16x16, grabs that, draws the grab on a Canvas and hands back the
+    // dominant and average colors of its pixels (Colors.imageColors()).
+    // The Canvas can't draw the Image item: it loads the item's file again,
+    // in full and later, and draws nothing meanwhile. Nothing is kept
+    // here: the image is let go as soon as its colors are read. An image
+    // whose colors don't come within 3 s (one that can't be loaded) gets
+    // none.
+    readonly property bool colorReader: (SpanState.matchColors || SpanState.searchWanted.length > 0)
+                                        && root.myScreenName !== ""
                                         && root.myScreenName === SpanState.colorReaderName
     property string _colorUrl: ""
     function readNextColor() {
@@ -274,7 +278,7 @@ WallpaperItem {
             colorProbe.source = "";
             return;
         }
-        if (_colorUrl !== "" && SpanState.colorsWanted.indexOf(_colorUrl) !== -1) {
+        if (_colorUrl !== "" && SpanState.wantsColors(_colorUrl)) {
             return;
         }
         var next = SpanState.nextColorWanted();
@@ -284,15 +288,14 @@ WallpaperItem {
             colorTimeout.restart();
         }
     }
-    function colorRead(ok) {
+    // colors: [dominant, average], or null.
+    function colorRead(colors) {
         var url = _colorUrl;
         colorTimeout.stop();
         _colorUrl = "";
         colorProbe.source = "";
         if (url !== "") {
-            var d = colorPalette.dominant;
-            var a = colorPalette.average;
-            SpanState.setColors(url, ok ? [[d.r, d.g, d.b], [a.r, a.g, a.b]] : null);
+            SpanState.setColors(url, colors);
         }
         Qt.callLater(function () { root.readNextColor(); });
     }
@@ -304,11 +307,11 @@ WallpaperItem {
     Connections {
         target: SpanState
         function onColorsWantedChanged() { root.readNextColor(); }
+        function onSearchWantedChanged() { root.readNextColor(); }
     }
-    // The probe grabs itself and hands the grab to ImageColors: given the
-    // item itself, ImageColors reads its fallback palette, not the image.
-    // So it is drawn, in a box of no size that clips it away (a hidden
-    // item grabs as nothing).
+    // The probe and the Canvas that reads its pixels are drawn, in a box of
+    // no size that clips them away: a hidden item grabs as nothing, and a
+    // hidden Canvas doesn't paint.
     Item {
         width: 0
         height: 0
@@ -329,31 +332,42 @@ WallpaperItem {
                     const url = root._colorUrl;
                     const started = grabToImage(function (result) {
                         if (root._colorUrl === url) {
-                            colorPalette.source = result.image;
-                            colorPalette.update();
+                            colorCanvas.grab = result.url;
+                            colorCanvas.requestPaint();
                         }
                     });
                     if (!started) {
-                        root.colorRead(false);
+                        root.colorRead(null);
                     }
                 } else if (status === Image.Error) {
-                    root.colorRead(false);
+                    root.colorRead(null);
                 }
             }
         }
-    }
-    Kirigami.ImageColors {
-        id: colorPalette
-        onPaletteChanged: {
-            if (root._colorUrl !== "" && colorProbe.status === Image.Ready) {
-                root.colorRead(true);
+        Canvas {
+            id: colorCanvas
+            width: 16
+            height: 16
+            property string grab: ""
+            onPaint: {
+                const grabbed = grab;
+                grab = "";
+                if (grabbed === "" || root._colorUrl === "") {
+                    return;
+                }
+                const ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                ctx.drawImage(grabbed, 0, 0, width, height);
+                const colors = Colors.imageColors(ctx.getImageData(0, 0, width, height).data);
+                unloadImage(grabbed);
+                root.colorRead(colors);
             }
         }
     }
     Timer {
         id: colorTimeout
         interval: 3000
-        onTriggered: root.colorRead(false)
+        onTriggered: root.colorRead(null)
     }
 
     // -- contextual (right-click) actions, mirroring the built-in Slideshow plugin --
@@ -414,7 +428,8 @@ WallpaperItem {
 
     // -- the same actions from a command (contents/next.sh) --
     // The script writes "<action> <time>", and for Next Individual the
-    // connector name of the active monitor if KWin gives it, to the Command setting
+    // connector name of the active monitor if KWin gives it (for color,
+    // the color: SpanState.showColor()), to the Command setting
     // of one desktop running the plugin; Plasma passes the change to that
     // desktop's wallpaper, which advances the slideshow every screen
     // shares. The stored value also arrives as a change when the
@@ -428,11 +443,13 @@ WallpaperItem {
         var parts = command.split(" ");
         var time = Number(parts[1]);
         if (!(time > createdAt && time > SpanState.lastCommandTime)
-                || ["next", "individual", "spanned"].indexOf(parts[0]) === -1) {
+                || ["next", "individual", "spanned", "color"].indexOf(parts[0]) === -1) {
             return;
         }
         SpanState.lastCommandTime = time;
-        if (parts[0] === "individual" && parts[2]) {
+        if (parts[0] === "color") {
+            SpanState.showColor(parts[2] || "");
+        } else if (parts[0] === "individual" && parts[2]) {
             SpanState.nextOn(parts[2]);
         } else {
             SpanState.step(parts[0]);

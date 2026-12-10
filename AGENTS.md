@@ -178,13 +178,20 @@ script refuses to replace a folder that is a git checkout.
   would need the shape of every spanned picture. Change the
   placement there, not in a copy, and then the port of it in
   `docs/cropping.html`, which runs the same math in the browser.
-- **Image colors** (Similar colors): Kirigami's `ImageColors` given an
-  item reads its fallback palette, not the picture, and an item that
-  isn't drawn grabs as nothing. So the probe `Image` is drawn, clipped
-  away in a box of no size, grabs itself with `grabToImage()` and hands
-  the grab's `image` to `ImageColors`. One probe at a time: several
-  grabbing at once got each other's pictures. The math is in `colors.js`,
-  shared by `SpanState.qml` and the settings page's `ColorPreview.qml`.
+- **Image colors** (Similar colors, `next.sh color`): the probe `Image`
+  decodes the picture at 16x16, grabs itself with `grabToImage()`, and a
+  `Canvas` draws the grab's `url` and reads the pixels with
+  `getImageData()`; `Colors.imageColors()` makes the dominant and
+  average colors of them. Both are drawn, clipped away in a box of no
+  size: an item that isn't drawn grabs as nothing. Don't hand the
+  `Image` item to `drawImage()`: the Canvas loads its file again, in
+  full and later, and draws nothing meanwhile. Don't go back to
+  Kirigami's `ImageColors`: it skips pixels with little color (chroma
+  under 20), so a dark, gray or white picture has none and reads as the
+  theme's background (`#202326` in Breeze Dark), and the others read as
+  their most colorful parts. One probe at a time: several grabbing at
+  once got each other's pictures. The math is in `colors.js`, shared by
+  `SpanState.qml` and the settings page's `ColorPreview.qml`.
 - **Monitor size corrections** (`MonitorSizes`) are keyed by
   `manufacturer + " " + model` (on KWin Wayland, e.g. `AOC 2369` or
   `Dell Inc. DELL G2724D`; `serialNumber` is empty), so they follow the

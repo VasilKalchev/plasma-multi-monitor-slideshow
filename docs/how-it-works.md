@@ -19,7 +19,7 @@ together. [cropping.md](cropping.md) covers the placement math in detail.
 | `contents/ui/config.qml` | The settings page. |
 | `contents/ui/FolderListSection.qml` | One folder list on the settings page. |
 | `contents/ui/FolderImages.qml` | The thumbnail grid on the settings page. |
-| `contents/next.sh` | Runs Next, Next Individual or Next Spanned from a command. |
+| `contents/next.sh` | Runs Next, Next Individual or Next Spanned from a command, or shows images in a color. |
 | `utils/kwin-layout-keeper.py` | A separate helper for KWin's saved monitor layouts (see the README). |
 | `utils/deploy.sh` | Installs the plugin from a clone into Plasma's wallpaper folder and restarts the shell. |
 | `utils/span-test-5120x1440.png`, `utils/make-span-test.sh` | A test image for checking spanned images on two 16:9 monitors, and the script that makes it. |
@@ -68,8 +68,10 @@ dominant and average colors in CIE L\*a\*b\*. The turns keep the order
 of their first card in the shuffle. The colors of the next chunk are read
 while this one is dealt: one screen (the first by connector name) loads
 each of its images at 16x16 into an `Image`, grabs it with
-`grabToImage()` and reads the grab with Kirigami's `ImageColors`, one at a
-time, and the colors are forgotten once the chunk is grouped. The math is
+`grabToImage()`, draws the grab on a `Canvas` and reads its pixels, one
+at a time, and the colors are forgotten once the chunk is grouped. An
+image's colors are its average and its dominant color, the mean of the
+largest group of pixels that look alike (`imageColors()` in `colors.js`). The math is
 in `colors.js`, which the settings page's preview (`ColorPreview.qml`)
 uses too. So the cost is a few tiny decodes per change and no
 memory between them. Every card is still dealt once per deck. The first
@@ -258,3 +260,22 @@ once per screen. System Settings' **Set for all screens** switch copies
 it anyway, with the plugin's other settings, so `SpanState` also
 remembers the time of the last command carried out and ignores it when
 it comes again.
+
+`next.sh color <color>` writes `color`, the time and the color (a name
+or a hex code; the script lets nothing else into the script it sends).
+`SpanState.showColor()` lists the next 64 individual images (the deck's
+next cards in Random order, the next ones in line in the sorted orders)
+and the images of the next 32 spanned turns. The color reader reads them
+the way it reads a chunk's colors for Similar colors, ahead of the
+chunk's, and reuses the ones it already has. When all are in, they are
+measured against the color (the same distance as Similar colors, with
+the color standing in for both of an image's colors). The nearest
+spanned image wins if it is at least as near as the farthest of the
+individual images that would go on the monitors, the nearest one per
+position: every monitor should be in that color. A spanned image is
+shown by going to its turn, skipping the ones before it, as Next Spanned
+does. Individual images are the next individual turn: in Random order
+they leave the deck, so the deck doesn't show them again; in the sorted
+orders they go into `screenNext` for that turn, before the turn
+changes, so no monitor starts on the turn's own images, and the line
+goes on as before.

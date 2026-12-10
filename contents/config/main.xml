@@ -63,7 +63,7 @@
       <default></default>
     </entry>
     <entry name="Command" type="String">
-      <label>Written by contents/next.sh: "next", "individual" or "spanned" and the time; each change runs that action once</label>
+      <label>Written by contents/next.sh: "next", "individual", "spanned" or "color" and the time; each change runs that action once</label>
       <default></default>
     </entry>
     <entry name="ShowWallpaperHeader" type="Bool">
