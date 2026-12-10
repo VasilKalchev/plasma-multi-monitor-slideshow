@@ -595,9 +595,11 @@ ColumnLayout {
                 editable: true
                 textRole: "text"
                 valueRole: "value"
+                // The presets, then Custom…, which puts the cursor in the
+                // field: that it can be typed into isn't obvious otherwise.
                 model: root.intervalPresets.map(function (s) {
                     return { value: s, text: root.intervalText(s) };
-                })
+                }).concat([{ value: -1, text: i18nd(td, "Custom…") }])
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 9
 
                 // Shows cfg_SlideInterval: its preset, or its own text.
@@ -613,12 +615,22 @@ ColumnLayout {
                     }
                     show();
                 }
+                // Custom…: the current time, selected, so typing replaces it.
+                function beginCustom() {
+                    show();
+                    contentItem.forceActiveFocus();
+                    contentItem.selectAll();
+                }
                 Component.onCompleted: show()
                 Connections {
                     target: root
                     function onCfg_SlideIntervalChanged() { intervalCombo.show(); }
                 }
                 onActivated: (index) => {
+                    if (index >= root.intervalPresets.length) {
+                        Qt.callLater(beginCustom);
+                        return;
+                    }
                     root.cfg_SlideInterval = root.intervalPresets[index];
                     root.stamp();
                 }
@@ -632,7 +644,7 @@ ColumnLayout {
 
                 QQC2.ToolTip.visible: hovered && !popup.visible
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Pick a time or type one, such as 45, 1h 30m or 2:15; a number on its own is minutes. Never switches automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
+                QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Pick a time, or Custom… to type one, such as 45, 1h 30m or 2:15; a number on its own is minutes. Never switches automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
             }
 
             QQC2.Label {

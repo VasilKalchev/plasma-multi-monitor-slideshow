@@ -5,7 +5,8 @@
 ### Added
 
 - **Change every** is a list of times (from Never to a day) that you can
-  also type into: `45`, `1h 30m` or `2:15`. Never switches automatic
+  also type into: `45`, `1h 30m` or `2:15`. Custom… at the end of the
+  list puts the cursor there. Never switches automatic
   changes off; the images then change only with Next, Next Individual or
   Next Spanned.
 - **Monitors** setting: the connected monitors, drawn as they are
