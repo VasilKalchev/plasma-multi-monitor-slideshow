@@ -21,7 +21,9 @@
   images shown at the same time are chosen to look alike. The next few
   images are looked at in a tiny size and grouped by color; every image is
   still shown once per round. A slider sets how closely they match, from
-  Off through Very weak to Very strong.
+  Off through Very weak to Very strong. The eye button next to it opens a
+  preview window: a few turns of your own images grouped at that
+  strength, with the two colors read from each image.
 
 ### Changed
 

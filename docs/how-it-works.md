@@ -67,9 +67,11 @@ by color: again and again, the card whose nearest cards are the nearest takes th
 dominant and average colors in CIE L\*a\*b\*. The turns keep the order
 of their first card in the shuffle. The colors of the next chunk are read
 while this one is dealt: one screen (the first by connector name) loads
-each of its images at 16x16 into a hidden `Image` and reads it with
-Kirigami's `ImageColors`, one at a time, and the colors are forgotten once
-the chunk is grouped. So the cost is a few tiny decodes per change and no
+each of its images at 16x16 into an `Image`, grabs it with
+`grabToImage()` and reads the grab with Kirigami's `ImageColors`, one at a
+time, and the colors are forgotten once the chunk is grouped. The math is
+in `colors.js`, which the settings page's preview (`ColorPreview.qml`)
+uses too. So the cost is a few tiny decodes per change and no
 memory between them. Every card is still dealt once per deck. The first
 turn after a start, or after the screens change, is dealt plainly while
 the colors are read.

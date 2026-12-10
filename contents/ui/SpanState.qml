@@ -10,6 +10,7 @@
 */
 pragma Singleton
 import QtQuick
+import "colors.js" as Colors
 import "desk.js" as Desk
 import "images.js" as Images
 
@@ -327,15 +328,10 @@ QtObject {
         return Math.min(turns * n, Math.floor(singleImages.length / 2));
     }
 
-    // How many turns a chunk of Similar colors has: 2, 4, 6, 9 or 12 by
-    // matchStrength, fewer for a small folder, so that a chunk's cards all
-    // differ. A bigger chunk gives the grouping more cards to choose from,
-    // so closer matches. Under 2 there is nothing to choose from, and the
-    // cards are dealt as they come.
+    // How many turns a chunk of Similar colors has (turnsPerChunk() in
+    // colors.js); under 2 the cards are dealt the plain way.
     function _turnsPerChunk() {
-        var n = _dealGroups().length;
-        var turns = [2, 4, 6, 9, 12][Math.max(1, Math.min(5, matchStrength)) - 1];
-        return matchColors && n > 1 ? Math.min(turns, Math.floor(singleImages.length / (4 * n))) : 0;
+        return matchColors ? Colors.turnsPerChunk(matchStrength, _dealGroups().length, singleImages.length) : 0;
     }
 
     // Adds a freshly shuffled deck to the stream once fewer than
@@ -458,7 +454,7 @@ QtObject {
                 return null;
             }
             _stream = _stream.slice(size);
-            _chunk = _groupByColor(next, screensNow);
+            _chunk = Colors.groupByColor(next, screensNow, _colors);
             var kept = {};
             for (var k = 0; k < next.length; k++) {
                 kept[next[k]] = _colors[next[k]] || null;
@@ -495,75 +491,6 @@ QtObject {
         var map = Object.assign({}, _colors);
         map[url] = colors;
         _colors = map;
-    }
-
-    // CIE L*a*b* of an sRGB color, so distances follow what the eye sees.
-    function _lab(rgb) {
-        var lin = rgb.map(function (c) {
-            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-        });
-        var x = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047;
-        var y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-        var z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883;
-        var f = function (t) {
-            return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
-        };
-        return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
-    }
-
-    // Splits a chunk into turns of `size` cards that look alike: again and
-    // again, the card whose size - 1 nearest cards are the nearest takes
-    // them. The turns are dealt in the order of their first card in the
-    // shuffle, and each turn's cards in that order too. A card without
-    // colors is far from everything.
-    function _labs(colors) {
-        return colors ? [_lab(colors[0]), _lab(colors[1])] : null;
-    }
-
-    // How far apart two cards' colors look, from their _labs().
-    function _labDist(a, b) {
-        if (a === null || b === null) {
-            return 1000;
-        }
-        var d = 0;
-        for (var k = 0; k < 2; k++) {
-            d += Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1], a[k][2] - b[k][2]);
-        }
-        return d;
-    }
-
-    function _groupByColor(cards, size) {
-        var labs = cards.map(function (url) { return _labs(_colors[url]); });
-        var dist = function (i, j) { return _labDist(labs[i], labs[j]); };
-        var rest = [];
-        for (var r = 0; r < cards.length; r++) {
-            rest.push(r);
-        }
-        var turns = [];
-        while (rest.length > 0) {
-            var best = null;
-            var bestCost = Infinity;
-            for (var a = 0; a < rest.length; a++) {
-                var near = rest.filter(function (o) { return o !== rest[a]; })
-                               .sort(function (p, q) { return dist(rest[a], p) - dist(rest[a], q); })
-                               .slice(0, size - 1);
-                var cost = 0;
-                for (var b = 0; b < near.length; b++) {
-                    cost += dist(rest[a], near[b]);
-                }
-                if (cost < bestCost) {
-                    bestCost = cost;
-                    best = [rest[a]].concat(near);
-                }
-            }
-            best.sort(function (p, q) { return p - q; });
-            turns.push(best);
-            rest = rest.filter(function (o) { return best.indexOf(o) === -1; });
-        }
-        turns.sort(function (p, q) { return p[0] - q[0]; });
-        return turns.map(function (t) {
-            return t.map(function (i) { return cards[i]; });
-        });
     }
 
     // A screen that joins in the middle of a turn gets a card of its own,
@@ -920,7 +847,7 @@ QtObject {
             if (groups[g] !== group) {
                 var c = _dealtColors[shown[g]] || _colors[shown[g]];
                 if (c) {
-                    others.push(_labs(c));
+                    others.push(Colors.labs(c));
                 }
             }
         }
@@ -935,10 +862,10 @@ QtObject {
             if (shown.indexOf(url) !== -1 || !_colors[url]) {
                 continue;
             }
-            var labs = _labs(_colors[url]);
+            var labs = Colors.labs(_colors[url]);
             var cost = 0;
             for (var o = 0; o < others.length; o++) {
-                cost += _labDist(labs, others[o]);
+                cost += Colors.labDist(labs, others[o]);
             }
             if (cost < bestCost) {
                 bestCost = cost;

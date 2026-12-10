@@ -152,6 +152,46 @@ ColumnLayout {
     function stamp() {
         cfg_ConfigStamp = String(Math.max(Date.now(), (Number(cfg_ConfigStamp) || 0) + 1));
     }
+
+    // -- Similar colors --
+    // One slider for both settings: its lowest step is Off (SimilarColors
+    // false), the others are the strength, kept while off.
+    readonly property var strengthNames: [i18nd(td, "Off"), i18nd(td, "Very weak"), i18nd(td, "Weak"),
+                                          i18nd(td, "Medium"), i18nd(td, "Strong"), i18nd(td, "Very strong")]
+    // The widest step name: the name shown next to the slider gets this
+    // width, so the row (and the centered settings with it) doesn't change
+    // width while the slider moves.
+    FontMetrics {
+        id: labelMetrics
+        font: Kirigami.Theme.defaultFont
+    }
+    readonly property real strengthNameWidth: {
+        let w = 0;
+        for (let i = 0; i < strengthNames.length; i++) {
+            w = Math.max(w, labelMetrics.advanceWidth(strengthNames[i]));
+        }
+        return Math.ceil(w);
+    }
+    readonly property int similarColorsStep: cfg_SimilarColors ? cfg_SimilarColorsStrength : 0
+    function setSimilarColors(step) {
+        cfg_SimilarColors = step > 0;
+        if (step > 0) {
+            cfg_SimilarColorsStrength = step;
+        }
+        stamp();
+    }
+    // A window of its own, opened from the Similar colors row; it closes
+    // with the settings.
+    ColorPreview {
+        id: colorPreview
+        transientParent: root.Window.window
+        folders: root.cfg_SinglePaths.filter(p => root.cfg_DisabledPaths.indexOf(p) === -1)
+        screens: root.shownScreens
+        strength: root.similarColorsStep
+        strengthNames: root.strengthNames
+        strengthNameWidth: root.strengthNameWidth
+        onStrengthEdited: (value) => root.setSimilarColors(value)
+    }
     // The Defaults button sets every cfg_ to its default, the stamp to ""
     // as well. An empty stamp is older than any other screen's, so the
     // wallpaper would copy the old settings back over the defaults; stamp
@@ -1117,10 +1157,8 @@ ColumnLayout {
                 enabled: root.cfg_SlideshowOrder === 0
                 spacing: Kirigami.Units.smallSpacing
 
-                // One slider for both settings: its lowest step is Off
-                // (SimilarColors false), the others are the strength, how
-                // many upcoming images the grouping picks from (see
-                // SpanState._turnsPerChunk()). The strength is kept while off.
+                // Off, then the strength: how many upcoming images the
+                // grouping picks from (turnsPerChunk() in colors.js).
                 QQC2.Slider {
                     id: strengthSlider
                     from: 0
@@ -1128,24 +1166,33 @@ ColumnLayout {
                     stepSize: 1
                     snapMode: QQC2.Slider.SnapAlways
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 7
-                    value: root.cfg_SimilarColors ? root.cfg_SimilarColorsStrength : 0
-                    onMoved: {
-                        root.cfg_SimilarColors = value > 0;
-                        if (value > 0) {
-                            root.cfg_SimilarColorsStrength = value;
-                        }
-                        root.stamp();
-                    }
+                    value: root.similarColorsStep
+                    onMoved: root.setSimilarColors(value)
 
                     QQC2.ToolTip.visible: hovered || pressed
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round. Stronger picks from more upcoming images, so the matches are closer, but similar-looking turns are also likelier to come one after another.")
                 }
-                // The step's name, in a fixed width so the slider stays put.
+                // The step's name, as wide as the widest one.
                 QQC2.Label {
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 5
-                    text: [i18nd(td, "Off"), i18nd(td, "Very weak"), i18nd(td, "Weak"), i18nd(td, "Medium"),
-                           i18nd(td, "Strong"), i18nd(td, "Very strong")][strengthSlider.value]
+                    Layout.preferredWidth: root.strengthNameWidth
+                    text: root.strengthNames[strengthSlider.value]
+                }
+                // What the slider does, on the user's own images, in a
+                // window of its own (ColorPreview.qml).
+                QQC2.ToolButton {
+                    icon.name: "view-visible"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: i18nd(td, "Preview")
+                    onClicked: {
+                        colorPreview.show();
+                        colorPreview.raise();
+                        colorPreview.requestActivate();
+                    }
+
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    QQC2.ToolTip.text: i18nd(td, "Preview on your own images")
                 }
             }
 
