@@ -34,9 +34,51 @@ ColumnLayout {
         }
     }
 
+    // The width that shows every folder's name and parent path on one
+    // line, with the row's buttons, and the header: config.qml starts the
+    // folder column at it.
+    readonly property real neededWidth: {
+        let text = 0;
+        for (const url of paths) {
+            const path = localPath(url);
+            text = Math.max(text, titleMetrics.advanceWidth(path.split("/").pop()),
+                            subtitleMetrics.advanceWidth(path.replace(/\/[^/]*$/, "")));
+        }
+        const bar = scrollView.QQC2.ScrollBar.vertical;
+        const row = protoDelegate.leftPadding + protoDelegate.rightPadding + protoCheck.implicitWidth
+            + 2 * protoButton.implicitWidth + 3 * Kirigami.Units.smallSpacing + Math.ceil(text) + 2
+            + (bar && bar.visible ? bar.width : 0);
+        return Math.max(row, header.implicitWidth);
+    }
+
+    FontMetrics {
+        id: titleMetrics
+        font: Kirigami.Theme.defaultFont
+    }
+    FontMetrics {
+        id: subtitleMetrics
+        font: Kirigami.Theme.smallFont
+    }
+    // Hidden, only measured: the parts of a row around the text.
+    Kirigami.SubtitleDelegate {
+        id: protoDelegate
+        visible: false
+    }
+    QQC2.CheckBox {
+        id: protoCheck
+        visible: false
+    }
+    QQC2.ToolButton {
+        id: protoButton
+        visible: false
+        icon.name: "document-open-folder"
+        display: QQC2.Button.IconOnly
+    }
+
     spacing: 0
 
     Kirigami.InlineViewHeader {
+        id: header
         Layout.fillWidth: true
         text: root.title
         actions: [
@@ -57,6 +99,7 @@ ColumnLayout {
     }
 
     QQC2.ScrollView {
+        id: scrollView
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: Kirigami.Units.gridUnit * 4

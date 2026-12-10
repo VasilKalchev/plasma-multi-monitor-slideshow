@@ -578,8 +578,8 @@ WallpaperItem {
     // change signals (the dialog appears to apply changes to the
     // underlying config file without always notifying the live wallpaper
     // item). So rather than polling on a schedule of our own, re-ask right
-    // when the wallpaper is about to change: an edit in Settings takes
-    // effect on the next rotation, and any of the "Next ..." context-menu
+    // when the wallpaper is about to change, and when Apply stamps the
+    // settings (onOwnStampChanged); any of the "Next ..." context-menu
     // actions doubles as an explicit "apply now".
     //
     // Settings are shared first (see syncConfig()), and the rescan waits
@@ -653,9 +653,18 @@ WallpaperItem {
     // Apply in the dialog stamps this screen's settings: offer them at
     // once, so the other screens take them now rather than at the next
     // image change. (Adopting another screen's settings changes the stamp
-    // too; offering an equal stamp does nothing.)
+    // too; offering an equal stamp does nothing.) Then scan again: the
+    // interval, the order and the folders reach SpanState only through a
+    // scan, which otherwise waits for the next tick, so going from 15
+    // minutes to 5 seconds took 15 minutes. Later, so every screen has
+    // adopted the new settings first: a screen still on the old ones
+    // would claim a scan of them. One screen scans (the claim is per
+    // settings and tick).
     readonly property string ownStamp: cfg.ConfigStamp || ""
-    onOwnStampChanged: syncConfig()
+    onOwnStampChanged: {
+        syncConfig();
+        Qt.callLater(function () { root.rescan(); });
+    }
 
     // -- keeping geometry current --
     // Geometry is computed when an image loads, not bound, so it has to be

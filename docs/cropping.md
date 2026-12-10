@@ -30,11 +30,10 @@ even though a screenshot would look perfect.
 
 So every spanned image is placed on a "desk" instead: the monitors' real
 physical arrangement, measured in pixels of the largest monitor. The
-largest is the one with the largest physical area (with **Same physical
-size on every monitor** off, or when a monitor's size is unknown, the one
-with the most pixels). Here it's the right monitor. Each monitor gets a factor
-`f`: how many of the largest monitor's pixels one of its own pixels
-covers.
+largest is the one with the largest physical area (with **Match physical
+sizes** off, or when a monitor's size is unknown, the one with the most
+pixels). Here it's the right monitor. Each monitor gets a factor `f`: how
+many of the largest monitor's pixels one of its own pixels covers.
 
 ```
 f(left)  = 0.26496 / 0.23273 = 1.1385 -> the left monitor is 1920 x 1.1385 = 2186 by 1080 x 1.1385 = 1230 desk pixels
@@ -61,8 +60,7 @@ The pixel sizes come from Qt's `pixelDensity`, which comes from the size
 the monitor reports (its EDID). If a monitor reports a wrong size, enter
 the right diagonal by clicking its size under **Monitors** in the
 settings; the plugin then works out its pixel size from that and its
-resolution. With **Same
-physical size on every monitor** off, every `f` is 1.
+resolution. With **Match physical sizes** off, every `f` is 1.
 
 With identical monitors every `f` is 1 and the desk is just the pixel
 layout.
@@ -107,7 +105,7 @@ match any monitor, so it becomes a panorama.
 
 Any other image is a panorama: it's scaled, keeping its shape, until it
 covers a box on the desk, and the overhang is cut evenly. Which box
-depends on **Always center on the bezel between the monitors**.
+depends on **Center on the bezel**.
 
 **Off (the default):** the box around all monitors, desk x −266 to 4480
 and y 0 to 1440, so 4746 x 1440, with the image centered on it. This cuts

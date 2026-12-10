@@ -6,7 +6,8 @@
 
 - **Change every** is a list of times (from Never to a day) that you can
   also type into: `45`, `1h 30m` or `2:15`. Custom… at the end of the
-  list puts the cursor there. Never switches automatic
+  list puts the cursor there. 1 h 30 min is in the list too, and the
+  times are abbreviated: `5 s`, `15 min`, `2 h`. Never switches automatic
   changes off; the images then change only with Next, Next Individual or
   Next Spanned.
 - **Monitors** setting: the connected monitors, drawn as they are
@@ -30,12 +31,24 @@
   on to the next individual turn on every monitor, as before. With
   Similar colors on, the new image is chosen to look like the ones on the
   other monitors.
+- The settings are in two columns when the dialog is wide enough, so the
+  image previews get more room: the slideshow on the left, Monitors and
+  the spanned-image options on the right, with a faint line between them.
+  Each setting has a row of its own there; in one column, Change every
+  and Order share a row, and so do Positioning and Background. Similar
+  colors moved under Monitors.
+- The folder list starts just wide enough for the longest folder path,
+  and a handle between it and the image previews can be dragged.
+- The spanned-image options are called **Match physical sizes** and
+  **Center on the bezel**.
 - The version in the settings is above the image previews, smaller and
   fainter.
 - A faint line separates the plugin's settings from Plasma's Layout and
   Wallpaper type.
 - A settings change reaches every monitor as soon as you press Apply. The
-  other monitors used to take it at the next image change.
+  other monitors used to take it at the next image change. A new Change
+  every, Order or folder takes effect at once too: going from 15 minutes
+  to 5 seconds used to take 15 minutes.
 - Random order deals the individual images to the monitors like cards
   from one shuffled deck, so each image is shown once per round, on one
   of the monitors. Each monitor used to go through the whole folder on

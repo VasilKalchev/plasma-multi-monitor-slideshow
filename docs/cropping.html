@@ -34,7 +34,7 @@
       <div class="rule">
         <span class="eyebrow">First</span>
         <b>Lay the monitors out by real size</b>
-        <p>With "Same physical size on every monitor" on, a monitor with bigger pixels takes more room than its pixel count suggests, so the image keeps its real size on every monitor. Monitors stay touching, and each keeps its vertical alignment from Display Configuration.</p>
+        <p>With "Match physical sizes" on, a monitor with bigger pixels takes more room than its pixel count suggests, so the image keeps its real size on every monitor. Monitors stay touching, and each keeps its vertical alignment from Display Configuration.</p>
       </div>
       <div class="rule">
         <span class="eyebrow">Full-width images</span>
@@ -44,7 +44,7 @@
       <div class="rule">
         <span class="eyebrow">Panoramas</span>
         <b>Centered, cut to cover</b>
-        <p>Any other image is scaled, keeping its shape, until every monitor is covered, and the overhang is cut. It's centered on the monitors as a whole, or with "Always center on the bezel between the monitors", on the middle join (the middle monitor's center with an odd count) and on the middle of the largest monitor.</p>
+        <p>Any other image is scaled, keeping its shape, until every monitor is covered, and the overhang is cut. It's centered on the monitors as a whole, or with "Center on the bezel", on the middle join (the middle monitor's center with an odd count) and on the middle of the largest monitor.</p>
       </div>
     </div>
     <p class="note">Individual (non-spanning) folders are simpler: each monitor fills itself with its own image, cropped evenly to its own shape.</p>
@@ -57,8 +57,8 @@
     <div class="mons" id="mons"></div>
     <div><button type="button" id="addMon">Add monitor</button></div>
     <div class="controls">
-      <label class="toggle"><input type="checkbox" id="physToggle" checked> Same physical size on every monitor</label>
-      <label class="toggle"><input type="checkbox" id="joinToggle"> Always center on the bezel between the monitors</label>
+      <label class="toggle"><input type="checkbox" id="physToggle" checked> Match physical sizes</label>
+      <label class="toggle"><input type="checkbox" id="joinToggle"> Center on the bezel</label>
     </div>
     <p class="pitch" id="pitchNote"></p>
     <div class="ruler" id="ruler" aria-label="Image shapes, as width to height"></div>

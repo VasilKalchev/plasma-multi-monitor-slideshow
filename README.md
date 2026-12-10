@@ -120,15 +120,15 @@ Click a folder to see its images. A spanning folder shows wide previews:
 
 | Setting | What it does |
 |---|---|
-| **Change every** | How long each image stays up. Pick a time from the list or type one, such as `45`, `1h 30m` or `2:15` (a number on its own is minutes). **Never** switches automatic changes off: the images change only with **Next** in the right-click menu. |
+| **Change every** | How long each image stays up. Pick a time from the list, or **Custom…** to type one, such as `45`, `1h 30m` or `2:15` (a number on its own is minutes). **Never** switches automatic changes off: the images change only with **Next** in the right-click menu. |
 | **Order** | **Random** shuffles all images, spanned and individual together. **A to Z**, **Z to A**, **Newest first** and **Oldest first** go through them by file name or date modified. On an individual turn, the monitors show the next images in line, left to right. |
-| **Similar colors** | Random order, with several monitors: the individual images shown at the same time are chosen to look alike. The slider goes from **Off** through **Very weak** to **Very strong**; stronger gives closer matches, but look-alike images also come one after another more often. |
-| **Monitors** | Your monitors, drawn as they are arranged in Display Configuration, when there are several. Click a monitor to put it in the slideshow (highlighted) or take it out (plain). Applying sets the wallpaper type on the monitors you put in, and Plasma's Image wallpaper on the ones you take out. The monitor the dialog belongs to is drawn strongest, in bold, and is always in: to show another wallpaper there, change **Wallpaper type**. Under each monitor is its size, as it reports it; click the size to correct a wrong one. |
 | **Positioning** | How an individual image fills its monitor, like **Positioning** in the built-in Slideshow: **Scaled and Cropped** (the default) covers the monitor and cuts off what doesn't fit, **Scaled** stretches the image to the monitor's shape, **Scaled, Keep Proportions** shows the whole image, **Centered** shows it at its own size (smaller only if it's larger than the monitor), **Tiled** repeats it. |
 | **Background** | For **Scaled, Keep Proportions** and **Centered**: what fills the part of the monitor the image leaves free, a blurred copy of the image or a color you pick. |
-| **Same physical size on every monitor** | Scales spanned images per monitor, so they have the same real size on monitors with different pixel sizes, and lines continue straight across the bezel. |
-| **Always center on the bezel between the monitors** | Off by default. Full-width images are always centered on the bezel; with this on, panoramas are too, instead of on your monitors as a whole. See below. |
-| **Desktop menu** | Which entries the desktop's right-click menu shows; the button lists them. |
+| **Desktop menu** | Which entries the desktop's right-click menu shows; the button counts them and its tooltip names them. |
+| **Monitors** | Your monitors, drawn as they are arranged in Display Configuration, when there are several. Click a monitor to put it in the slideshow (highlighted) or take it out (plain). Applying sets the wallpaper type on the monitors you put in, and Plasma's Image wallpaper on the ones you take out. The monitor the dialog belongs to is drawn strongest, in bold, and is always in: to show another wallpaper there, change **Wallpaper type**. Under each monitor is its size, as it reports it; click the size to correct a wrong one. |
+| **Similar colors** | Random order, with several monitors: the individual images shown at the same time are chosen to look alike. The slider goes from **Off** through **Very weak** to **Very strong**; stronger gives closer matches, but look-alike images also come one after another more often. |
+| **Match physical sizes** | Scales spanned images per monitor, so they have the same real size on monitors with different pixel sizes, and lines continue straight across the bezel. |
+| **Center on the bezel** | Off by default. Full-width images are always centered on the bezel; with this on, panoramas are too, instead of on your monitors as a whole. See below. |
 
 Above the image previews, the page shows the installed version. The **Check for
 updates** link asks the KDE Store for the latest one; a newer one is installed
@@ -153,9 +153,9 @@ folder in your file manager.
 ### How spanned images are fitted
 
 A spanned image is placed over your monitors as they sit in Display
-Configuration, then cut to what each monitor covers. With **Same physical
-size on every monitor** on, it is placed by the monitors' real sizes
-instead of their pixel counts.
+Configuration, then cut to what each monitor covers. With **Match physical
+sizes** on, it is placed by the monitors' real sizes instead of their
+pixel counts.
 
 **Full-width images** are as wide as all of your monitors together. To
 find them, the plugin cuts the image into one equal slice per monitor:
@@ -166,13 +166,13 @@ monitor.
 
 **Panoramas:** any other image is scaled, keeping its shape, until it
 covers all monitors, and the overhang is cut evenly. It's centered on your
-monitors as a whole, which cuts off the least. With **Always center on
-the bezel between the monitors**, its middle goes on the bezel between the
-two middle monitors (on the middle monitor's center with an odd count) and
-on the middle of your largest monitor vertically. That keeps a two-part
-image made for other monitors split on the bezel, such as two 16:10
-halves on two 16:9 monitors, but more is cut off at the edges. With
-identical monitors lined up side by side, both give the same result.
+monitors as a whole, which cuts off the least. With **Center on the
+bezel**, its middle goes on the bezel between the two middle monitors (on
+the middle monitor's center with an odd count) and on the middle of your
+largest monitor vertically. That keeps a two-part image made for other
+monitors split on the bezel, such as two 16:10 halves on two 16:9
+monitors, but more is cut off at the edges. With identical monitors lined
+up side by side, both give the same result.
 
 Some examples:
 

@@ -134,16 +134,16 @@ the same layout and then draws only its own part:
    per connector for a monitor that reports neither, in `MonitorSizes`).
    Vertical alignment follows Display Configuration: a screen aligned to
    the top of the largest one stays aligned to its top.
-2. **The image's box.** The image gets a box on the desk. The plugin
-   first checks the image's shape (read from a small, fast decode of the
-   image by one screen, which hands it to the others through `SpanState`,
-   where it is kept for the next time). If cutting it into one slice per screen gives screen-shaped
-   slices, each slice becomes one unit the size of the largest screen, laid
-   side by side so the largest screen's slice sits exactly on it.
-   Otherwise the image is a panorama, scaled to cover a box: the
-   rectangle around all screens, or with **Always center on the bezel
-   between the monitors**, a box centered on the middle join and on the
-   middle of the largest screen, just large enough to reach every screen.
+2. **The image's box.** The image gets a box on the desk. The plugin first
+   checks the image's shape (read from a small, fast decode of the image
+   by one screen, which hands it to the others through `SpanState`, where
+   it is kept for the next time). If cutting it into one slice per screen
+   gives screen-shaped slices, each slice becomes one unit the size of the
+   largest screen, laid side by side so the largest screen's slice sits
+   exactly on it. Otherwise the image is a panorama, scaled to cover a
+   box: the rectangle around all screens, or with **Center on the bezel**,
+   a box centered on the middle join and on the middle of the largest
+   screen, just large enough to reach every screen.
 3. **Back to the screen.** Each screen converts the box from desk units to
    its own pixels and draws the image layer there. The parts outside the
    screen are clipped.
@@ -205,14 +205,14 @@ a time, visible ones first, top to bottom. Each time the page opens,
 thumbnails that haven't been read for 60 days are deleted.
 
 The page also lays out the desk (with `desk.js`, like the wallpaper) to
-find the spanned-image settings that make no difference for the
-connected monitors: **Same physical size on every monitor** when all
-monitors have the same pixel size, **Always center on the bezel between
-the monitors** when the middle join is already the middle of the monitors.
-Those are grayed out, with the reason below them. **Monitors** shows
-each monitor's size on it, and clicking that saves a correction as
-`<make> <model>=<inches>` in `MonitorSizes` (`<connector>=<inches>` for a
-monitor that doesn't report its make and model).
+find the spanned-image settings that make no difference for the connected
+monitors: **Match physical sizes** when all monitors have the same pixel
+size, **Center on the bezel** when the middle join is already the middle
+of the monitors. Those are grayed out, with the reason below them.
+**Monitors** shows each monitor's size on it, and clicking that saves a
+correction as `<make> <model>=<inches>` in `MonitorSizes`
+(`<connector>=<inches>` for a monitor that doesn't report its make and
+model).
 
 Above the image previews, small and faint, the page shows the `Version` of the installed
 `metadata.json`, which the page reads with `cat` through the
