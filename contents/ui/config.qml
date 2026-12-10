@@ -305,11 +305,10 @@ ColumnLayout {
     }
 
     // The wallpaper's entries in the desktop's right-click menu: the
-    // setting that shows each, its name in the Desktop menu popup, its
-    // name on the button (`short`, if it differs) and its tooltip.
+    // setting that shows each, its name in the Desktop menu popup and its
+    // tooltip.
     readonly property var menuEntries: [
         { key: "ShowWallpaperHeader", text: i18nd(td, "\"Wallpaper\" separator label"),
-          short: i18nd(td, "\"Wallpaper\" label"),
           tip: i18nd(td, "A grayed-out \"Wallpaper\" heading above the entries below") },
         { key: "ShowOpenImageAction", text: i18nd(td, "Open Image"),
           tip: i18nd(td, "Opens the image shown on that monitor in your image viewer") },
@@ -320,8 +319,9 @@ ColumnLayout {
         { key: "ShowNextSpannedAction", text: i18nd(td, "Next Spanned"),
           tip: i18nd(td, "Skips ahead to the next spanned image") }
     ]
-    // The shown ones, for the Desktop menu button.
-    readonly property var shownMenuEntries: menuEntries.filter(e => root["cfg_" + e.key]).map(e => e.short || e.text)
+    // The shown ones, for the Desktop menu button: it shows how many, and
+    // its tooltip their names, so it stays narrow.
+    readonly property var shownMenuEntries: menuEntries.filter(e => root["cfg_" + e.key]).map(e => e.text)
 
     // -- the monitors that show the wallpaper --
     // Plasma keeps a wallpaper type for each monitor, and this dialog only
@@ -970,13 +970,23 @@ ColumnLayout {
             id: menuButton
             Kirigami.FormData.label: i18nd(td, "Desktop menu:")
             icon.name: "application-menu"
-            text: root.shownMenuEntries.length > 0 ? root.shownMenuEntries.join(", ")
-                : i18nd(td, "No entries")
+            text: {
+                const n = root.shownMenuEntries.length;
+                if (n === 0) {
+                    return i18nd(td, "No entries");
+                }
+                if (n === root.menuEntries.length) {
+                    return i18nd(td, "All entries");
+                }
+                return i18ndp(td, "%1 entry", "%1 entries", n);
+            }
             onClicked: menuPopup.opened ? menuPopup.close() : menuPopup.open()
 
             QQC2.ToolTip.visible: hovered && !menuPopup.visible
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            QQC2.ToolTip.text: i18nd(td, "The wallpaper's entries in the desktop's right-click menu. Click to choose them.")
+            QQC2.ToolTip.text: (root.shownMenuEntries.length > 0
+                ? i18nd(td, "Shown: %1.", root.shownMenuEntries.join(", ")) + "\n" : "")
+                + i18nd(td, "The wallpaper's entries in the desktop's right-click menu. Click to choose them.")
 
             QQC2.Popup {
                 id: menuPopup

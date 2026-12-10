@@ -42,7 +42,8 @@
 - Monitor sizes are shown and corrected on each monitor in
   **Monitors**, which replaces the Monitor Sizes button.
 - The Context Menu button is now the **Desktop menu** row at the end of
-  the settings, and lists the entries shown.
+  the settings. It shows how many entries are shown; its tooltip names
+  them.
 - **Individual images** is now called **Positioning**, as in the built-in
   Slideshow, and comes before the spanned-image settings.
 
