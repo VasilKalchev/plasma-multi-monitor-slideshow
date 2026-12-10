@@ -31,6 +31,8 @@
   other monitors.
 - The version in the settings is above the image previews, smaller and
   fainter.
+- A faint line separates the plugin's settings from Plasma's Layout and
+  Wallpaper type.
 - A settings change reaches every monitor as soon as you press Apply. The
   other monitors used to take it at the next image change.
 - Random order deals the individual images to the monitors like cards

@@ -563,6 +563,16 @@ ColumnLayout {
 
     spacing: 0
 
+    // A faint line between Plasma's own settings above (Layout, Wallpaper
+    // type) and the plugin's, as wide as the settings, not the page.
+    Kirigami.Separator {
+        id: topSeparator
+        Layout.alignment: Qt.AlignHCenter
+        Layout.preferredWidth: Math.min(form.implicitWidth, root.width)
+        Layout.bottomMargin: Kirigami.Units.largeSpacing
+        weight: Kirigami.Separator.Weight.Light
+    }
+
     Kirigami.InlineMessage {
         Layout.fillWidth: true
         Layout.bottomMargin: Kirigami.Units.largeSpacing
