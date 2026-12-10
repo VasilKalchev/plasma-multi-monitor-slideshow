@@ -350,6 +350,10 @@ ColumnLayout {
         return Math.round(x) + "," + Math.round(y);
     }
 
+    // The fill of this dialog's monitor under Monitors.
+    readonly property color ownMonitorColor: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+        ? Qt.lighter(Kirigami.Theme.highlightColor, 1.5) : Qt.darker(Kirigami.Theme.highlightColor, 1.3)
+
     function shellEntry(key) {
         return shellMonitors.find(m => m.key === key);
     }
@@ -729,16 +733,18 @@ ColumnLayout {
                         height: Math.round(modelData.h * showOnMap.scale - 2 * gap)
                         radius: Kirigami.Units.cornerRadius
                         // Click a monitor to put it in or take it out. One
-                        // in the slideshow is tinted with the highlight
-                        // color, one left out is plain and faint, and this
-                        // dialog's monitor, always in, is the strongest.
-                        color: own ? Kirigami.Theme.highlightColor
-                             : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor,
-                                                                 shown ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor,
-                                                                 shown ? 0.35 : 0.04)
-                        border.width: shown ? 2 : 1
-                        border.color: shown ? Kirigami.Theme.highlightColor
-                                    : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+                        // in the slideshow is filled with the highlight
+                        // color (a tint of it was too close to the
+                        // background with muted dark themes), one left out
+                        // is plain and faint, and this dialog's monitor,
+                        // always in, is highlighted: a stronger shade of
+                        // the same color, away from the background. A ring
+                        // around it looked like focus, as if to click.
+                        color: own ? root.ownMonitorColor
+                             : shown ? Kirigami.Theme.highlightColor
+                             : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.04)
+                        border.width: shown || own ? 0 : 1
+                        border.color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
 
                         // Also over this dialog's monitor, which takes no clicks.
                         HoverHandler {
@@ -761,7 +767,7 @@ ColumnLayout {
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
                             opacity: monitor.shown || !monitor.tickable ? 1 : 0.5
-                            color: monitor.own ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            color: monitor.shown || monitor.own ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                             font.pointSize: Kirigami.Theme.smallFont.pointSize
                             font.bold: monitor.own
                             text: monitor.modelData.model
