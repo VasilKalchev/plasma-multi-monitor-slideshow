@@ -260,8 +260,8 @@ WallpaperItem {
     // -- the colors of the next individual images (Similar colors) --
     // SpanState lists the images whose colors it wants (colorsWanted); one
     // screen, the first by connector name, loads them one at a time at
-    // 16x16 into a hidden Image and hands Kirigami's ImageColors' dominant
-    // and average colors back. Nothing is kept here: the image is let go
+    // 16x16, grabs that and hands Kirigami's ImageColors' dominant and
+    // average colors of the grab back. Nothing is kept here: the image is let go
     // as soon as its colors are read. An image whose colors don't come
     // within 3 s (one that can't be loaded, or the same palette as the
     // one before, which emits no change) gets none.
@@ -305,28 +305,45 @@ WallpaperItem {
         target: SpanState
         function onColorsWantedChanged() { root.readNextColor(); }
     }
-    Image {
-        id: colorProbe
-        visible: false
-        width: 16
-        height: 16
-        sourceSize: Qt.size(16, 16)
-        asynchronous: true
-        cache: false
-        onStatusChanged: {
-            if (root._colorUrl === "") {
-                return;
-            }
-            if (status === Image.Ready) {
-                colorPalette.update();
-            } else if (status === Image.Error) {
-                root.colorRead(false);
+    // The probe grabs itself and hands the grab to ImageColors: given the
+    // item itself, ImageColors reads its fallback palette, not the image.
+    // So it is drawn, in a box of no size that clips it away (a hidden
+    // item grabs as nothing).
+    Item {
+        width: 0
+        height: 0
+        clip: true
+
+        Image {
+            id: colorProbe
+            width: 16
+            height: 16
+            sourceSize: Qt.size(16, 16)
+            asynchronous: true
+            cache: false
+            onStatusChanged: {
+                if (root._colorUrl === "") {
+                    return;
+                }
+                if (status === Image.Ready) {
+                    const url = root._colorUrl;
+                    const started = grabToImage(function (result) {
+                        if (root._colorUrl === url) {
+                            colorPalette.source = result.image;
+                            colorPalette.update();
+                        }
+                    });
+                    if (!started) {
+                        root.colorRead(false);
+                    }
+                } else if (status === Image.Error) {
+                    root.colorRead(false);
+                }
             }
         }
     }
     Kirigami.ImageColors {
         id: colorPalette
-        source: colorProbe
         onPaletteChanged: {
             if (root._colorUrl !== "" && colorProbe.status === Image.Ready) {
                 root.colorRead(true);
