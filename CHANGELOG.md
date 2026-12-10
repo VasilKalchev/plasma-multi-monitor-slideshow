@@ -45,6 +45,8 @@
   **Monitors**, which replaces the Monitor Sizes button.
   A monitor in the slideshow is filled with the highlight color, and the
   dialog's own monitor with a stronger shade of it.
+  The drawing grows so a monitor turned to portrait has room for its
+  name, and the size of a monitor stacked over another goes above it.
 - The Context Menu button is now the **Desktop menu** row at the end of
   the settings. It shows how many entries are shown; its tooltip names
   them.

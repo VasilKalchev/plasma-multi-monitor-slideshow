@@ -698,12 +698,111 @@ ColumnLayout {
 
         // The monitors drawn as they are arranged, like Display
         // Configuration does, each clickable (in the shell) and with its
-        // size under it.
+        // size under it (or over it, see sizePlaces).
         ColumnLayout {
+            id: monitorsColumn
             Kirigami.FormData.label: i18nd(td, "Monitors:")
             visible: root.monitors.length > 1
             enabled: root.showOnState !== "busy"
             spacing: 0
+
+            // The sizes, each centered on its monitor (kept inside the
+            // map's width); click one to correct it. A size can be wider
+            // than a narrow monitor. The lowest monitors' sizes go under
+            // the map; one that would overlap another, such as that of a
+            // monitor over the central one, goes above it, the topmost
+            // monitors' first, and any still left on more rows under it.
+            function sizeMiddle(m) {
+                return (m.x - showOnMap.box.x + m.w / 2) * showOnMap.scale;
+            }
+            function sizeLeft(middle, width) {
+                return Math.round(Math.max(0, Math.min(middle - width / 2, showOnMap.implicitWidth - width)));
+            }
+            // { side, row } for each monitor, in root.monitors' order: side
+            // 1 is under the map, -1 above, and row 0 the one next to it.
+            readonly property var sizePlaces: {
+                const taken = [];
+                const places = [];
+                const spans = root.monitors.map(m => {
+                    const w = sizeFont.advanceWidth(root.inchesText(m.inches)) + sizeMetrics.leftPadding + sizeMetrics.rightPadding;
+                    const l = sizeLeft(sizeMiddle(m), w);
+                    return { l: l, r: l + w + Kirigami.Units.smallSpacing };
+                });
+                const place = (i, side, row) => {
+                    if (taken.some(t => t.side === side && t.row === row && t.l < spans[i].r && spans[i].l < t.r)) {
+                        return false;
+                    }
+                    taken.push({ side: side, row: row, l: spans[i].l, r: spans[i].r });
+                    places[i] = { side: side, row: row };
+                    return true;
+                };
+                const all = root.monitors.map((m, i) => i);
+                const bottom = i => root.monitors[i].y + root.monitors[i].h;
+                const left = all.sort((a, b) => bottom(b) - bottom(a)).filter(i => !place(i, 1, 0))
+                    .sort((a, b) => root.monitors[a].y - root.monitors[b].y).filter(i => !place(i, -1, 0));
+                for (const i of left) {
+                    let row = 1;
+                    while (!place(i, 1, row)) {
+                        row++;
+                    }
+                }
+                return places;
+            }
+            function sizeRows(side) {
+                return sizePlaces.reduce((n, p) => p.side === side ? Math.max(n, p.row + 1) : n, 0);
+            }
+
+            QQC2.ToolButton {
+                id: sizeMetrics
+                visible: false
+                padding: Kirigami.Units.smallSpacing / 2
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                text: "0"
+            }
+            FontMetrics {
+                id: sizeFont
+                font: sizeMetrics.font
+            }
+
+            component SizeButton: QQC2.ToolButton {
+                id: sizeButton
+                required property var modelData
+                required property int index
+                property int side: 1
+                readonly property var place: monitorsColumn.sizePlaces[index] || { side: 1, row: 0 }
+                visible: place.side === side
+                x: monitorsColumn.sizeLeft(monitorsColumn.sizeMiddle(modelData), width)
+                y: (side > 0 ? place.row : monitorsColumn.sizeRows(-1) - 1 - place.row) * sizeMetrics.implicitHeight
+                padding: Kirigami.Units.smallSpacing / 2
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                font.italic: modelData.corrected
+                text: root.inchesText(modelData.inches)
+                onClicked: {
+                    sizePopup.connector = modelData.connector;
+                    sizePopup.parent = sizeButton;
+                    sizePopup.open();
+                }
+
+                QQC2.ToolTip.visible: hovered && !sizePopup.visible
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: (modelData.corrected
+                    ? i18nd(td, "%1: %2, corrected from the reported %3", modelData.name, root.inchesText(modelData.inches), root.inchesText(modelData.reported))
+                    : i18nd(td, "%1: %2, as the monitor reports it", modelData.name, root.inchesText(modelData.inches)))
+                    + "\n" + i18nd(td, "Click to correct a wrong size")
+            }
+
+            Item {
+                visible: implicitHeight > 0
+                implicitWidth: showOnMap.implicitWidth
+                implicitHeight: monitorsColumn.sizeRows(-1) * sizeMetrics.implicitHeight
+
+                Repeater {
+                    model: root.monitors
+                    SizeButton {
+                        side: -1
+                    }
+                }
+            }
 
             Item {
                 id: showOnMap
@@ -717,8 +816,15 @@ ColumnLayout {
                     }
                     return root.monitors.length > 0 ? { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } : { x: 0, y: 0, w: 1, h: 1 };
                 }
-                readonly property real scale: Math.min(Kirigami.Units.gridUnit * 12 / box.w,
-                                                       Kirigami.Units.gridUnit * 3.6 / box.h)
+                // At most 12 by 3.6 grid units, but grown (up to 18 by 6) so
+                // the narrowest monitor, such as one turned to portrait or
+                // one of a row with a monitor above, is wide enough for
+                // its name.
+                readonly property real narrowest: root.monitors.reduce((n, m) => Math.min(n, m.w), Infinity)
+                readonly property real scale: Math.min(
+                    Math.max(Math.min(Kirigami.Units.gridUnit * 12 / box.w, Kirigami.Units.gridUnit * 3.6 / box.h),
+                             Kirigami.Units.gridUnit * 4 / narrowest),
+                    Kirigami.Units.gridUnit * 18 / box.w, Kirigami.Units.gridUnit * 6 / box.h)
                 implicitWidth: Math.round(box.w * scale)
                 implicitHeight: Math.round(box.h * scale)
 
@@ -792,46 +898,13 @@ ColumnLayout {
                 }
             }
 
-            // The sizes, each under its monitor's middle; click one to
-            // correct it.
             Item {
                 implicitWidth: showOnMap.implicitWidth
-                implicitHeight: sizeMetrics.implicitHeight
-
-                QQC2.ToolButton {
-                    id: sizeMetrics
-                    visible: false
-                    padding: Kirigami.Units.smallSpacing / 2
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                    text: "0"
-                }
+                implicitHeight: monitorsColumn.sizeRows(1) * sizeMetrics.implicitHeight
 
                 Repeater {
                     model: root.monitors
-
-                    QQC2.ToolButton {
-                        id: sizeButton
-                        required property var modelData
-                        readonly property real middle: (modelData.x - showOnMap.box.x + modelData.w / 2) * showOnMap.scale
-                        width: Math.min(implicitWidth, modelData.w * showOnMap.scale)
-                        x: Math.round(middle - width / 2)
-                        padding: Kirigami.Units.smallSpacing / 2
-                        font.pointSize: Kirigami.Theme.smallFont.pointSize
-                        font.italic: modelData.corrected
-                        text: root.inchesText(modelData.inches)
-                        onClicked: {
-                            sizePopup.connector = modelData.connector;
-                            sizePopup.parent = sizeButton;
-                            sizePopup.open();
-                        }
-
-                        QQC2.ToolTip.visible: hovered && !sizePopup.visible
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: (modelData.corrected
-                            ? i18nd(td, "%1: %2, corrected from the reported %3", modelData.name, root.inchesText(modelData.inches), root.inchesText(modelData.reported))
-                            : i18nd(td, "%1: %2, as the monitor reports it", modelData.name, root.inchesText(modelData.inches)))
-                            + "\n" + i18nd(td, "Click to correct a wrong size")
-                    }
+                    SizeButton {}
                 }
 
                 QQC2.Popup {
