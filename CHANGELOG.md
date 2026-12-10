@@ -6,10 +6,10 @@
 
 - **Change every** is a list of times (from Never to a day) that you can
   also type into: `45`, `1h 30m` or `2:15`. Custom… at the end of the
-  list puts the cursor there. 1 h 30 min is in the list too, and the
-  times are abbreviated: `5 s`, `15 min`, `2 h`. Never switches automatic
-  changes off; the images then change only with Next, Next Individual or
-  Next Spanned.
+  list puts the cursor there. 15 s, 45 min and 1 h 30 min are in the
+  list too, and the times are abbreviated: `5 s`, `15 min`, `2 h`. Never
+  switches automatic changes off; the images then change only with Next,
+  Next Individual or Next Spanned.
 - **Monitors** setting: the connected monitors, drawn as they are
   arranged; click one to put it in the slideshow or take it out. Plasma
   sets the wallpaper type per monitor and the dialog only for its own;

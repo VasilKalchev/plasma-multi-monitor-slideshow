@@ -88,7 +88,7 @@ ColumnLayout {
     property string cfg_ConfigStamp: ""
     property string cfg_ConfigStampDefault: ""
     // Change every: the times the list offers, in seconds (0 = Never).
-    readonly property var intervalPresets: [0, 60, 300, 600, 900, 1800, 3600, 5400, 7200, 21600, 43200, 86400]
+    readonly property var intervalPresets: [0, 15, 60, 300, 600, 900, 1800, 2700, 3600, 5400, 7200, 21600, 43200, 86400]
 
     function intervalText(s) {
         if (s <= 0) {
