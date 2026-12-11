@@ -46,7 +46,7 @@ ColumnLayout {
         }
         const bar = scrollView.QQC2.ScrollBar.vertical;
         const row = protoDelegate.leftPadding + protoDelegate.rightPadding + protoCheck.implicitWidth
-            + 2 * protoButton.implicitWidth + 3 * Kirigami.Units.smallSpacing + Math.ceil(text) + 2
+            + 2 * protoButton.implicitWidth + 4 * Kirigami.Units.smallSpacing + Math.ceil(text) + 2
             + (bar && bar.visible ? bar.width : 0);
         return Math.max(row, header.implicitWidth);
     }
@@ -125,6 +125,10 @@ ColumnLayout {
 
                 width: pathsView.width
                 highlighted: baseListItem.modelData === root.selectedFolder
+                // The highlight starts after the checkbox: Breeze fills a
+                // ticked box with the highlight color, so on a selected row
+                // only the tick would show.
+                leftInset: leftPadding + enabledBox.width
                 onClicked: root.folderSelected(baseListItem.modelData)
 
                 text: path.split("/").pop()
@@ -136,6 +140,10 @@ ColumnLayout {
                     spacing: Kirigami.Units.smallSpacing
 
                     QQC2.CheckBox {
+                        id: enabledBox
+                        // With the spacing, the text keeps the usual distance
+                        // from the highlight's edge.
+                        Layout.rightMargin: Kirigami.Units.smallSpacing
                         checked: baseListItem.folderEnabled
                         onToggled: root.folderEnabledToggled(baseListItem.modelData, checked)
                         QQC2.ToolTip.visible: hovered

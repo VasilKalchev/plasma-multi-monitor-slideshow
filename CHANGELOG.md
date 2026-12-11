@@ -88,6 +88,9 @@
 - With Similar colors on, a change to an individual folder takes effect
   at the next change, instead of after the images already grouped, which
   could include a deleted one.
+- The checkbox of the selected folder is visible: the selection starts
+  after it. A ticked box has the selection's color, so only the tick
+  showed.
 - The accent color taken from the wallpaper (Colors, "From current
   wallpaper") now follows each new image, not only the first.
 
