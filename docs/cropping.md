@@ -133,7 +133,7 @@ Which one an image gets:
   16:10 laptop next to a 16:9 monitor nothing is full-width, so this is
   what keeps an ordinary 32:9 two-part wallpaper split on the bezel.
 - **Any other panorama** goes around the monitors, or on the join with
-  **Center on the bezel**. On the join, the 21:9 image becomes 5120 wide
+  **Always center on the bezel**. On the join, the 21:9 image becomes 5120 wide
   and 2143 tall, losing about 16% at the top and 16% at the bottom, and
   its middle, often the subject, sits on the bezel.
 - A two-part image on three monitors isn't a three-part one, so it's an

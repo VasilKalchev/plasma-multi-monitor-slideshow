@@ -193,7 +193,7 @@ var MONITOR_SHAPES = [16 / 9, 16 / 10, 4 / 3, 5 / 4, 3 / 2, 64 / 27];
 // slice has a common monitor shape, within 3%, like isFullWidth(). Two
 // 16:10 halves on two 16:9 monitors, or two 16:9 halves on a 16:10 laptop
 // next to a 16:9 monitor, where nothing is full-width. Its middle goes on
-// the middle join (joinBox()) even with Center on the bezel off, so its
+// the middle join (joinBox()) even with Always center on the bezel off, so its
 // parts still meet on the bezel. One screen has no join.
 function isMultiPart(desk, imageW, imageH) {
     var n = desk.list.length;

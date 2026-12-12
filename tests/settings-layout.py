@@ -5,14 +5,20 @@ Lays the page out offscreen, the way the Desktop Folder Settings dialog
 shows it, for several monitor setups, dialog sizes and settings, with the
 advanced settings hidden and shown, and checks each layout:
 
-- nothing sticks out of the page, and no two controls overlap;
+- nothing sticks out of the page, no two controls overlap, and the
+  settings keep a margin from the page's sides;
 - no control is narrower than its content, and no label is cut off;
 - the labels of each column of forms end in line;
 - hidden advanced settings can't be seen or reached with Tab;
-- showing the advanced settings moves nothing above the checkbox that
-  shows them, the checkbox included;
+- showing the advanced settings moves none of the basic ones, and the
+  checkbox that shows them only down, under them;
 - texts that follow a control (Similar colors, Desktop menu, the update
   check) don't move anything else;
+- settings of different groups are the same distance apart, and further
+  than those of one group; in two columns, neither has a hole;
+- the folders' and images' headers are the same height, the handle
+  between them is a line, and the thumbnails fill their view's width
+  (what's left over is split between the two sides);
 - the layout settles (a layout that keeps moving is a binding loop);
 - no QML warnings.
 
@@ -85,8 +91,17 @@ SETUPS = {
 
 # Texts of the advanced settings. Hidden, none of them may show.
 ADVANCED_LABELS = ["Desktop menu:", "Similar colors:", "Spanned images:",
-                   "Match physical sizes", "Center on the bezel"]
-TOGGLE_TEXT = "Show advanced settings"
+                   "Match physical sizes", "Always center on the bezel"]
+# The gap between groups of settings, with a 10 pt font.
+GROUP_GAP = 12
+# The settings that belong together, by their labels.
+GROUPS = [["Change every:", "Order:"], ["Positioning:", "Background:"], ["Monitors:"],
+          ["Desktop menu:"], ["Similar colors:"], ["Spanned images:"]]
+# The version row's texts, shown with the advanced settings, next to their
+# checkbox.
+VERSION_TEXTS = ["Check for updates", "Try again", "Checking…", "This is the latest version.",
+                 "Couldn't reach the KDE Store."]
+TOGGLE_TEXT = "Advanced"
 ADVANCED_KEY = "cfg_ShowAdvancedSettings"
 
 # Warnings that come from running outside Plasma, not from the page.
@@ -95,10 +110,14 @@ BENIGN = [
 ]
 
 
+def in_version_row(item):
+    t = item["text"]
+    return t.startswith("Version ") or t in VERSION_TEXTS or "is out: update" in t
+
+
 def is_advanced(item):
     t = item["text"]
-    return (t in ADVANCED_LABELS or t.startswith("Version ")
-            or t.endswith("″") or t == "unknown")
+    return t in ADVANCED_LABELS or in_version_row(item) or t.endswith("″") or t == "unknown"
 
 
 # -- test folders --
@@ -372,6 +391,30 @@ def check_case(case, res, setup):
         if i["x"] < -TOL or i["x"] + i["w"] > width + TOL:
             problems.append("%s sticks out of the page: x %.0f to %.0f, page width %.0f"
                             % (name(i), i["x"], i["x"] + i["w"], width))
+    margin = res["sideMargin"]
+    for i in settings:
+        if i["x"] < margin - TOL or i["x"] + i["w"] > res["layoutWidth"] - margin + TOL:
+            problems.append("%s is in the margin: x %.0f to %.0f, the settings' room %.0f to %.0f"
+                            % (name(i), i["x"], i["x"] + i["w"], margin, res["layoutWidth"] - margin))
+    panes = res.get("panes")
+    if split is not None and panes:
+        heads = panes["headers"]
+        if len(set(round(h["h"]) for h in heads)) > 1:
+            problems.append("the headers above the folders and images differ in height: %s"
+                            % ", ".join("%r %.0f" % (h["text"], h["h"]) for h in heads))
+        top = [h for h in heads if abs(h["y"] - min(x["y"] for x in heads)) <= TOL]
+        top.sort(key=lambda h: h["x"])
+        if len(top) != 2:
+            problems.append("%d headers at the top of the folders and images, not 2" % len(top))
+        elif top[1]["x"] - (top[0]["x"] + top[0]["w"]) > 1 + TOL:
+            problems.append("the handle between the folders and the images is %.0f px wide, not a line"
+                            % (top[1]["x"] - (top[0]["x"] + top[0]["w"])))
+        g = panes.get("grid")
+        if g:
+            left = g["x"] - g["viewX"]
+            right = g["viewX"] + g["viewW"] - (g["x"] + g["columns"] * g["cellWidth"])
+            if right < -TOL or abs(right - left) > 1 + TOL:
+                problems.append("the thumbnails leave %.0f px on the left and %.0f px on the right" % (left, right))
     boxes = [i for i in items if i["kind"] in ("control", "label", "split", "separator", "rect")]
     for a, b in itertools.combinations(boxes, 2):
         if under(a["path"], b["path"]) or under(b["path"], a["path"]):
@@ -401,6 +444,38 @@ def check_case(case, res, setup):
                 labels = [b["text"] for b in buddies if min(group) - TOL <= b["x"] + b["w"] <= max(group) + TOL]
                 problems.append("the labels %s end at %s, not in line"
                                 % (", ".join(labels), ", ".join("%.1f" % e for e in group)))
+
+    # In two columns, each is stacked on its own: no hole where the other
+    # one's basic settings are taller.
+    line = next((i for i in settings if i["kind"] == "separator" and i["w"] < 2 and i["h"] > GRID_UNIT), None)
+    row = next((i for i in settings if i["text"] == TOGGLE_TEXT), None)
+    if res["columns"] == 3 and line and row:
+        for side, inside in (("left", lambda i: i["x"] < line["x"]), ("right", lambda i: i["x"] > line["x"])):
+            cells = sorted((i for i in settings if i["kind"] in ("control", "label", "rect") and inside(i)
+                            and i["cls"] != "InlineMessage" and i["y"] + i["h"] <= row["y"]), key=lambda i: i["y"])
+            bottom = cells[0]["y"] + cells[0]["h"] if cells else 0
+            for i in cells[1:]:
+                if i["y"] - bottom > GRID_UNIT:
+                    problems.append("a %.0f px hole above %s in the %s column" % (i["y"] - bottom, name(i), side))
+                bottom = max(bottom, i["y"] + i["h"])
+
+    # Groups of settings are GROUP_GAP apart, the settings of one group
+    # less than half of that.
+    group = {t: n for n, g in enumerate(GROUPS) for t in g}
+    columns = [[], []]
+    for i in settings:
+        if i["buddy"] and i["text"] in group:
+            columns[1 if res["columns"] == 3 and line and i["x"] > line["x"] else 0].append(i)
+    for labels in columns:
+        labels.sort(key=lambda i: i["y"])
+        for a, b in zip(labels, labels[1:]):
+            space = b["y"] - (a["y"] + a["h"])
+            if group[a["text"]] == group[b["text"]]:
+                if space > GROUP_GAP / 2:
+                    problems.append("%s and %s belong together, but are %.0f px apart" % (a["text"], b["text"], space))
+            elif abs(space - GROUP_GAP) > 1 + TOL:
+                problems.append("%s and %s are different groups, %.0f px apart, not %d"
+                                % (a["text"], b["text"], space, GROUP_GAP))
 
     # Hidden advanced settings can't be seen; shown, they can.
     toggle = [i for i in settings if i["text"] == TOGGLE_TEXT]
@@ -433,24 +508,30 @@ def check_case(case, res, setup):
 
 
 def check_pair(hidden, shown):
-    """Showing the advanced settings moves nothing above their checkbox."""
+    """Showing the advanced settings moves none of the basic ones (all
+    that's above their checkbox while they're hidden), and the checkbox
+    only down, under them."""
     problems = []
     th = next((i for i in hidden["items"] if i["text"] == TOGGLE_TEXT), None)
     ts = next((i for i in shown["items"] if i["text"] == TOGGLE_TEXT), None)
     if th is None or ts is None:
         return problems
-    if (th["x"], th["y"]) != (ts["x"], ts["y"]):
-        problems.append("the %r checkbox moves from %.0f,%.0f to %.0f,%.0f"
-                        % (TOGGLE_TEXT, th["x"], th["y"], ts["x"], ts["y"]))
+    if abs(th["x"] - ts["x"]) > TOL or abs(th["w"] - ts["w"]) > TOL:
+        problems.append("the %r checkbox moves sideways, from x %.0f to %.0f" % (TOGGLE_TEXT, th["x"], ts["x"]))
+    below = [i for i in shown["items"] if is_advanced(i) and not in_version_row(i)
+             and i["y"] + i["h"] > ts["y"] + TOL]
+    if below:
+        problems.append("shown, these advanced settings reach below the %r checkbox: %s"
+                        % (TOGGLE_TEXT, ", ".join(name(i) for i in below)))
     by_path = {i["path"]: i for i in shown["items"]}
     for i in hidden["items"]:
         if i["y"] + i["h"] > th["y"] + TOL or i["kind"] == "split":
             continue
         j = by_path.get(i["path"])
         if j is None:
-            problems.append("%s, above the checkbox, goes when the advanced settings show" % name(i))
+            problems.append("%s, a basic setting, goes when the advanced settings show" % name(i))
         elif any(abs(i[k] - j[k]) > TOL for k in ("x", "y", "w", "h")):
-            problems.append("%s, above the checkbox, moves from %.0f,%.0f %.0fx%.0f to %.0f,%.0f %.0fx%.0f"
+            problems.append("%s, a basic setting, moves from %.0f,%.0f %.0fx%.0f to %.0f,%.0f %.0fx%.0f"
                             % (name(i), i["x"], i["y"], i["w"], i["h"], j["x"], j["y"], j["w"], j["h"]))
     return problems
 
@@ -467,12 +548,11 @@ def check_sweep(results):
                 continue
             same_text = b["text"] == i["text"]
             keys = ("x", "y", "w", "h") if same_text else ("y", "h")
-            # The update check's row is aligned right: its first label
-            # moves left when the link's text grows.
-            if i["text"].startswith("Version "):
-                keys = ("y", "h")
             if not same_text and i["kind"] == "label" and i["wraps"]:
                 continue
+            # The preview button follows the Similar colors name.
+            if i["text"] == "Preview":
+                keys = ("y", "h", "w")
             moved = [k for k in keys if abs(i[k] - b[k]) > TOL]
             if moved:
                 problems.append("%s: %s moves (%s) between %s and %s"

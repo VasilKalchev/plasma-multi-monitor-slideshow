@@ -20,6 +20,9 @@ ColumnLayout {
     property list<string> paths: []
     property list<string> disabledPaths: []
     property string selectedFolder: ""
+    // The header's height, with its add button: the images' header next
+    // to it takes the same.
+    readonly property real headerHeight: header.implicitHeight
     signal pathsEdited(var newPaths)
     signal folderSelected(string folder)
     signal folderEnabledToggled(string folder, bool enabled)
@@ -84,8 +87,12 @@ ColumnLayout {
         actions: [
             Kirigami.Action {
                 icon.name: "list-add-symbolic"
-                text: i18ndc(td, "@action:button the thing being added is a folder", "Add…")
-                Accessible.name: i18ndc(td, "@action:button", "Add Folder…")
+                // Only the plus: the header says what it adds to. Kept out
+                // of the overflow menu a narrow header would make, whose
+                // button is no smaller.
+                displayHint: Kirigami.DisplayHint.IconOnly | Kirigami.DisplayHint.KeepVisible
+                text: i18ndc(td, "@action:button", "Add Folder…")
+                tooltip: text
                 onTriggered: folderDialogLoader.active = true
             }
         ]

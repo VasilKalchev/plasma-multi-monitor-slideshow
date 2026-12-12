@@ -103,8 +103,44 @@ QtObject {
         return "/" + parts.join("/");
     }
 
+    // Inside the folders and images: the headers above them, and the
+    // thumbnail grid with the view it scrolls in.
+    function panesOf(split, page) {
+        const headers = [];
+        let grid = null;
+        function walk(item) {
+            if (!item.visible) {
+                return;
+            }
+            const cls = className(item);
+            const p = item.mapToItem(page, 0, 0);
+            if (cls === "InlineViewHeader") {
+                headers.push({ text: textOf(item), x: round(p.x), y: round(p.y), w: round(item.width), h: round(item.height) });
+                return;
+            }
+            if (item instanceof GridView) {
+                let view = item.parent;
+                while (view && !(view instanceof T.ScrollView)) {
+                    view = view.parent;
+                }
+                view = view || item;
+                const v = view.mapToItem(page, 0, 0);
+                grid = { x: round(p.x), w: round(item.width), cellWidth: item.cellWidth,
+                         columns: Math.max(1, Math.floor(item.width / item.cellWidth)),
+                         viewX: round(v.x), viewW: round(view.width) };
+                return;
+            }
+            for (let i = 0; i < item.children.length; i++) {
+                walk(item.children[i]);
+            }
+        }
+        walk(split);
+        return { headers: headers, grid: grid };
+    }
+
     function snapshot(page) {
         const items = [];
+        let panes = null;
         const infinite = { x: -1e6, y: -1e6, w: 2e6, h: 2e6 };
         function walk(item, path, clip) {
             if (!item.visible || item.opacity <= 0.001) {
@@ -132,6 +168,9 @@ QtObject {
                         checkable: kind === "control" && item.checkable === true,
                         checked: kind === "control" && item.checked === true
                     });
+                }
+                if (kind === "split") {
+                    panes = panesOf(item, page);
                 }
                 if (kind === "control" || kind === "split") {
                     return;
@@ -177,6 +216,9 @@ QtObject {
             implicitWidth: round(page.implicitWidth),
             implicitHeight: round(page.implicitHeight),
             columns: columns,
+            layoutWidth: round(page.layoutWidth),
+            sideMargin: round(page.sideMargin),
+            panes: panes,
             items: items,
             hiddenFocus: hiddenFocus
         };

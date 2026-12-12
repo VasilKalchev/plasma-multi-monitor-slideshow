@@ -28,15 +28,15 @@
   Off through Very weak to Very strong. The eye button next to it opens a
   preview window: a few turns of your own images grouped at that
   strength, with the two colors read from each image.
-- **Show advanced settings**, a checkbox under the basic settings, shows
-  Desktop menu, Similar colors, the monitors' sizes, the spanned-image
-  settings and the version. They're hidden at first, which leaves the
-  image previews more room, and still apply while hidden.
+- **Advanced**, a checkbox above the image previews, next to the
+  version, shows Desktop menu, Similar colors, the monitors' sizes, the
+  spanned-image settings and the version. They're hidden at first, which
+  leaves the image previews more room, and still apply while hidden.
 
 ### Changed
 
 - A wallpaper made of one part per monitor for monitors of another shape
-  splits on the bezel with **Center on the bezel** off too: two 16:10
+  splits on the bezel with **Always center on the bezel** off too: two 16:10
   halves on two 16:9 monitors, or an ordinary 32:9 two-part wallpaper on
   a 16:10 laptop next to a 16:9 monitor, where its split used to land
   several centimeters inside a monitor. Other panoramas are still
@@ -49,17 +49,24 @@
   Similar colors on, the new image is chosen to look like the ones on the
   other monitors.
 - The settings are in two columns when the dialog is wide enough, so the
-  image previews get more room: the slideshow on the left, Monitors and
-  the spanned-image options on the right, with a faint line between them.
+  image previews get more room: the slideshow on the left, Monitors,
+  Similar colors and the spanned-image options on the right, with a faint
+  line between them. Settings that belong together, such as Change every
+  and Order, are set apart from the others by a little space, and all of
+  them keep a small margin from the dialog's sides.
   Each setting has a row of its own there; in one column, Change every
   and Order share a row, and so do Positioning and Background, and in a
   narrow dialog each setting has a row of its own.
 - The folder list starts just wide enough for the longest folder path,
-  and a handle between it and the image previews can be dragged.
+  and the thin line between it and the image previews can be dragged.
+  The previews' header is as tall as the folders', and the thumbnails
+  fill the width, with the scroll bar over them. The button that adds a
+  folder is only a plus.
 - The spanned-image options are called **Match physical sizes** and
-  **Center on the bezel**.
+  **Always center on the bezel**.
 - The version in the settings is above the image previews, smaller and
-  fainter, with the advanced settings.
+  fainter, with the advanced settings. **Check for updates** is a
+  refresh button next to it.
 - A faint line separates the plugin's settings from Plasma's Layout and
   Wallpaper type.
 - A settings change reaches every monitor as soon as you press Apply. The

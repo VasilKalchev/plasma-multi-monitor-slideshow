@@ -489,7 +489,7 @@ ColumnLayout {
     // The installed metadata.json says which version this is. Qt's
     // XMLHttpRequest doesn't read local files, so the page cats it through
     // the executable engine. The check asks the store's OCS API, which Get
-    // New Plugins reads too, and only when the link is clicked.
+    // New Plugins reads too, and only when its button is clicked.
     readonly property string metadataPath: decodeURIComponent(
         String(Qt.resolvedUrl("../../metadata.json")).replace(/^file:\/\//, ""))
     readonly property string storeUrl: "https://store.kde.org/p/2375225/"
@@ -630,7 +630,12 @@ ColumnLayout {
     }
     readonly property real layoutWidth: scrollPage
         ? Math.min(root.width, scrollPage.availableWidth - scrollBarMetrics.implicitWidth) : root.width
-    readonly property real settingsMargin: Math.max(0, Math.floor((layoutWidth - settingsGrid.implicitWidth) / 2))
+    // Room between the settings and the dialog's sides, as much as the
+    // folder and image headers leave before their titles. The settings
+    // are laid out in what's left.
+    readonly property real sideMargin: Kirigami.Units.largeSpacing
+    readonly property real settingsWidth: layoutWidth - 2 * sideMargin
+    readonly property real settingsMargin: sideMargin + Math.max(0, Math.floor((settingsWidth - settingsGrid.implicitWidth) / 2))
 
     // A faint line between Plasma's own settings above (Layout, Wallpaper
     // type) and the plugin's, as wide as the settings, not the page.
@@ -638,13 +643,14 @@ ColumnLayout {
         id: topSeparator
         Layout.alignment: Qt.AlignLeft
         Layout.leftMargin: root.settingsMargin
-        Layout.preferredWidth: Math.min(settingsGrid.implicitWidth, root.layoutWidth)
+        Layout.preferredWidth: Math.min(settingsGrid.implicitWidth, root.settingsWidth)
         Layout.bottomMargin: Kirigami.Units.largeSpacing
         weight: Kirigami.Separator.Weight.Light
     }
 
     Kirigami.InlineMessage {
-        Layout.preferredWidth: root.layoutWidth
+        Layout.leftMargin: root.sideMargin
+        Layout.preferredWidth: root.settingsWidth
         Layout.bottomMargin: Kirigami.Units.largeSpacing
         visible: root.showOnState === "failed"
         type: Kirigami.MessageType.Error
@@ -652,18 +658,19 @@ ColumnLayout {
     }
 
     // The settings, laid out like the built-in Slideshow's: the basic
-    // ones, then a checkbox that shows the advanced ones under it. When
-    // the page is wide enough they are in two columns, to leave the images
-    // more room: the slideshow on the left, the monitors and spanned
-    // images on the right. In one column, Change every and Order share a
-    // row, and so do Positioning and Background, when that fits; on the
-    // narrowest pages each setting has a row of its own.
+    // ones, then the advanced ones under them, shown by the Advanced
+    // checkbox above the folders. When the page is wide enough they are
+    // in two columns, to leave the images more room: the slideshow on the
+    // left, the monitors and what has to do with several of them on the
+    // right. In one column, Change every and Order share a row, and so do
+    // Positioning and Background, when that fits; on the narrowest pages
+    // each setting has a row of its own.
     //
     // Each form sits in a cell as wide as its column, moved so the labels
     // of a column end in line. The column widths are worked out from the
     // widest label and field of every form, the advanced ones included
     // while they're hidden (a hidden form only loses its height), so
-    // showing them moves nothing above the checkbox, and neither does a
+    // showing them moves none of the basic ones, and neither does a
     // setting that changes a field's width. Not with twinFormLayouts: a
     // twin also gets the other's field width, and Kirigami never forgets
     // one, so the right column stayed as wide as the left after going to
@@ -674,6 +681,19 @@ ColumnLayout {
         readonly property bool advanced: root.cfg_ShowAdvancedSettings
         // FormLayout puts largeSpacing between its labels and fields.
         readonly property real gap: Kirigami.Units.largeSpacing
+        // Settings that belong together are smallSpacing apart (the
+        // FormLayout's rows), and groups of them three times that: Change
+        // every and Order, Positioning and Background, and so on.
+        readonly property real groupSpacing: Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing
+        // The same gap between a form and the one under it, less the empty
+        // rows a FormLayout ends with (2 px and its spacing).
+        readonly property real formSpacing: groupSpacing - Kirigami.Units.smallSpacing - 2
+
+        // A row of a form that makes the gap between two groups in it: the
+        // form's own spacing above and below it is part of the gap.
+        component GroupGap: Item {
+            implicitHeight: settingsGrid.groupSpacing - 2 * Kirigami.Units.smallSpacing
+        }
 
         // The width of a form's label column: its widest shown label,
         // rounded up as the layout rounds it. Kirigami's own
@@ -707,16 +727,17 @@ ColumnLayout {
         // as rows even while they share one, so the choice of layout
         // doesn't feed back on itself. The background color button counts
         // while Blur hides it, and the note under the spanned-image
-        // settings while it's empty.
+        // settings while it's empty. Similar colors only counts with
+        // several monitors: with one it isn't there.
         readonly property real backgroundWidth: Math.ceil(backgroundCombo.implicitWidth) + Kirigami.Units.smallSpacing
                                                 + Math.ceil(colorButton.implicitWidth)
+        readonly property real similarWidth: similarRow.visible ? similarRow.implicitWidth : 0
         readonly property real leftLabels: widest(labelWidth(form), orderInlineLabel.implicitWidth,
                                                   backgroundInlineLabel.implicitWidth, labelWidth(advancedLeft))
         readonly property real leftFields: widest(intervalCombo.Layout.preferredWidth, orderCombo.implicitWidth,
-                                                  fillCombo.implicitWidth, backgroundWidth, menuButton.implicitWidth,
-                                                  similarRow.implicitWidth, advancedCheck.implicitWidth)
+                                                  fillCombo.implicitWidth, backgroundWidth, menuButton.implicitWidth)
         readonly property real rightLabels: widest(labelWidth(monitorsForm), labelWidth(advancedRight))
-        readonly property real rightFields: widest(monitorsColumn.implicitWidth, spannedRow.implicitWidth,
+        readonly property real rightFields: widest(monitorsColumn.implicitWidth, similarWidth, spannedRow.implicitWidth,
                                                    centerCheck.implicitWidth, spanNoteLabel.Layout.maximumWidth)
         readonly property real twoColumnWidth: leftLabels + gap + leftFields + 2 * columnSpacing
                                                + Math.ceil(columnSeparator.implicitWidth) + rightLabels + gap + rightFields
@@ -732,9 +753,9 @@ ColumnLayout {
 
         // Two columns only with several monitors: with one, the right
         // column has nothing but the advanced spanned-image settings.
-        readonly property bool twoColumns: root.monitors.length > 1 && twoColumnWidth <= root.layoutWidth
+        readonly property bool twoColumns: root.monitors.length > 1 && twoColumnWidth <= root.settingsWidth
         readonly property bool inlineRows: !twoColumns
-            && oneLabels + gap + Math.max(oneFields, inlineFields) <= root.layoutWidth
+            && oneLabels + gap + Math.max(oneFields, inlineFields) <= root.settingsWidth
         // Order and Background on rows of their own.
         readonly property bool splitRows: !inlineRows
 
@@ -864,6 +885,8 @@ ColumnLayout {
                     visible: settingsGrid.splitRows
                 }
 
+                GroupGap {}
+
                 RowLayout {
                     id: positioningRow
                     Kirigami.FormData.label: i18nd(td, "Positioning:")
@@ -948,7 +971,7 @@ ColumnLayout {
             id: monitorsCell
             visible: monitorsColumn.visible
             Layout.alignment: Qt.AlignTop | Qt.AlignLeft
-            Layout.topMargin: settingsGrid.twoColumns ? 0 : Kirigami.Units.smallSpacing
+            Layout.topMargin: settingsGrid.twoColumns ? 0 : settingsGrid.formSpacing
             implicitWidth: settingsGrid.rightColumn
             implicitHeight: monitorsForm.implicitHeight
 
@@ -1089,7 +1112,7 @@ ColumnLayout {
                             Math.max(Math.min(Kirigami.Units.gridUnit * 12 / box.w, Kirigami.Units.gridUnit * 3.6 / box.h),
                                      Kirigami.Units.gridUnit * 4 / narrowest),
                             Kirigami.Units.gridUnit * 18 / box.w, Kirigami.Units.gridUnit * 6 / box.h,
-                            Math.max(Kirigami.Units.gridUnit * 8, root.layoutWidth - Math.ceil(settingsGrid.oneLabels + settingsGrid.gap)) / box.w)
+                            Math.max(Kirigami.Units.gridUnit * 8, root.settingsWidth - Math.ceil(settingsGrid.oneLabels + settingsGrid.gap)) / box.w)
                         implicitWidth: Math.round(box.w * scale)
                         implicitHeight: Math.round(box.h * scale)
 
@@ -1226,34 +1249,23 @@ ColumnLayout {
             }
         }
 
-        // Shows the advanced settings under it, in both columns. It lines
-        // up with the left column's fields.
-        QQC2.CheckBox {
-            id: advancedCheck
-            Layout.columnSpan: settingsGrid.twoColumns ? 3 : 1
-            Layout.alignment: Qt.AlignLeft
-            Layout.leftMargin: Math.ceil(settingsGrid.leftLabelsEnd + settingsGrid.gap)
-            Layout.topMargin: Kirigami.Units.smallSpacing
-            text: i18nd(td, "Show advanced settings")
-            checked: root.cfg_ShowAdvancedSettings
-            onToggled: { root.cfg_ShowAdvancedSettings = checked; root.stamp(); }
-
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            QQC2.ToolTip.text: i18nd(td, "The Desktop menu entries, Similar colors, the monitors' sizes, the spanned-image settings and the version. Hidden, they still apply.")
-        }
-
         // The advanced settings: hidden, their forms keep their width and
         // lose their height, and can't be clicked or reached with Tab.
+        //
+        // In two columns each one follows its own column's basic settings:
+        // the grid's rows are as tall as the taller column, which left a
+        // hole in the other, so the cell rises into it by `rise`.
         component AdvancedCell: Item {
+            property real rise: 0
             Layout.alignment: Qt.AlignTop | Qt.AlignLeft
+            Layout.topMargin: settingsGrid.advanced ? settingsGrid.formSpacing - rise : 0
             clip: true
             enabled: settingsGrid.advanced
             opacity: settingsGrid.advanced ? 1 : 0
         }
 
         AdvancedCell {
-            Layout.topMargin: settingsGrid.advanced ? Kirigami.Units.smallSpacing : 0
+            rise: settingsGrid.twoColumns ? Math.max(0, monitorsForm.implicitHeight - form.implicitHeight) : 0
             implicitWidth: settingsGrid.leftColumn
             implicitHeight: settingsGrid.advanced ? advancedLeft.implicitHeight : 0
 
@@ -1308,6 +1320,29 @@ ColumnLayout {
                         }
                     }
                 }
+            }
+        }
+
+        // Goes on from the line above. Hidden with the advanced settings by
+        // its opacity: an invisible item leaves the grid's flow, and the
+        // cell after it would take its column.
+        Kirigami.Separator {
+            visible: settingsGrid.twoColumns
+            Layout.fillHeight: true
+            Layout.maximumHeight: settingsGrid.advanced ? Number.POSITIVE_INFINITY : 0
+            weight: Kirigami.Separator.Weight.Light
+            opacity: settingsGrid.advanced ? 0.5 : 0
+        }
+
+        AdvancedCell {
+            rise: settingsGrid.twoColumns ? Math.max(0, form.implicitHeight - monitorsForm.implicitHeight) : 0
+            implicitWidth: settingsGrid.rightColumn
+            implicitHeight: settingsGrid.advanced ? advancedRight.implicitHeight : 0
+
+            Kirigami.FormLayout {
+                id: advancedRight
+                x: settingsGrid.rightLabelsEnd - settingsGrid.labelWidth(advancedRight)
+                width: implicitWidth
 
                 RowLayout {
                     id: similarRow
@@ -1324,7 +1359,9 @@ ColumnLayout {
                         to: 5
                         stepSize: 1
                         snapMode: QQC2.Slider.SnapAlways
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                        // No wider than the monitors above it, mostly: the
+                        // widest field of the column sets its width.
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 5
                         value: root.similarColorsStep
                         onMoved: root.setSimilarColors(value)
 
@@ -1332,48 +1369,61 @@ ColumnLayout {
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round. Stronger picks from more upcoming images, so the matches are closer, but similar-looking turns are also likelier to come one after another.")
                     }
-                    // The step's name, as wide as the widest one.
+                    // The step's name, with the preview button right after
+                    // it; the room the widest name needs is kept after the
+                    // button (strengthNameRoom), so the row stays as wide
+                    // and nothing else moves with the slider.
                     QQC2.Label {
-                        Layout.preferredWidth: root.strengthNameWidth
+                        id: strengthName
                         text: root.strengthNames[strengthSlider.value]
                     }
                     // What the slider does, on the user's own images, in a
-                    // window of its own (ColorPreview.qml).
-                    QQC2.ToolButton {
-                        icon.name: "view-visible"
-                        display: QQC2.AbstractButton.IconOnly
+                    // window of its own (ColorPreview.qml). Drawn here, like
+                    // the update check's button: the style's tool button
+                    // draws its icon above its middle, so it sat high next
+                    // to the step's name.
+                    QQC2.AbstractButton {
+                        id: previewButton
+                        hoverEnabled: true
+                        padding: Kirigami.Units.smallSpacing / 2
                         text: i18nd(td, "Preview")
+                        Accessible.name: text
                         onClicked: {
                             colorPreview.show();
                             colorPreview.raise();
                             colorPreview.requestActivate();
                         }
 
+                        contentItem: Kirigami.Icon {
+                            implicitWidth: Kirigami.Units.iconSizes.small
+                            implicitHeight: implicitWidth
+                            source: "view-visible-symbolic"
+                            color: Kirigami.Theme.textColor
+                            opacity: previewButton.enabled ? 1 : 0.5
+                        }
+                        background: Rectangle {
+                            radius: Kirigami.Units.cornerRadius
+                            color: previewButton.down ? Qt.alpha(Kirigami.Theme.highlightColor, 0.3)
+                                 : previewButton.hovered ? Qt.alpha(Kirigami.Theme.highlightColor, 0.15) : "transparent"
+                            border.width: previewButton.visualFocus ? 1 : 0
+                            border.color: Kirigami.Theme.highlightColor
+                        }
+
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         QQC2.ToolTip.text: i18nd(td, "Preview on your own images")
                     }
+                    Item {
+                        id: strengthNameRoom
+                        Layout.preferredWidth: Math.max(0, root.strengthNameWidth - Math.ceil(strengthName.implicitWidth))
+                        // The row's spacing before it, only while it takes room.
+                        Layout.leftMargin: width > 0 ? 0 : -similarRow.spacing
+                    }
                 }
-            }
-        }
 
-        Kirigami.Separator {
-            visible: settingsGrid.twoColumns
-            Layout.fillHeight: true
-            Layout.topMargin: settingsGrid.advanced ? Kirigami.Units.smallSpacing : 0
-            weight: Kirigami.Separator.Weight.Light
-            opacity: 0.5
-        }
-
-        AdvancedCell {
-            Layout.topMargin: settingsGrid.advanced ? Kirigami.Units.smallSpacing : 0
-            implicitWidth: settingsGrid.rightColumn
-            implicitHeight: settingsGrid.advanced ? advancedRight.implicitHeight : 0
-
-            Kirigami.FormLayout {
-                id: advancedRight
-                x: settingsGrid.rightLabelsEnd - settingsGrid.labelWidth(advancedRight)
-                width: implicitWidth
+                GroupGap {
+                    visible: similarRow.visible
+                }
 
                 RowLayout {
                     id: spannedRow
@@ -1396,13 +1446,13 @@ ColumnLayout {
                 QQC2.CheckBox {
                     id: centerCheck
                     enabled: root.spanSettingsApply && root.joinMatters
-                    text: i18nd(td, "Center on the bezel")
+                    text: i18nd(td, "Always center on the bezel")
                     checked: root.cfg_SpanFit === 1
                     onToggled: { root.cfg_SpanFit = checked ? 1 : 0; root.stamp(); }
 
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "Off: wallpapers made of one part per monitor, such as two 16:9 or 16:10 halves, split on the bezel; other spanned images are centered on your monitors as a whole, which cuts off the least. On: every spanned image is centered on the bezel.")
+                    QQC2.ToolTip.text: i18nd(td, "When off, only wallpapers made of one part per monitor, such as two 16:10 halves, split on the bezel. Other spanned images are centered on your monitors as a whole, which cuts off the least.")
                 }
 
                 // No wider than the rows above: a wider note widened the form,
@@ -1411,7 +1461,7 @@ ColumnLayout {
                     id: spanNoteLabel
                     visible: text !== ""
                     Layout.maximumWidth: Math.max(Kirigami.Units.gridUnit * 11, monitorsColumn.implicitWidth,
-                                                  spannedRow.implicitWidth, centerCheck.implicitWidth)
+                                                  settingsGrid.similarWidth, spannedRow.implicitWidth, centerCheck.implicitWidth)
                     wrapMode: Text.Wrap
                     font: Kirigami.Theme.smallFont
                     color: Kirigami.Theme.disabledTextColor
@@ -1421,32 +1471,41 @@ ColumnLayout {
         }
     }
 
-    // The installed version, small and faint above the images, in a row
-    // of its own so the folders and the images still start level: it's
-    // seldom needed, and shown with the advanced settings. Full strength
-    // while it has news.
+    // Above the folders and images, at the right: the installed version,
+    // small and faint, with a button that asks the KDE Store for a newer
+    // one, and the checkbox that shows the advanced settings, the version
+    // among them. The checkbox comes last and what the check found comes
+    // before the version, so a text that comes or goes moves neither the
+    // checkbox nor the button. The row ends where the settings' room
+    // ends: the dialog's scroll bar, when it comes, takes its width from
+    // the margin, and the checkbox stays under the mouse.
     RowLayout {
+        id: advancedRow
+        readonly property bool showVersion: root.version !== "" && settingsGrid.advanced
         Layout.alignment: Qt.AlignRight
-        Layout.margins: Kirigami.Units.smallSpacing
-        visible: root.version !== "" && settingsGrid.advanced
-        opacity: root.updateState === "newer" || root.updateState === "failed" ? 1 : 0.5
-        spacing: Kirigami.Units.largeSpacing
+        // A layout with a filling child fills too, unless told not to.
+        Layout.fillWidth: false
+        Layout.maximumWidth: root.settingsWidth
+        Layout.rightMargin: root.width - root.layoutWidth + root.sideMargin
+        Layout.bottomMargin: Kirigami.Units.smallSpacing
+        spacing: Kirigami.Units.smallSpacing
 
-        QQC2.Label {
-            font: Kirigami.Theme.smallFont
-            text: i18nd(td, "Version %1", root.version)
-        }
-
+        // What the check found, full strength while it's news. In the
+        // smallest dialog it wraps rather than push the checkbox out.
         QQC2.Label {
             id: updateLabel
+            visible: advancedRow.showVersion && text !== ""
+            Layout.fillWidth: true
+            Layout.maximumWidth: Math.ceil(implicitWidth)
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignRight
             font: Kirigami.Theme.smallFont
+            color: root.updateState === "newer" || root.updateState === "failed"
+                ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
             textFormat: Text.StyledText
-            // A link, not a button: it's seldom used. "check:" runs
-            // the check, other links open in the browser.
             text: {
                 switch (root.updateState) {
-                case "":
-                    return i18nd(td, "<a href=\"check:\">Check for updates</a>");
                 case "busy":
                     return i18nd(td, "Checking…");
                 case "current":
@@ -1454,27 +1513,104 @@ ColumnLayout {
                 case "newer":
                     return i18nd(td, "<a href=\"%2\">%1</a> is out: update with Get New Plugins…", root.latestVersion, root.storeUrl);
                 case "failed":
-                    return i18nd(td, "Couldn't reach the KDE Store. <a href=\"check:\">Try again</a>");
+                    return i18nd(td, "Couldn't reach the KDE Store.");
                 }
                 return "";
             }
-            onLinkActivated: (link) => link === "check:" ? root.checkForUpdates() : Qt.openUrlExternally(link)
+            onLinkActivated: (link) => Qt.openUrlExternally(link)
 
             HoverHandler {
                 cursorShape: updateLabel.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
+        }
+
+        QQC2.Label {
+            visible: advancedRow.showVersion
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: i18nd(td, "Version %1", root.version)
+        }
+
+        // A small icon, faint like the version until pointed at. Drawn
+        // here: the style's tool button is 32 px tall with its icon above
+        // the middle, which made the row taller and the icon sit high next
+        // to the version's text. The row centers both.
+        QQC2.AbstractButton {
+            id: updateButton
+            visible: advancedRow.showVersion
+            enabled: root.updateState !== "busy"
+            hoverEnabled: true
+            focusPolicy: Qt.TabFocus
+            padding: Kirigami.Units.smallSpacing / 2
+            text: root.updateState === "failed" ? i18nd(td, "Try again") : i18nd(td, "Check for updates")
+            Accessible.name: text
+            onClicked: root.checkForUpdates()
+
+            contentItem: Kirigami.Icon {
+                // About as tall as the version's text, not a full 16 px.
+                implicitWidth: Math.round(Kirigami.Units.iconSizes.small * 0.75)
+                implicitHeight: implicitWidth
+                source: "view-refresh-symbolic"
+                color: updateButton.hovered || updateButton.visualFocus ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
+                opacity: updateButton.enabled ? 1 : 0.5
+            }
+            background: Rectangle {
+                radius: Kirigami.Units.cornerRadius
+                color: updateButton.down ? Qt.alpha(Kirigami.Theme.highlightColor, 0.3)
+                     : updateButton.hovered ? Qt.alpha(Kirigami.Theme.highlightColor, 0.15) : "transparent"
+                border.width: updateButton.visualFocus ? 1 : 0
+                border.color: Kirigami.Theme.highlightColor
+            }
+
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            QQC2.ToolTip.text: text
+        }
+
+        QQC2.CheckBox {
+            id: advancedCheck
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            text: i18nd(td, "Advanced")
+            checked: root.cfg_ShowAdvancedSettings
+            onToggled: { root.cfg_ShowAdvancedSettings = checked; root.stamp(); }
+
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            QQC2.ToolTip.text: i18nd(td, "Shows the Desktop menu entries, Similar colors, the monitors' sizes, the spanned-image settings and the version. Hidden, they still apply.")
         }
     }
 
     // Folders on the left, the selected folder's images on the right,
     // with a handle between them to drag.
     QQC2.SplitView {
+        id: splitView
         Layout.fillWidth: true
         Layout.fillHeight: true
         // In a small dialog the page scrolls rather than squeeze the
         // folders and images to nothing.
         Layout.minimumHeight: Kirigami.Units.gridUnit * 12
         orientation: Qt.Horizontal
+
+        // A line like the separators around it, so the folders and the
+        // images read as one panel; the style's handle is a wide bar. It
+        // takes the drag 6 px either side of the line, like the style's.
+        // SplitView shows the resize cursor only on the handle itself, one
+        // pixel here, so the grab area sets its own.
+        handle: Kirigami.Separator {
+            id: splitHandle
+            containmentMask: grabArea
+
+            Item {
+                id: grabArea
+                x: -6
+                width: splitHandle.width + 12
+                height: splitHandle.height
+
+                HoverHandler {
+                    cursorShape: Qt.SplitHCursor
+                }
+            }
+        }
 
         // Starts just wide enough to show every folder's path on one line,
         // but at most 40% of the page (longer paths wrap). Dragging the
@@ -1534,6 +1670,7 @@ ColumnLayout {
             FolderImages {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                headerHeight: singleFolders.headerHeight
                 folder: root.selectedFolder
                 isSpan: root.selectedIsSpan
                 folderEnabled: root.cfg_DisabledPaths.indexOf(root.selectedFolder) === -1

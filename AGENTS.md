@@ -215,8 +215,8 @@ script refuses to replace a folder that is a git checkout.
   `leftLabels`, `leftFields`, `rightLabels` and `rightFields`, which count
   every form, the hidden advanced ones included: a hidden form keeps its
   width and only loses its height (`AdvancedCell`), and the monitors'
-  sizes keep their room. That's what keeps everything above the Show
-  advanced settings checkbox still when it's ticked, and the choice
+  sizes keep their room. That's what keeps the basic settings still
+  when Advanced is ticked, and the choice
   between two columns, one column with shared rows and a row per setting
   from feeding back on itself. A new field goes into those sums; one
   whose width follows a setting counts at its widest (the background
@@ -272,12 +272,16 @@ None of this needs clicking or a screenshot of the screen.
   several sets of settings (the longest texts, no spanning folder, no
   folders, long paths) and the advanced settings hidden and shown: about
   2000 layouts in 6 minutes (`--quick`: 12 in seconds). It checks that
-  nothing sticks out of the page or overlaps, no control is narrower
-  than its content, the labels of a column end in line, hidden advanced
-  settings can't be seen or reached with Tab, ticking Show advanced
-  settings moves nothing above it, texts that follow a control (Similar
-  colors, Desktop menu, the update check) move nothing else, the layout
-  settles, and QML prints no warnings. It needs PySide6 built for the
+  nothing sticks out of the page or overlaps, the settings keep their
+  margin from the sides, no control is narrower than its content, the
+  labels of a column end in line, hidden advanced settings can't be seen
+  or reached with Tab, ticking Advanced moves none of the basic settings
+  and the checkbox only down, groups of settings are evenly spaced (a
+  new setting goes into `GROUPS`) and no column has a hole, texts that follow a control (Similar
+  colors, Desktop menu, the update check) move nothing else, the folders'
+  and images' headers are the same height with a line between them, the
+  thumbnails fill their width, the layout settles, and QML prints no
+  warnings. It needs PySide6 built for the
   system's Qt (`python3-pyside6` on Fedora; pip's has its own Qt, which
   can't load Plasma's modules). The checks can't tell whether a layout
   looks good: look at the pictures it saves, and the contact sheets

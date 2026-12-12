@@ -212,32 +212,50 @@ neither is decoded once at thumbnail size and saved as a small JPEG in
 a time, visible ones first, top to bottom. Each time the page opens,
 thumbnails that haven't been read for 60 days are deleted.
 
+The handle between them is a line like the separators around it (the
+style's is a wide bar, which made the two look apart); it takes the drag
+6 px either side, and shows the resize cursor there. The
+images' header is as tall as the folders', which have an add button.
+The thumbnails fill the grid's width: its scroll bar goes over the last
+column, and the pixels the cells' whole widths leave over are split
+between the two sides.
+
 Above them are the settings, the basic ones first: Change every, Order,
-Positioning, Background and Monitors. A checkbox under them shows the
-advanced ones (`ShowAdvancedSettings`, shared by the screens like every
-setting): Desktop menu, Similar colors, the monitors' sizes, the
-spanned-image settings and the version. Hidden, they still apply. The
+Positioning, Background and Monitors. The **Advanced** checkbox, above
+the folders and images at the right, shows the advanced ones under them
+(`ShowAdvancedSettings`, shared by the screens like every setting):
+Desktop menu, Similar colors, the monitors' sizes, the spanned-image
+settings and the version. Hidden, they still apply. The
 page picks a layout by its width: two columns (the slideshow on the
-left, the monitors and spanned images on the right, the basic settings
-above the advanced ones), one column in which Change every and Order
+left, the monitors, Similar colors and the spanned images on the right,
+the basic settings above the advanced ones), one column in which Change every and Order
 share a row, and so do Positioning and Background, or a row per
 setting. Each form sits in a cell as wide as its column, moved so the
 labels of a column end in line. The column widths come from the widest
 label and field of every form, the advanced ones included while they're
 hidden: a hidden form keeps its width and only loses its height (and is
 disabled, so Tab skips it), and the monitors' sizes keep their room. So
-showing the advanced settings moves nothing above the checkbox, and the
-layout doesn't depend on what is shown. The dialog's page scrolls when
+showing the advanced settings moves none of the basic ones, and the
+layout doesn't depend on what is shown. In two columns each column's
+advanced settings follow its own basic ones: the grid's rows are as tall
+as the taller column, so the other column's cell rises into the hole
+(`rise`). Settings that belong together (Change every and Order,
+Positioning and Background) are 4 px apart, and the groups 12 px
+(`groupSpacing`): `GroupGap` rows inside a form, `formSpacing` between
+forms. The dialog's page scrolls when
 it's taller than the dialog, and its scroll bar then takes some of the
 page's width (showing the advanced settings can do that), so the
 settings are laid out, and centered, in the width the page has with the
-scroll bar (`layoutWidth`), whether it shows or not.
+scroll bar (`layoutWidth`), whether it shows or not, less a margin on
+each side (`sideMargin`). The checkbox's row ends at the same place, so
+the checkbox doesn't move sideways when ticking it brings the scroll
+bar.
 `tests/settings-layout.py` checks the layouts (see AGENTS.md).
 
 The page also lays out the desk (with `desk.js`, like the wallpaper) to
 find the spanned-image settings that make no difference for the connected
 monitors: **Match physical sizes** when all monitors have the same pixel
-size, **Center on the bezel** when the middle join is already the middle
+size, **Always center on the bezel** when the middle join is already the middle
 of the monitors. Those are grayed out, with the reason below them.
 **Monitors** shows each monitor's size on it, and clicking that saves a
 correction as `<make> <model>=<inches>` in `MonitorSizes`
@@ -247,10 +265,13 @@ model).
 Above the image previews, small and faint, the page shows the `Version` of the installed
 `metadata.json`, which the page reads with `cat` through the
 executable engine (Qt's `XMLHttpRequest` doesn't read local files).
-The **Check for updates** link fetches the store's OCS API
+The refresh button next to it fetches the store's OCS API
 (`api.kde-look.org/ocs/v1/content/data/2375225`), which Get New Plugins
-reads too, and compares its `version`; nothing is fetched until the
-link is clicked.
+reads too, and compares its `version`; nothing is fetched until it's
+clicked. What it found goes before the version, so neither the button
+nor the checkbox moves. The button is drawn by the page, a 12 px icon:
+the style's tool button is 32 px tall, with its icon above the middle,
+and sat high next to the version's text.
 
 ## The accent color
 

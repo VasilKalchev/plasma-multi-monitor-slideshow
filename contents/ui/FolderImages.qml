@@ -37,6 +37,9 @@ ColumnLayout {
     property int order: 0
     // Unticked folders are dimmed.
     property bool folderEnabled: true
+    // The folders' header is taller, with its add button: this one takes
+    // its height, so the two line up.
+    property real headerHeight: 0
 
     // Null for a folder that doesn't exist: FolderListModel then lists the
     // process's working directory (the home folder) instead.
@@ -310,6 +313,7 @@ ColumnLayout {
 
     Kirigami.InlineViewHeader {
         Layout.fillWidth: true
+        Layout.minimumHeight: root.headerHeight
         text: {
             if (root.folder === "") {
                 return i18nd(td, "Images");
@@ -328,14 +332,23 @@ ColumnLayout {
         Kirigami.Theme.colorSet: Kirigami.Theme.View
         color: Kirigami.Theme.backgroundColor
 
+        // The thumbnails fill the width: the scroll bar goes over the last
+        // column rather than keep a strip of its own, which looked like a
+        // gap, and the pixels the cells' whole widths leave over are split
+        // between the two sides. Worked out from the view's width, not the
+        // grid's, which depends on them.
         QQC2.ScrollView {
+            id: scroller
+            readonly property real targetHeight: Kirigami.Units.gridUnit * 4
+            readonly property int columns: Math.max(1, Math.round(width / (targetHeight * root.thumbAspect)))
+            readonly property real cellWidth: Math.floor(width / columns)
+
             anchors.fill: parent
+            leftPadding: Math.floor((width - columns * cellWidth) / 2)
+            rightPadding: 0
 
             GridView {
                 id: grid
-
-                readonly property real targetHeight: Kirigami.Units.gridUnit * 4
-                readonly property int columns: Math.max(1, Math.round(width / (targetHeight * root.thumbAspect)))
 
                 // Thumbnails are started here, a couple at a time: visible
                 // cells first, each group in reading order. Qt decodes
@@ -382,7 +395,7 @@ ColumnLayout {
                 clip: true
                 opacity: root.folderEnabled ? 1 : 0.5
                 model: root.rows
-                cellWidth: Math.floor(width / columns)
+                cellWidth: scroller.cellWidth
                 cellHeight: Math.round(cellWidth / root.thumbAspect)
 
                 delegate: Item {
