@@ -354,15 +354,15 @@ ColumnLayout {
     // tooltip.
     readonly property var menuEntries: [
         { key: "ShowWallpaperHeader", text: i18nd(td, "\"Wallpaper\" separator label"),
-          tip: i18nd(td, "A grayed-out \"Wallpaper\" heading above the entries below") },
+          tip: i18nd(td, "A grayed-out \"Wallpaper\" heading above these entries") },
         { key: "ShowOpenImageAction", text: i18nd(td, "Open Image"),
-          tip: i18nd(td, "Opens the image shown on that monitor in your image viewer") },
+          tip: i18nd(td, "Opens the right-clicked monitor's image in your image viewer") },
         { key: "ShowNextAction", text: i18nd(td, "Next"),
-          tip: i18nd(td, "Skips to the next image in the sequence, spanned or individual") },
+          tip: i18nd(td, "Next image in the sequence, spanned or individual") },
         { key: "ShowNextIndividualAction", text: i18nd(td, "Next Individual"),
-          tip: i18nd(td, "The next individual image on that monitor only, or after a spanned image, the next individual images on every monitor") },
+          tip: i18nd(td, "Next individual image on the right-clicked monitor; after a spanned image, on every monitor") },
         { key: "ShowNextSpannedAction", text: i18nd(td, "Next Spanned"),
-          tip: i18nd(td, "Skips ahead to the next spanned image") }
+          tip: i18nd(td, "Skips to the next spanned image") }
     ]
     // The shown ones, for the Desktop menu button: it shows how many, and
     // its tooltip their names, so it stays narrow.
@@ -850,7 +850,7 @@ ColumnLayout {
 
                         QQC2.ToolTip.visible: hovered && !popup.visible
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Pick a time, or Custom… to type one, such as 45, 1h 30m or 2:15; a number on its own is minutes. Never switches automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
+                        QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Custom… takes values like 45, 1h 30m or 2:15 (a plain number is minutes). Never: images change, and folders are read again, only with Next in the desktop's right-click menu.")
                     }
 
                     QQC2.Label {
@@ -875,7 +875,7 @@ ColumnLayout {
 
                         QQC2.ToolTip.visible: hovered && !popup.visible
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd(td, "Spanned and individual images take turns in one sequence. Random shuffles it. The other orders go through the images by file name or by date modified; on an individual turn the monitors show the next images in line, left to right.")
+                        QQC2.ToolTip.text: i18nd(td, "Spanned and individual images share one sequence. Random shuffles it; the others sort by file name or date modified. On an individual turn, the monitors take the next images left to right.")
                     }
                 }
 
@@ -902,7 +902,7 @@ ColumnLayout {
 
                         QQC2.ToolTip.visible: hovered && !popup.visible
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd(td, "How an individual image fills its monitor. Scaled and Cropped covers the monitor and cuts off what doesn't fit. Scaled stretches the image to the monitor's shape. Scaled, Keep Proportions shows the whole image. Centered shows it at its own size, made smaller only if it's larger than the monitor. Tiled repeats it.")
+                        QQC2.ToolTip.text: i18nd(td, "How an individual image fills its monitor.\nScaled and Cropped: covers it, cutting off the rest.\nScaled: stretches to its shape.\nScaled, Keep Proportions: shows the whole image.\nCentered: actual size, shrunk only if too big.\nTiled: repeats it.")
                     }
 
                     QQC2.Label {
@@ -931,8 +931,8 @@ ColumnLayout {
                             QQC2.ToolTip.visible: hovered && !popup.visible
                             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                             QQC2.ToolTip.text: root.fillModeHasBackground
-                                ? i18nd(td, "What fills the part of the monitor the image leaves free: a blurred copy of the image, or a color")
-                                : i18nd(td, "Only Scaled, Keep Proportions and Centered can leave part of the monitor free")
+                                ? i18nd(td, "Fills the space around the image: a blurred copy of it, or a color")
+                                : i18nd(td, "Only for Scaled, Keep Proportions and Centered, which can leave space around the image")
                         }
 
                         // `color` is the dialog's own property, which the dialog
@@ -1073,8 +1073,8 @@ ColumnLayout {
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         QQC2.ToolTip.text: (modelData.corrected
                             ? i18nd(td, "%1: %2, corrected from the reported %3", modelData.name, root.inchesText(modelData.inches), root.inchesText(modelData.reported))
-                            : i18nd(td, "%1: %2, as the monitor reports it", modelData.name, root.inchesText(modelData.inches)))
-                            + "\n" + i18nd(td, "Click to correct a wrong size")
+                            : i18nd(td, "%1: %2, as reported", modelData.name, root.inchesText(modelData.inches)))
+                            + "\n" + i18nd(td, "Click to correct it")
                     }
 
                     Item {
@@ -1180,8 +1180,8 @@ ColumnLayout {
                                 QQC2.ToolTip.visible: monitorHover.hovered
                                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                                 QQC2.ToolTip.text: modelData.name + "\n" + (!tickable ? ""
-                                    : own ? i18nd(td, "This dialog's monitor, always in the slideshow. To show another wallpaper on it, change Wallpaper type above.")
-                                    : i18nd(td, "Click to put this monitor in the slideshow or take it out. Plasma keeps a wallpaper type for each monitor: on Apply, a monitor you put in gets this wallpaper, and one you take out gets Plasma's Image wallpaper. Spanned images stretch across the monitors in the slideshow."))
+                                    : own ? i18nd(td, "This dialog's monitor, always included. For another wallpaper here, change Wallpaper type above.")
+                                    : i18nd(td, "Click to add this monitor to the slideshow or remove it. On Apply, added monitors get this wallpaper and removed ones get Plasma's Image wallpaper. Spanned images cover the included monitors."))
                             }
                         }
                     }
@@ -1295,7 +1295,7 @@ ColumnLayout {
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     QQC2.ToolTip.text: (root.shownMenuEntries.length > 0
                         ? i18nd(td, "Shown: %1.", root.shownMenuEntries.join(", ")) + "\n" : "")
-                        + i18nd(td, "The wallpaper's entries in the desktop's right-click menu. Click to choose them.")
+                        + i18nd(td, "Entries in the desktop's right-click menu. Click to choose.")
 
                     QQC2.Popup {
                         id: menuPopup
@@ -1367,7 +1367,7 @@ ColumnLayout {
 
                         QQC2.ToolTip.visible: hovered || pressed
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round. Stronger picks from more upcoming images, so the matches are closer, but similar-looking turns are also likelier to come one after another.")
+                        QQC2.ToolTip.text: i18nd(td, "Random order only. Individual images shown together are picked by color from the next few in the shuffle. Each image still shows once per round. Stronger gives closer matches, but look-alike turns come in a row more often.")
                     }
                     // The step's name, with the preview button right after
                     // it; the room the widest name needs is kept after the
@@ -1439,7 +1439,7 @@ ColumnLayout {
 
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: i18nd(td, "Monitors with different pixel sizes show the same image at different sizes: a 23″ 1080p monitor's pixels are about 14% larger than a 27″ 1440p monitor's. When on, spanned images are scaled per monitor so they have the same real size on every monitor, and lines continue straight across the bezel. This uses the size each monitor reports; correct a wrong one by clicking it under Monitors.")
+                        QQC2.ToolTip.text: i18nd(td, "Scales spanned images per monitor so they are the same real size on monitors with different pixel densities, and lines stay straight across the bezel. Uses each monitor's reported size: click it under Monitors to fix a wrong one.")
                     }
                 }
 
@@ -1452,7 +1452,7 @@ ColumnLayout {
 
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "When off, only wallpapers made of one part per monitor, such as two 16:10 halves, split on the bezel. Other spanned images are centered on your monitors as a whole, which cuts off the least.")
+                    QQC2.ToolTip.text: i18nd(td, "On: every spanned image is centered on the bezel.\nOff: only images made of one part per monitor, such as two 16:10 halves, split on the bezel; others are centered on all monitors together, which crops the least.")
                 }
 
                 // No wider than the rows above: a wider note widened the form,
@@ -1576,7 +1576,7 @@ ColumnLayout {
 
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            QQC2.ToolTip.text: i18nd(td, "Shows the Desktop menu entries, Similar colors, the monitors' sizes, the spanned-image settings and the version. Hidden, they still apply.")
+            QQC2.ToolTip.text: i18nd(td, "Shows Desktop menu, Similar colors, monitor sizes, spanned-image settings and the version. Hidden settings still apply.")
         }
     }
 
