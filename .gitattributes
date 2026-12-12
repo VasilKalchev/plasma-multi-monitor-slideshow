@@ -1,6 +1,8 @@
 # Left out of the release archive (utils/package.sh): the package only
 # needs metadata.json, contents/, the license and the README.
+/.claude export-ignore
 /.gitattributes export-ignore
+/.github export-ignore
 /.gitignore export-ignore
 /AGENTS.md export-ignore
 /CHANGELOG.md export-ignore

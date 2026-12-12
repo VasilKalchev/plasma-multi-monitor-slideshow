@@ -169,8 +169,8 @@ settings to `SpanState` at startup, at every image change, and when
 its stamp changes (Apply in its dialog); `SpanState` keeps the newest,
 and screens with older settings copy them into their own at once.
 
-The folders are scanned again at the next image change; **Next**
-applies them right away.
+Applying also scans the folders again. Images added to or deleted from
+them later are noticed at the next image change.
 
 ## Which monitors show it
 

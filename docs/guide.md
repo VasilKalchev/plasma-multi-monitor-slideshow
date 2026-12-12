@@ -128,8 +128,6 @@ To try your own monitors and images, open the
 - Nothing is hidden behind the bezels: the image goes on from one
   monitor's edge to the next one's. Horizontal lines stay straight, but a
   slanted line looks shifted where it crosses a bezel.
-- Settings changed while the slideshow runs take effect at the next image
-  change. **Next** applies them right away.
 
 ## The right-click menu
 
