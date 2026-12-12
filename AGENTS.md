@@ -59,37 +59,58 @@ script refuses to replace a folder that is a git checkout.
 - `main.qml` can't run under the `qml` tool (it needs `WallpaperItem` and
   Plasma's imports), so verifying means deploying and restarting the
   shell.
-- **Screenshots of the settings** (in `docs/images/`: `settings.png`
-  and `settings-spanning.png`, the Desktop Folder Settings dialog with an
-  individual and a spanning folder selected, and `order.png`,
-  `context-menu.png` and `monitor-sizes.png`, the same dialog with a
-  popup open) are `grabToImage()` captures made from inside the page, so
-  no other window can end up in them. A popup is not part of the dialog's
-  grab: grab it on its own (`popup.contentItem.parent`, for a ComboBox
-  `combo.popup.contentItem.parent`) and paste it on at its position in
-  the window, which is that item's `mapToItem(topItem, 0, 0)`
+- **Screenshots of the settings** (in `docs/images/`: `settings.png`,
+  the Desktop Folder Settings dialog with an individual folder selected;
+  `settings-advanced.png`, the same with **Advanced** ticked and a
+  spanning folder selected; `monitor-size.png`, a crop of it with a
+  monitor's size popup open; `similar-colors.png`, the Similar Colors
+  Preview window) are `grabToImage()` captures made from inside the
+  page, so no other window can end up in them. Show folders of pictures
+  that are fine to publish, picked by hand, not your whole wallpaper
+  collection: the grids are shuffled, so any picture in the folder can
+  end up in the shot. Name the folders `Wallpapers` and `Ultrawide` and
+  link them from `~/Pictures` for the run.
+  A popup is not part of the dialog's grab: grab it on its own
+  (`popup.contentItem.parent`) and paste it on at its position in the
+  window, which is that item's `mapToItem(topItem, 0, 0)`
   (`magick dialog.png popup.png -geometry +X+Y -composite out.png`).
-  Copy the plugin files (with `utils/`) to a scratch folder, add a temporary `Timer` to that copy's `config.qml` that sets
-  `root.Window.window` to 1180×840 and `cfg_SinglePaths`/`cfg_SpanPaths`
-  to the folders to show, waits for the thumbnails, then grabs the
-  dialog's top item (walk `parent` up from `root` to the child of
-  `win.contentItem`; the `contentItem` itself can't be grabbed) and, with
-  the popup open, `sizesPopup.contentItem.parent`. The folder list shows
+  The preview window's content is its largest child of `contentItem`;
+  its grab is transparent, so flatten it on the window's `color`.
+  Copy the plugin files (with `utils/`) to a scratch folder and add a
+  temporary `Timer` to that copy's `config.qml` that steps through the
+  shots: it sets `root.Window.window` to 1180×840 and
+  `cfg_SinglePaths`/`cfg_SpanPaths` to the folders, waits for the
+  thumbnails (about 20 s), grabs the dialog's top item (walk `parent` up
+  from `root` to the child of `win.contentItem`; the `contentItem`
+  itself can't be grabbed), ticks `cfg_ShowAdvancedSettings` and selects
+  the spanning folder (`selectedFolder`), grabs again, clicks the first
+  monitor's size button (give the copy's `SizeButton` Repeater an id and
+  call `itemAt(0).clicked()`; the last monitor's popup is cut off at the
+  dialog's edge) and grabs dialog and popup, then opens `colorPreview`
+  and grabs it once its colors are read. Grabs are asynchronous: leave a
+  few seconds between a grab and the next change. The folder list shows
   the real paths, so to keep your user name out of it, have the copy's
   `localPath()` in `FolderListSection.qml` show the home folder as
   `/home/user` (`.replace(/^\/home\/[^/]+/, "/home/user")`). Run the
   copy's `utils/deploy.sh`, open the dialog with the `qdbus …
   evaluateScript` line above, and when the files are written, run
   `utils/deploy.sh` from the repo: the restart closes the dialog without
-  applying.
+  applying. Then make the store's copies (see Release) and remove the
+  links.
 - **Release**: add the version to `CHANGELOG.md`, bump `Version` in
   `metadata.json`, commit, tag
   `v<version>`, push the tag, and run `utils/package.sh` for the archive.
   Attach it to a GitHub release (`gh release create v<version>
   <archive>`) and upload it on the KDE Store product's Files tab (archive the old
   file), with a changelog entry: the version as its title, Markdown as
-  its text. The store's description is BBCode and joins single line
-  breaks, so every paragraph needs an empty line before it.
+  its text. The store's description is the README:
+  `utils/make-store-description.py > description.bbcode` turns it into
+  the store's BBCode (which joins single line breaks, so every block
+  gets an empty line after it), leaving out the parts between
+  `<!-- github-only -->` and `<!-- /github-only -->`. Keep tables, code
+  blocks and links to anchors in those parts; the script stops if it
+  finds one elsewhere, or a picture without a store copy. Paste its
+  output into the product's description.
   Get New Plugins… doesn't read the website but the OCS API
   (`https://api.kde-look.org/ocs/v1/content/data/2375225?format=json`),
   whose version, downloads, score and comments are a snapshot from the
@@ -98,8 +119,8 @@ script refuses to replace a folder that is a git checkout.
   Plasma 6 Wallpaper Plugins**, the category Get New Plugins… reads. Its
   thumbnail (also the README's and the site's picture) is
   `docs/images/preview.png`, drawn by `utils/make-preview.py` (needs
-  Inkscape and ImageMagick); the settings screenshots are its other gallery pictures (its description, which doesn't scale pictures down to its 720 px column, uses the small crops of them in `docs/images/store/`: make those again when the screenshots change), and
-  its logo is the preview with a larger name on a transparent background, drawn by `utils/make-logo.py` (needs cairosvg, pillow and numpy; uploaded to the store, not kept in the repo). The website is
+  Inkscape and ImageMagick); the settings screenshots are its other gallery pictures. Its description doesn't scale pictures down to its 720 px column, so every picture the README shows outside the github-only parts has a copy at most 720 px wide, with the same name, in `docs/images/store/` (`settings.png` scaled down, `settings-advanced.png` cropped to the settings: `magick settings-advanced.png -crop 670x240+300+112 +repage`): make them again when the screenshots change. Its
+  logo is the preview with a larger name on a transparent background, drawn by `utils/make-logo.py` (needs cairosvg, pillow and numpy; uploaded to the store, not kept in the repo). The website is
   GitHub Pages, served from `docs/` on `main`.
 
 ## Gotchas

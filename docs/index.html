@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Multi-monitor Slideshow</title>
-<meta name="description" content="A wallpaper slideshow for KDE Plasma 6 that mixes normal and spanning wallpapers across all your monitors, like Windows can. Plasma's built-in Slideshow can't.">
+<meta name="description" content="A wallpaper slideshow for KDE Plasma 6 that spreads wide images across all of your monitors and shows ordinary wallpapers one per monitor, in the same slideshow.">
 <link rel="icon" href="images/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +27,7 @@
     <div class="text">
       <span class="eyebrow">Wallpaper plugin for KDE Plasma 6</span>
       <h1>Multi-monitor Slideshow</h1>
-      <p class="lede">A wallpaper slideshow that mixes normal and spanning wallpapers. Wide images stretch across all of your monitors together and ordinary ones show a different image on each, in the same slideshow. Windows can do this; Plasma's built-in Slideshow can't, so this plugin closes the gap.</p>
+      <p class="lede">A wallpaper slideshow that spreads wide images across all of your monitors and shows ordinary wallpapers one per monitor, in the same slideshow. Plasma's own Slideshow gives each monitor an image of its own, so a dual monitor wallpaper ends up cropped to fit one screen. Windows has a Span mode for that. This plugin brings it to Plasma and keeps your normal wallpapers in the rotation.</p>
       <div class="actions">
         <a class="btn primary" href="https://github.com/VasilKalchev/plasma-multi-monitor-slideshow/releases/latest">Download</a>
         <a class="btn" href="#install">Install</a>
@@ -40,15 +40,15 @@
   <section class="panel" id="features" aria-labelledby="features-h">
     <h2 id="features-h">Features</h2>
     <div class="cards">
-      <div class="card"><b>Spanned and individual images</b><p>Spanning folders hold panoramas and dual or triple monitor wallpapers; individual folders hold ordinary wallpapers. Both take turns in one slideshow, and every monitor changes at the same moment.</p></div>
-      <div class="card"><b>Any monitors</b><p>Any number of monitors, with any resolution, size and height. A spanned image is laid out over your monitors as they're arranged in Display Configuration.</p></div>
-      <div class="card"><b>The same size on every monitor</b><p>On monitors with different pixel sizes, a spanned image is scaled per monitor, so it keeps its real size and lines continue straight across the bezel. A monitor that reports a wrong size can be corrected.</p></div>
-      <div class="card"><b>Full-width wallpapers</b><p>A wallpaper as wide as all of your monitors together is detected, and each monitor shows its own part, with the join on the bezel. Anything else is shown as one panorama.</p></div>
-      <div class="card"><b>Fill modes</b><p>Individual images are scaled and cropped, scaled, scaled keeping proportions, centered or tiled, with a blurred copy of the image or a color where the image leaves the monitor free.</p></div>
-      <div class="card"><b>Your order</b><p>Random, by name, or by date modified. Images added to your folders are picked up at the next change.</p></div>
-      <div class="card"><b>Familiar settings</b><p>A settings page like the built-in Slideshow's: folder lists with tickboxes, a thumbnail grid of each folder, and a tooltip on every setting.</p></div>
-      <div class="card"><b>Right-click menu</b><p>Open Image, Next, Next Individual and Next Spanned on the desktop's menu. Each entry can be hidden.</p></div>
-      <div class="card"><b>One set of settings</b><p>Change the settings from any monitor; all of them follow. Images crossfade smoothly, like in the built-in Slideshow.</p></div>
+      <div class="card"><b>Spanned and individual images</b><p>Spanning folders hold panoramas and dual or triple monitor wallpapers, individual folders hold ordinary wallpapers. The slideshow takes turns between them, and every monitor changes at the same moment.</p></div>
+      <div class="card"><b>Any monitors</b><p>Any number of them, with different resolutions, sizes and heights, placed as they are in Display Configuration.</p></div>
+      <div class="card"><b>The same physical size on every monitor</b><p>On a 24" 1080p monitor next to a 27" 1440p one, a spanned image is scaled per monitor, so straight lines run straight across the bezel. If a monitor reports the wrong size, you can correct it.</p></div>
+      <div class="card"><b>Full-width wallpapers split on the bezel</b><p>A 32:9 wallpaper on two 16:9 monitors is cut in half, one half per monitor. Other wide images are shown as one panorama.</p></div>
+      <div class="card"><b>Positioning</b><p>For ordinary wallpapers, as in the built-in Slideshow: scaled and cropped, scaled, scaled keeping proportions, centered or tiled, with a blurred copy of the image or a color around it.</p></div>
+      <div class="card"><b>Order</b><p>Random, by name or by date modified. New images in your folders join at the next change.</p></div>
+      <div class="card"><b>Similar colors</b><p>In random order, the monitors can show images that look alike, so a dark forest doesn't end up next to a neon city.</p></div>
+      <div class="card"><b>Right-click menu and shortcuts</b><p>Open Image, Next, Next Individual and Next Spanned on the desktop's menu. The Next entries also work from a command, so you can put them on a keyboard shortcut.</p></div>
+      <div class="card"><b>Familiar settings</b><p>Folder lists, a thumbnail grid of each folder and a tooltip on every setting. One set of settings covers all monitors.</p></div>
     </div>
   </section>
 
@@ -56,14 +56,14 @@
     <h2 id="fit-h">How spanned images are fitted</h2>
     <p>A spanned image is placed over your monitors as they sit in Display Configuration, then cut to what each monitor covers. With <b>Match physical sizes</b> on, it's placed by the monitors' real sizes instead of their pixel counts.</p>
     <p>A <b>full-width</b> image, one as wide as all of your monitors together, is cut into one slice per monitor: a 32:9 image on two 16:9 monitors splits exactly on the bezel.</p>
-    <p>A <b>panorama</b>, any other image, is scaled to cover all monitors, centered on them. One made of one part per monitor for other monitors, such as two 16:10 halves on two 16:9 monitors, has its middle on the bezel instead, so it still splits there. With <b>Center on the bezel</b>, every panorama does.</p>
+    <p>A <b>panorama</b>, any other image, is scaled to cover all monitors, centered on them. One made of one part per monitor for other monitors, such as two 16:10 halves on two 16:9 monitors, has its middle on the bezel instead, so it still splits there. With <b>Always center on the bezel</b>, every panorama does.</p>
     <div class="actions"><a class="btn primary" href="cropping.html">Try it with your monitors</a></div>
   </section>
 
   <section class="panel" id="install" aria-labelledby="install-h">
     <h2 id="install-h">Install</h2>
     <h3>From the KDE Store</h3>
-    <p>Right-click the desktop, choose <b>Desktop and Wallpaper…</b>, click <b>Get New Plugins…</b> and search for <b>Multi-monitor Slideshow</b>. It's also on the <a href="https://store.kde.org/p/2375225/">KDE Store website</a>.</p>
+    <p>Right-click the desktop, choose <b>Desktop and Wallpaper…</b>, click <b>Get New Plugins…</b>, search for <b>Multi-monitor Slideshow</b> and click <b>Install</b>. It's also on the <a href="https://store.kde.org/p/2375225/">KDE Store website</a>.</p>
     <h3>From a release archive</h3>
     <p>Download <code>multi-monitor-slideshow-&lt;version&gt;.tar.gz</code> from the <a href="https://github.com/VasilKalchev/plasma-multi-monitor-slideshow/releases">releases page</a> and run:</p>
     <pre>kpackagetool6 -t Plasma/Wallpaper -i multi-monitor-slideshow-&lt;version&gt;.tar.gz</pre>
@@ -76,24 +76,31 @@ utils/deploy.sh</pre>
   </section>
 
   <section class="panel" aria-labelledby="use-h">
-    <h2 id="use-h">Use</h2>
+    <h2 id="use-h">Setting it up</h2>
     <ol class="steps">
       <li>Right-click the desktop and choose <b>Desktop and Wallpaper…</b></li>
       <li>Set <b>Wallpaper type</b> to <b>Multi-monitor Slideshow</b>.</li>
-      <li><b>Click the other monitors under Monitors</b>, near the top of the settings, so they are highlighted too. Plasma keeps a separate wallpaper type for each monitor, and the dialog only sets it for the monitor you right-clicked; on Apply, the highlighted monitors get it too. Leave a monitor plain to keep another wallpaper there: spanned images then stretch across the highlighted monitors only. The plugin's settings are shared, so you only add folders and pick options once.</li>
-      <li>Add folders: <b>Individual folders</b> for ordinary wallpapers, <b>Spanning folders</b> for wide images that go across all monitors.</li>
-      <li>Choose how often the image changes and in which order, then click <b>Apply</b>.</li>
+      <li>Under <b>Monitors</b>, click your other monitors so they're highlighted. Plasma keeps a wallpaper type per monitor, and this dialog only sets it on the one you right-clicked. Highlighted monitors get it too when you click <b>Apply</b>.</li>
+      <li>Add a folder or two under <b>Individual folders</b> and <b>Spanning folders</b>.</li>
+      <li>Pick how often the image changes and click <b>Apply</b>.</li>
     </ol>
-    <p>If a spanned image shows on only one monitor, step 3 was missed: the other monitors aren't highlighted under <b>Monitors</b>.</p>
+    <p>If a spanned image shows up on only one monitor, the others aren't highlighted under <b>Monitors</b>.</p>
     <figure class="shot">
-      <img src="images/settings.png" width="1180" height="840" alt="The Desktop Folder Settings dialog with Multi-monitor Slideshow as the wallpaper type: Change every, Order and Context Menu, the spanned-image options, the individual and spanning folders on the left, and thumbnails of the selected individual folder on the right">
+      <img src="images/settings.png" width="1180" height="840" alt="The settings page: Change every, Order, Positioning, Background and Monitors at the top, the individual and spanning folders on the left, and the selected folder's thumbnails on the right">
       <figcaption>The settings, under Desktop and Wallpaper. Untick a folder to leave it out without removing it; click one to see its images.</figcaption>
     </figure>
+    <p>Tick <b>Advanced</b> to see the rest: Similar colors, the desktop menu, the monitors' sizes and how spanned images are placed.</p>
     <figure class="shot">
-      <img src="images/settings-spanning.png" width="1180" height="840" loading="lazy" alt="The same dialog with the spanning folder selected: its wide images are shown three to a row">
-      <figcaption>A spanning folder shows wide previews.</figcaption>
+      <img src="images/settings-advanced.png" width="1180" height="840" loading="lazy" alt="The settings with Advanced ticked and a spanning folder selected: Desktop menu, Similar colors, the monitors' sizes and the spanned-image settings are shown, and the folder's wide images fill the thumbnail grid">
+      <figcaption>The advanced settings, with a spanning folder selected.</figcaption>
     </figure>
-    <p>Hover any setting for an explanation. The <a href="https://github.com/VasilKalchev/plasma-multi-monitor-slideshow#readme">README</a> covers every setting, the limitations and troubleshooting.</p>
+    <p>Hover any setting for an explanation. The <a href="https://github.com/VasilKalchev/plasma-multi-monitor-slideshow/blob/main/docs/guide.md">user guide</a> covers every setting, the limitations, keyboard shortcuts and troubleshooting.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="uninstall-h">
+    <h2 id="uninstall-h">Uninstalling</h2>
+    <p>Open <b>Get New Plugins…</b> again, find <b>Multi-monitor Slideshow</b> and click <b>Uninstall</b>. If you installed it from an archive or from source, run:</p>
+    <pre>kpackagetool6 -t Plasma/Wallpaper -r com.github.vasilkalchev.multimonitorslideshow</pre>
   </section>
 
   <footer class="site-footer">

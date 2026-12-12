@@ -20,11 +20,12 @@ together. [cropping.md](cropping.md) covers the placement math in detail.
 | `contents/ui/FolderListSection.qml` | One folder list on the settings page. |
 | `contents/ui/FolderImages.qml` | The thumbnail grid on the settings page. |
 | `contents/next.sh` | Runs Next, Next Individual or Next Spanned from a command, or shows images in a color. |
-| `utils/kwin-layout-keeper.py` | A separate helper for KWin's saved monitor layouts (see the README). |
+| `utils/kwin-layout-keeper.py` | A separate helper for KWin's saved monitor layouts (see the [user guide](guide.md)). |
 | `utils/deploy.sh` | Installs the plugin from a clone into Plasma's wallpaper folder and restarts the shell. |
 | `utils/span-test-5120x1440.png`, `utils/make-span-test.sh` | A test image for checking spanned images on two 16:9 monitors, and the script that makes it. |
 | `utils/package.sh`, `utils/make-preview.py` | Build the release archive and the preview image. |
 | `utils/make-logo.py` | Draws the KDE Store logo. |
+| `utils/make-store-description.py` | Makes the KDE Store description, in BBCode, from the README. |
 
 ## One wallpaper per screen, one shared state
 
@@ -150,8 +151,8 @@ the same layout and then draws only its own part:
    reach every screen. The second is for an image whose slices have a
    common monitor shape, though not the screens' (made of one part per
    monitor for other monitors, `isMultiPart()` in `desk.js`), so its parts
-   still meet on the bezel, and for every panorama with **Center on the
-   bezel**.
+   still meet on the bezel, and for every panorama with **Always center
+   on the bezel**.
 3. **Back to the screen.** Each screen converts the box from desk units to
    its own pixels and draws the image layer there. The parts outside the
    screen are clipped.

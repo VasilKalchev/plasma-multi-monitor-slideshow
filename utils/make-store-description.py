@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Prints the KDE Store description, in BBCode, made from README.md.
+
+The store page and the README say the same thing, so the README is the
+source. Parts between <!-- github-only --> and <!-- /github-only --> are
+left out. The rest may use headings, paragraphs, bullet and numbered
+lists (one level), **bold**, `code`, links and pictures: no tables or
+code blocks.
+
+Pictures point to the small crops in docs/images/store/, served by the
+website, because the store doesn't scale pictures down to its 720 px
+column. Relative links point to the file on GitHub. The store joins
+single line breaks, so every block is followed by an empty line.
+
+Usage: utils/make-store-description.py [README.md] > description.bbcode
+"""
+
+import os
+import re
+import sys
+
+SITE = "https://vasilkalchev.github.io/plasma-multi-monitor-slideshow/"
+REPO = "https://github.com/VasilKalchev/plasma-multi-monitor-slideshow/blob/main/"
+
+
+def picture(path):
+    name = os.path.basename(path)
+    if not os.path.exists(os.path.join(ROOT, "docs/images/store", name)):
+        sys.exit(f"docs/images/store/{name} is missing: make a small crop of {path}")
+    return f"[img]{SITE}images/store/{name}[/img]"
+
+
+def link(url):
+    if re.match(r"[a-z]+:", url):
+        return url
+    if url.startswith("#"):
+        sys.exit(f"anchor link {url} has no target on the store: put it in a github-only part")
+    return REPO + url
+
+
+def inline(text):
+    text = re.sub(r"!\[[^\]]*\]\(([^)]+)\)", lambda m: picture(m.group(1)), text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)",
+                  lambda m: f"[url={link(m.group(2))}]{m.group(1)}[/url]", text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"[b]\1[/b]", text)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    return text
+
+
+def blocks(lines):
+    """Splits the lines into blocks: paragraphs, list items, headings."""
+    block = []
+    for line in lines:
+        starts_item = re.match(r"(- |\d+\. )", line)
+        if not line.strip() or line.startswith("#") or starts_item:
+            if block:
+                yield block
+            block = []
+        if line.startswith("#"):
+            yield [line]
+        elif line.strip():
+            block.append(line.strip())
+    if block:
+        yield block
+
+
+def convert(text):
+    text = re.sub(r"<!-- github-only -->.*?<!-- /github-only -->\n?", "", text, flags=re.S)
+    if "```" in text or re.search(r"^\|", text, re.M):
+        sys.exit("code blocks and tables can't go on the store: put them in a github-only part")
+    out = []
+    in_list = False
+    for block in blocks(text.splitlines()):
+        first = block[0]
+        bullet = first.startswith("- ")
+        if in_list and not bullet:
+            out.append("[/list]\n")
+            in_list = False
+        if first.startswith("# "):
+            continue  # the store shows the product's name already
+        if first.startswith("#"):
+            out.append(f"[b]{inline(first.lstrip('# '))}[/b]\n")
+        elif bullet:
+            if not in_list:
+                out.append("[list]")
+                in_list = True
+            out.append("[*]" + inline(" ".join(block)[2:]))
+        else:
+            out.append(inline(" ".join(block)) + "\n")
+    if in_list:
+        out.append("[/list]\n")
+    return "\n".join(out).strip() + "\n"
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+readme = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "README.md")
+with open(readme, encoding="utf-8") as f:
+    sys.stdout.write(convert(f.read()))
