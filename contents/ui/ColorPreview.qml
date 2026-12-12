@@ -325,12 +325,13 @@ Window {
         spacing: 0
 
         // -- header: the strength, and other images --
+        // The same margin on every side as the settings dialog's button
+        // row and the turns and footer here.
         QQC2.ToolBar {
             id: header
             Layout.fillWidth: true
             position: QQC2.ToolBar.Header
-            leftPadding: root.pad
-            rightPadding: Kirigami.Units.smallSpacing
+            padding: root.pad
 
             contentItem: RowLayout {
                 spacing: Kirigami.Units.smallSpacing
