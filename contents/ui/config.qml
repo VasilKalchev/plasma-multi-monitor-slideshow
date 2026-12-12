@@ -1402,7 +1402,7 @@ ColumnLayout {
 
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "Full-width images, as wide as all of your monitors together (such as a 32:9 image on two 16:9 monitors), are always centered on the bezel. Other spanned images, panoramas, are centered on your monitors as a whole when this is off, which cuts off the least. When it's on, they're centered on the bezel between the two middle monitors too (with an odd number, on the middle monitor's center), so a two-part wallpaper made for other monitors, such as two 16:10 halves, still splits on the bezel. More is cut off at the edges.")
+                    QQC2.ToolTip.text: i18nd(td, "Off: wallpapers made of one part per monitor, such as two 16:9 or 16:10 halves, split on the bezel; other spanned images are centered on your monitors as a whole, which cuts off the least. On: every spanned image is centered on the bezel.")
                 }
 
                 // No wider than the rows above: a wider note widened the form,

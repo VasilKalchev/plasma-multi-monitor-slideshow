@@ -145,9 +145,13 @@ the same layout and then draws only its own part:
    gives screen-shaped slices, each slice becomes one unit the size of the
    largest screen, laid side by side so the largest screen's slice sits
    exactly on it. Otherwise the image is a panorama, scaled to cover a
-   box: the rectangle around all screens, or with **Center on the bezel**,
-   a box centered on the middle join and on the middle of the largest
-   screen, just large enough to reach every screen.
+   box: the rectangle around all screens, or a box centered on the middle
+   join and on the middle of the largest screen, just large enough to
+   reach every screen. The second is for an image whose slices have a
+   common monitor shape, though not the screens' (made of one part per
+   monitor for other monitors, `isMultiPart()` in `desk.js`), so its parts
+   still meet on the bezel, and for every panorama with **Center on the
+   bezel**.
 3. **Back to the screen.** Each screen converts the box from desk units to
    its own pixels and draws the image layer there. The parts outside the
    screen are clipped.

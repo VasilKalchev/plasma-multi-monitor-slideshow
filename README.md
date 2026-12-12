@@ -129,7 +129,7 @@ Click a folder to see its images. A spanning folder shows wide previews:
 | **Desktop menu** (advanced) | Which entries the desktop's right-click menu shows; the button counts them and its tooltip names them. |
 | **Similar colors** (advanced) | Random order, with several monitors: the individual images shown at the same time are chosen to look alike. The slider goes from **Off** through **Very weak** to **Very strong**; stronger gives closer matches, but look-alike images also come one after another more often. The eye button next to it opens a preview window: a few turns of your own images, one turn per row, grouped at that strength, with the colors read from each one (the most common color on the left, the average on the right). Its slider is the same setting. |
 | **Match physical sizes** (advanced) | Scales spanned images per monitor, so they have the same real size on monitors with different pixel sizes, and lines continue straight across the bezel. |
-| **Center on the bezel** (advanced) | Off by default. Full-width images are always centered on the bezel; with this on, panoramas are too, instead of on your monitors as a whole. See below. |
+| **Center on the bezel** (advanced) | Off by default: wallpapers made of one part per monitor split on the bezel, and other panoramas are centered on your monitors as a whole. On: every spanned image is centered on the bezel. See below. |
 
 With the advanced settings shown, the page shows the installed version above
 the image previews. The **Check for updates** link asks the KDE Store for the
@@ -167,13 +167,17 @@ monitor.
 
 **Panoramas:** any other image is scaled, keeping its shape, until it
 covers all monitors, and the overhang is cut evenly. It's centered on your
-monitors as a whole, which cuts off the least. With **Center on the
-bezel**, its middle goes on the bezel between the two middle monitors (on
-the middle monitor's center with an odd count) and on the middle of your
-largest monitor vertically. That keeps a two-part image made for other
-monitors split on the bezel, such as two 16:10 halves on two 16:9
-monitors, but more is cut off at the edges. With identical monitors lined
-up side by side, both give the same result.
+monitors as a whole, which cuts off the least. One that looks like one
+part per monitor for other monitors (cut into one slice per monitor,
+each slice has a common monitor shape: 16:9, 16:10, 4:3, 5:4, 3:2 or
+21:9) has its middle on the bezel between the two middle monitors
+instead (on the middle monitor's center with an odd count) and on the
+middle of your largest monitor vertically, so its parts still meet on
+the bezel: two 16:10 halves on two 16:9 monitors, or a 32:9 two-part
+wallpaper on a 16:10 laptop next to a 16:9 monitor. More is cut off at
+the edges. **Center on the bezel** does that for every panorama, which
+also puts the middle of a continuous photo on the bezel. With identical
+monitors lined up side by side, both give the same result.
 
 Some examples:
 

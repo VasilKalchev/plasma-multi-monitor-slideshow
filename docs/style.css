@@ -65,6 +65,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 .ruler { position: relative; height: 96px; margin: 6px 4px 0; }
 .ruler .track { position: absolute; left: 0; right: 0; top: 40px; height: 14px; border-radius: 7px; background: var(--chip-pano); }
 .ruler .band { position: absolute; top: 34px; height: 26px; border-radius: 4px; background: var(--chip-split-ink); opacity: .85; min-width: 3px; }
+.ruler .band.parts { top: 38px; height: 18px; background: var(--chip-pano-ink); opacity: .6; }
 .ruler .fit { position: absolute; top: 30px; height: 34px; width: 2px; background: var(--ink); }
 .ruler .tick { position: absolute; top: 60px; font: 11px var(--f-mono); color: var(--muted); transform: translateX(-50%); }
 .ruler .mk { position: absolute; top: 0; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; font: 500 11px var(--f-mono); color: var(--ink); white-space: nowrap; }

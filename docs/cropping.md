@@ -6,8 +6,9 @@ This plugin shows images two ways:
   monitor and cropped evenly from both sides (Qt's `PreserveAspectCrop`).
   Nothing is shared between monitors.
 - **Spanned** images: one image across all monitors. The rest of this
-  document is about these. The code is `layout()` and `joinBox()` in
-  `contents/ui/desk.js`, and `computeGeomFor()` in `contents/ui/main.qml`.
+  document is about these. The code is `layout()`, `isMultiPart()` and
+  `joinBox()` in `contents/ui/desk.js`, and `computeGeomFor()` in
+  `contents/ui/main.qml`.
 
 The [interactive version](https://vasilkalchev.github.io/plasma-multi-monitor-slideshow/cropping.html)
 (`docs/cropping.html`) runs the same math on a monitor layout and images of
@@ -104,15 +105,15 @@ match any monitor, so it becomes a panorama.
 ### Panoramas
 
 Any other image is a panorama: it's scaled, keeping its shape, until it
-covers a box on the desk, and the overhang is cut evenly. Which box
-depends on **Center on the bezel**.
+covers a box on the desk, and the overhang is cut evenly. There are two
+boxes.
 
-**Off (the default):** the box around all monitors, desk x −266 to 4480
+**Around the monitors:** the box around all monitors, desk x −266 to 4480
 and y 0 to 1440, so 4746 x 1440, with the image centered on it. This cuts
 off the least. A 21:9 image (3440x1440) becomes 4746 wide and 1987 tall,
 so it loses about 14% at the top and 14% at the bottom.
 
-**On:** the image's center goes on the join between the monitors
+**On the join:** the image's center goes on the join between the monitors
 horizontally (desk x = 1920), and on the middle of the largest monitor
 vertically (desk y = 720). With an odd number of monitors, the horizontal
 center is the middle of the middle monitor. The box is the smallest one
@@ -120,15 +121,27 @@ around that point that covers every monitor: the right monitor reaches
 2560 to the right, and its top and bottom are 720 away, so the box is
 5120 x 1440, from desk x −640 to 4480.
 
-- The 21:9 image becomes 5120 wide and 2143 tall, so it loses about 16% at
-  the top and 16% at the bottom.
-- A two-part image made for other monitors, like two 16:10 halves
-  (3840x1200), isn't full-width on 16:9 monitors, but its seam still lands
-  on the bezel. It becomes 5120 x 1600, losing 5% at the top and 5% at the
-  bottom. With the setting off, its seam would land 187 desk pixels into
-  the right monitor.
-- A two-part image on three monitors has its seam in the middle of the
-  middle monitor.
+Which one an image gets:
+
+- **An image made of one part per monitor for other monitors** goes on
+  the join: cut into one slice per monitor, a slice has a common monitor
+  shape (16:9, 16:10, 4:3, 5:4, 3:2 or 21:9, within 3%), just not the
+  shape of every monitor (`isMultiPart()`). Two 16:10 halves (3840x1200)
+  on the example's 16:9 monitors become 5120 x 1600, losing 5% at the top
+  and 5% at the bottom, and the seam lands on the bezel; around the
+  monitors it would land 187 desk pixels into the right monitor. On a
+  16:10 laptop next to a 16:9 monitor nothing is full-width, so this is
+  what keeps an ordinary 32:9 two-part wallpaper split on the bezel.
+- **Any other panorama** goes around the monitors, or on the join with
+  **Center on the bezel**. On the join, the 21:9 image becomes 5120 wide
+  and 2143 tall, losing about 16% at the top and 16% at the bottom, and
+  its middle, often the subject, sits on the bezel.
+- A two-part image on three monitors isn't a three-part one, so it's an
+  ordinary panorama; on the join, its seam is in the middle of the middle
+  monitor.
+
+The shape test can be wrong: a continuous panorama that happens to be two
+16:10 slices wide goes on the join, which only cuts a little more off.
 
 When the join is already the middle of the monitors (identical monitors,
 lined up), both boxes are the same, and the settings page grays the

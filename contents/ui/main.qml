@@ -39,8 +39,9 @@ WallpaperItem {
 
     // SpanFit: where a panorama (a spanned image that isn't full-width, see
     // computeGeomFor()) is centered: 0 = on the box around all monitors,
-    // 1 = on the join between the monitors (and vertically on the largest
-    // screen).
+    // unless it looks like one part per monitor (Desk.isMultiPart()), 1 =
+    // always on the join between the monitors (and vertically on the
+    // largest screen).
     // MatchPhysicalSize: scale each screen by its pixel size so a spanned
     // image has the same physical size on every monitor (see desk.js).
     // MonitorSizes: the user's corrections for monitors that report a
@@ -843,14 +844,16 @@ WallpaperItem {
                 h: ref.dh
             }, true);
         }
-        // A continuous panorama: cover-fit (PreserveAspectCrop) onto a box
-        // on the desk, then crop out this screen. By default the box around
-        // every screen, which cuts off the least. Centered on the join, the
-        // image's middle stays on the middle bezel, like a full-width
-        // image's seam, even when the screens differ in size: for two-part
-        // images made for other monitor shapes (two 16:10 halves on 16:9
-        // screens), which the full-width test above doesn't take.
-        return toLocal(root.spanFit === 1 ? Desk.joinBox(desk) : desk.box, false);
+        // A panorama: cover-fit (PreserveAspectCrop) onto a box on the desk,
+        // then crop out this screen. Centered on the join, the image's
+        // middle stays on the middle bezel, like a full-width image's seam,
+        // even when the screens differ in size or shape: always with Center
+        // on the bezel, and by default for images made of one part per
+        // monitor for other monitors (two 16:10 halves on 16:9 screens),
+        // which the full-width test above doesn't take. Any other panorama
+        // gets the box around every screen, which cuts off the least.
+        var onJoin = root.spanFit === 1 || Desk.isMultiPart(desk, probeSize.width, probeSize.height);
+        return toLocal(onJoin ? Desk.joinBox(desk) : desk.box, false);
     }
 
     // Plasma keeps its splash screen up until `loading` clears. It clears

@@ -184,6 +184,28 @@ function isFullWidth(desk, imageW, imageH) {
     return true;
 }
 
+// Common monitor shapes, width to height: 16:9, 16:10, 4:3, 5:4, 3:2 and
+// 21:9 (64:27, as 2560x1080; 3440x1440 is within 1% of it).
+var MONITOR_SHAPES = [16 / 9, 16 / 10, 4 / 3, 5 / 4, 3 / 2, 64 / 27];
+
+// Whether a panorama looks like a wallpaper made of one part per screen
+// for monitors of another shape: cut into one equal slice per screen, a
+// slice has a common monitor shape, within 3%, like isFullWidth(). Two
+// 16:10 halves on two 16:9 monitors, or two 16:9 halves on a 16:10 laptop
+// next to a 16:9 monitor, where nothing is full-width. Its middle goes on
+// the middle join (joinBox()) even with Center on the bezel off, so its
+// parts still meet on the bezel. One screen has no join.
+function isMultiPart(desk, imageW, imageH) {
+    var n = desk.list.length;
+    if (n < 2 || !(imageW > 0) || !(imageH > 0)) {
+        return false;
+    }
+    var unitAspect = (imageW / n) / imageH;
+    return MONITOR_SHAPES.some(function (shape) {
+        return Math.abs(unitAspect - shape) / shape < 0.03;
+    });
+}
+
 // Horizontal middle of the screen row on the desk, counted in screens,
 // not pixels: with an even count, the bezel between the two middle
 // screens; with an odd count, the center of the middle screen.
@@ -196,7 +218,8 @@ function middleJoinX(desk) {
     return mid.dx + mid.dw / 2;
 }
 
-// The box a panorama covers when it's centered on the join (SpanFit 1):
+// The box a panorama covers when it's centered on the join (SpanFit 1, or
+// isMultiPart()):
 // the smallest rectangle around every screen whose center is on the middle
 // join horizontally and on the largest screen's middle vertically.
 function joinBox(desk) {

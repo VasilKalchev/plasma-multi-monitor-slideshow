@@ -44,7 +44,7 @@
       <div class="rule">
         <span class="eyebrow">Panoramas</span>
         <b>Centered, cut to cover</b>
-        <p>Any other image is scaled, keeping its shape, until every monitor is covered, and the overhang is cut. It's centered on the monitors as a whole, or with "Center on the bezel", on the middle join (the middle monitor's center with an odd count) and on the middle of the largest monitor.</p>
+        <p>Any other image is scaled, keeping its shape, until every monitor is covered, and the overhang is cut. It's centered on the monitors as a whole. One made of one part per monitor for other monitors (two 16:10 halves on 16:9 monitors) is centered on the middle join instead (the middle monitor's center with an odd count) and on the middle of the largest monitor, so its parts meet on the bezel. "Center on the bezel" does that for every panorama.</p>
       </div>
     </div>
     <p class="note">Individual (non-spanning) folders are simpler: each monitor fills itself with its own image, cropped evenly to its own shape.</p>
@@ -98,14 +98,16 @@
     { label: "Three 24″ 1080p", mons: [[1920, 1080, 24, "center"], [1920, 1080, 24, "center"], [1920, 1080, 24, "center"]] },
     { label: "27″ 1440p + 34″ ultrawide", mons: [[2560, 1440, 27, "bottom"], [3440, 1440, 34, "bottom"]] },
     { label: "27″ 1440p + 32″ 1080p", mons: [[2560, 1440, 27, "bottom"], [1920, 1080, 32, "bottom"]] },
+    { label: "14″ laptop + 27″ 1440p", mons: [[1920, 1200, 14, "bottom"], [2560, 1440, 27, "bottom"]] },
   ];
   const EXAMPLES = [
     { title: "Two-part 32:9", iw: 5120, ih: 1440 },
     { title: "Ultrawide 21:9", iw: 3440, ih: 1440 },
     { title: "Three-part 48:9", iw: 5760, ih: 1080 },
     { title: "Panorama 4:1", iw: 8000, ih: 2000 },
+    { title: "Two 16:10 halves", iw: 3840, ih: 1200 },
   ];
-  const PRESETS = [[5120, 1440], [3840, 1080], [7680, 1440], [5760, 1080], [3440, 1440], [6880, 1440], [2560, 1440]];
+  const PRESETS = [[5120, 1440], [3840, 1080], [3840, 1200], [7680, 1440], [5760, 1080], [3440, 1440], [6880, 1440], [2560, 1440]];
   const MAX_MONS = 5;
 
   const state = {
@@ -180,6 +182,13 @@
     const u = (iw / desk.list.length) / ih;
     return desk.list.every(m => Math.abs(u - m.w / m.h) / (m.w / m.h) < 0.03);
   }
+  // One part per monitor, for monitors of another shape: a 1/n slice has
+  // a common monitor shape (16:9, 16:10, 4:3, 5:4, 3:2, 21:9), within 3%.
+  const MONITOR_SHAPES = [16 / 9, 16 / 10, 4 / 3, 5 / 4, 3 / 2, 64 / 27];
+  function isMultiPart(desk, iw, ih) {
+    const n = desk.list.length, u = (iw / n) / ih;
+    return n > 1 && MONITOR_SHAPES.some(r => Math.abs(u - r) / r < 0.03);
+  }
   // Where the image sits on the desk for one monitor: the kind of
   // placement, its box, and desk = origin + source * k.
   function place(desk, me, iw, ih) {
@@ -188,7 +197,8 @@
     if (isFullWidth(desk, iw, ih)) {
       kind = "split"; stretch = true;
       box = { x: desk.ref.dx - desk.refIndex * desk.ref.dw, y: desk.ref.dy, w: desk.ref.dw * n, h: desk.ref.dh };
-    } else if (state.join) { kind = "join"; box = joinBox(desk); }
+    } else if (isMultiPart(desk, iw, ih)) { kind = "parts"; box = joinBox(desk); }
+    else if (state.join) { kind = "join"; box = joinBox(desk); }
     else { kind = "pano"; box = desk.box; }
     if (stretch) return { kind, box, ox: box.x, oy: box.y, kx: box.w / iw, ky: box.h / ih };
     const s = Math.max(box.w / iw, box.h / ih);
@@ -331,7 +341,10 @@
       if (a < ba * 0.999) return `The image is taller than that, so <b>${pct((1 - a / ba) / 2)}</b> of its height is cut off the top and the bottom.`;
       return `The image has exactly that shape, so it fits without cutting.`;
     };
-    if (A.kind === "join") {
+    if (A.kind === "parts") {
+      const b = A.per[0].p.box;
+      out.push(`<p>Cut into ${n} slices, each is <span class="num">${ar((iw / n) / ih)}</span>: a common monitor shape, but not the shape of all of yours. So it looks like a wallpaper made of one part per monitor for other monitors, and it's centered on the ${n % 2 === 0 ? "middle join, so its parts meet on the bezel," : "middle monitor,"} and on the middle of ${refName}. To reach every monitor it covers a <span class="num">${R(b.w)}×${R(b.h)}</span> box (<span class="num">${ar(b.w / b.h)}</span>, in ${ref.name}'s pixels). ${cut(b)}</p>`);
+    } else if (A.kind === "join") {
       const b = A.per[0].p.box;
       out.push(`<p>${n > 1 ? `Cut into ${n} slices, each would be <span class="num">${ar((iw / n) / ih)}</span>, which isn't the shape of all your monitors. So it's a panorama. ` : ""}Centered on the ${n % 2 === 0 ? "middle join" : "middle monitor"} and on the middle of ${refName}, it has to cover a <span class="num">${R(b.w)}×${R(b.h)}</span> box (<span class="num">${ar(b.w / b.h)}</span>, in ${ref.name}'s pixels) to reach every monitor. ${cut(b)}</p>`);
     } else if (A.kind === "split") {
@@ -358,7 +371,7 @@
     return out.join("");
   }
 
-  const KIND_CHIP = { join: ["pano", "Panorama on the join"], split: ["split", "Full-width"], pano: ["pano", "Panorama"] };
+  const KIND_CHIP = { join: ["pano", "Panorama on the join"], parts: ["pano", "Parts on the join"], split: ["split", "Full-width"], pano: ["pano", "Panorama"] };
   function renderCase(host, spec) {
     const A = analyse(spec.iw, spec.ih), [cls, txt] = KIND_CHIP[A.kind];
     host.innerHTML = `
@@ -441,15 +454,20 @@
     // Full-width: within 3% of every monitor's shape, so the range is
     // where the monitors' ranges overlap (nowhere, if they differ much).
     const fwLo = n * Math.max(...shapes) * 0.97, fwHi = n * Math.min(...shapes) * 1.03;
+    // One part per monitor for other monitors: centered on the join.
+    if (n > 1) MONITOR_SHAPES.forEach(r => {
+      const pLo = n * r * 0.97, pHi = n * r * 1.03;
+      if (pLo < hi) html += `<div class="band parts" style="left:${P(pLo)};width:calc(${P(pHi)} - ${P(pLo)})"></div>`;
+    });
     if (fwLo < fwHi) html += `<div class="band" style="left:${P(fwLo)};width:calc(${P(fwHi)} - ${P(fwLo)})"></div>`;
     html += `<div class="fit" style="left:${P(fa)}"></div>`;
-    const legend = `<span><i class="sw" style="background:var(--chip-split-ink)"></i>full-width range</span><span><i class="sw" style="background:var(--chip-pano);border:1px solid var(--line)"></i>panorama</span><span><i class="sw" style="background:var(--ink);width:2px"></i>${ar(fa)} panorama fits exactly</span>`;
-    const pano = `Anything else is a panorama${state.join ? ", centered on the join" : ""}: narrower than <span class="num">${ar(fa)}</span> loses top and bottom, wider loses the sides.`;
+    const legend = `<span><i class="sw" style="background:var(--chip-split-ink)"></i>full-width range</span>${n > 1 ? `<span><i class="sw" style="background:var(--chip-pano-ink);opacity:.6"></i>parts for other monitors, on the join</span>` : ""}<span><i class="sw" style="background:var(--chip-pano);border:1px solid var(--line)"></i>panorama</span><span><i class="sw" style="background:var(--ink);width:2px"></i>${ar(fa)} panorama fits exactly</span>`;
+    const pano = `Anything else is a panorama, centered on ${state.join ? "the join" : "your monitors as a whole, or on the join in a parts range"}: narrower than <span class="num">${ar(fa)}</span> loses top and bottom, wider loses the sides.`;
     const note = shapes.length === 1
       ? `With ${n} monitor${n > 1 ? "s" : ""}, anything between <span class="num">${ar(n * shapes[0] * 0.97)}</span> and <span class="num">${ar(n * shapes[0] * 1.03)}</span> is full-width. ${pano}`
       : fwLo < fwHi
         ? `Your monitors have slightly different shapes. A full-width image has to match all of them: anything between <span class="num">${ar(fwLo)}</span> and <span class="num">${ar(fwHi)}</span>. ${pano}`
-        : `Your monitors have different shapes, so no image can be full-width for all of them. Every spanned image is a panorama${state.join ? ", centered on the join" : ""}: narrower than <span class="num">${ar(fa)}</span> loses top and bottom, wider loses the sides.`;
+        : `Your monitors have different shapes, so no image can be full-width for all of them. Every spanned image is a panorama, centered on ${state.join ? "the join" : "your monitors as a whole, or on the join in a parts range"}: narrower than <span class="num">${ar(fa)}</span> loses top and bottom, wider loses the sides.`;
     [16, 21, 32, 48, 64].forEach(w => { if (w / 9 > lo && w / 9 <= hi) html += `<span class="tick" style="left:${P(w / 9)}">${w}:9</span>`; });
     EXAMPLES.forEach((e, i) => { html += `<span class="mk" style="left:${P(e.iw / e.ih)}">${i + 1}</span>`; });
     const c = state.custom; html += `<span class="mk" style="left:${P(c.iw / c.ih)};color:var(--accent)">yours</span>`;

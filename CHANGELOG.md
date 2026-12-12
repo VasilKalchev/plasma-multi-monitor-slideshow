@@ -35,6 +35,13 @@
 
 ### Changed
 
+- A wallpaper made of one part per monitor for monitors of another shape
+  splits on the bezel with **Center on the bezel** off too: two 16:10
+  halves on two 16:9 monitors, or an ordinary 32:9 two-part wallpaper on
+  a 16:10 laptop next to a 16:9 monitor, where its split used to land
+  several centimeters inside a monitor. Other panoramas are still
+  centered on the monitors as a whole; ticked, every spanned image is
+  centered on the bezel, as before. Its tooltip is shorter.
 - **Next Individual** changes only the monitor whose menu it was picked
   from, and `next.sh individual` only the active one (the one with the
   mouse), while the turn is individual images. On a spanned image it goes
