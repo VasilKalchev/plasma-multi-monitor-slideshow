@@ -37,7 +37,7 @@ your individual folders, one row per turn, grouped by color the way the
 slideshow groups them. Under each image are its most common color and its
 average color. Its slider is the same setting as the one on the page.
 
-![The Similar Colors Preview window: rows of three images each, every row in similar colors, with two color swatches under each image and a strength slider at the top](images/similar-colors.png)
+![The Similar Colors Preview window: rows of two images each, every row in similar colors, with two color swatches under each image and a strength slider at the top](images/similar-colors.png)
 
 With **Advanced** ticked, the installed version is shown next to the
 checkbox. The refresh button after it asks the KDE Store for the latest

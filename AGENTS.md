@@ -90,7 +90,13 @@ script refuses to replace a folder that is a git checkout.
   few seconds between a grab and the next change. The folder list shows
   the real paths, so to keep your user name out of it, have the copy's
   `localPath()` in `FolderListSection.qml` show the home folder as
-  `/home/user` (`.replace(/^\/home\/[^/]+/, "/home/user")`). Run the
+  `/home/user` (`.replace(/^\/home\/[^/]+/, "/home/user")`). The
+  monitors' tiles follow the accent color, which may come from the
+  wallpaper, while some widget styles (Kvantum themes) keep their own:
+  if they clash, replace `Kirigami.Theme.highlightColor` in the copy's
+  `config.qml` with a color that fits. Before a release, set the coming
+  version in the copy's `metadata.json`: the advanced settings show it.
+  Resize the dialog back at the end, as Plasma remembers its size. Run the
   copy's `utils/deploy.sh`, open the dialog with the `qdbus …
   evaluateScript` line above, and when the files are written, run
   `utils/deploy.sh` from the repo: the restart closes the dialog without
