@@ -1200,6 +1200,9 @@ ColumnLayout {
                             property string connector: ""
                             readonly property var monitor: root.monitors.find(m => m.connector === connector)
                             y: parent ? parent.height : 0
+                            // Kept inside the dialog, as the style's menus are: a
+                            // popup near its right edge is cut off otherwise.
+                            margins: 0
 
                             contentItem: ColumnLayout {
                                 spacing: Kirigami.Units.smallSpacing
@@ -1300,6 +1303,7 @@ ColumnLayout {
                     QQC2.Popup {
                         id: menuPopup
                         y: menuButton.height
+                        margins: 0
 
                         contentItem: ColumnLayout {
                             spacing: 0

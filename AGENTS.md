@@ -85,8 +85,7 @@ script refuses to replace a folder that is a git checkout.
   itself can't be grabbed), ticks `cfg_ShowAdvancedSettings` and selects
   the spanning folder (`selectedFolder`), grabs again, clicks the first
   monitor's size button (give the copy's `SizeButton` Repeater an id and
-  call `itemAt(0).clicked()`; the last monitor's popup is cut off at the
-  dialog's edge) and grabs dialog and popup, then opens `colorPreview`
+  call `itemAt(0).clicked()`) and grabs dialog and popup, then opens `colorPreview`
   and grabs it once its colors are read. Grabs are asynchronous: leave a
   few seconds between a grab and the next change. The folder list shows
   the real paths, so to keep your user name out of it, have the copy's
