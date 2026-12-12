@@ -124,15 +124,16 @@ Click a folder to see its images. A spanning folder shows wide previews:
 | **Order** | **Random** shuffles all images, spanned and individual together. **A to Z**, **Z to A**, **Newest first** and **Oldest first** go through them by file name or date modified. On an individual turn, the monitors show the next images in line, left to right. |
 | **Positioning** | How an individual image fills its monitor, like **Positioning** in the built-in Slideshow: **Scaled and Cropped** (the default) covers the monitor and cuts off what doesn't fit, **Scaled** stretches the image to the monitor's shape, **Scaled, Keep Proportions** shows the whole image, **Centered** shows it at its own size (smaller only if it's larger than the monitor), **Tiled** repeats it. |
 | **Background** | For **Scaled, Keep Proportions** and **Centered**: what fills the part of the monitor the image leaves free, a blurred copy of the image or a color you pick. |
-| **Desktop menu** | Which entries the desktop's right-click menu shows; the button counts them and its tooltip names them. |
-| **Monitors** | Your monitors, drawn as they are arranged in Display Configuration, when there are several. Click a monitor to put it in the slideshow (highlighted) or take it out (plain). Applying sets the wallpaper type on the monitors you put in, and Plasma's Image wallpaper on the ones you take out. The monitor the dialog belongs to is drawn strongest, in bold, and is always in: to show another wallpaper there, change **Wallpaper type**. Under each monitor is its size, as it reports it; click the size to correct a wrong one. |
-| **Similar colors** | Random order, with several monitors: the individual images shown at the same time are chosen to look alike. The slider goes from **Off** through **Very weak** to **Very strong**; stronger gives closer matches, but look-alike images also come one after another more often. The eye button next to it opens a preview window: a few turns of your own images, one turn per row, grouped at that strength, with the colors read from each one (the most common color on the left, the average on the right). Its slider is the same setting. |
-| **Match physical sizes** | Scales spanned images per monitor, so they have the same real size on monitors with different pixel sizes, and lines continue straight across the bezel. |
-| **Center on the bezel** | Off by default. Full-width images are always centered on the bezel; with this on, panoramas are too, instead of on your monitors as a whole. See below. |
+| **Monitors** | Your monitors, drawn as they are arranged in Display Configuration, when there are several. Click a monitor to put it in the slideshow (highlighted) or take it out (plain). Applying sets the wallpaper type on the monitors you put in, and Plasma's Image wallpaper on the ones you take out. The monitor the dialog belongs to is drawn strongest, in bold, and is always in: to show another wallpaper there, change **Wallpaper type**. Under each monitor is its size, as it reports it; click the size to correct a wrong one (shown with the advanced settings). |
+| **Show advanced settings** | Shows the settings below that are marked *advanced*, the monitors' sizes and the version. Hidden, they still apply. |
+| **Desktop menu** (advanced) | Which entries the desktop's right-click menu shows; the button counts them and its tooltip names them. |
+| **Similar colors** (advanced) | Random order, with several monitors: the individual images shown at the same time are chosen to look alike. The slider goes from **Off** through **Very weak** to **Very strong**; stronger gives closer matches, but look-alike images also come one after another more often. The eye button next to it opens a preview window: a few turns of your own images, one turn per row, grouped at that strength, with the colors read from each one (the most common color on the left, the average on the right). Its slider is the same setting. |
+| **Match physical sizes** (advanced) | Scales spanned images per monitor, so they have the same real size on monitors with different pixel sizes, and lines continue straight across the bezel. |
+| **Center on the bezel** (advanced) | Off by default. Full-width images are always centered on the bezel; with this on, panoramas are too, instead of on your monitors as a whole. See below. |
 
-Above the image previews, the page shows the installed version. The **Check for
-updates** link asks the KDE Store for the latest one; a newer one is installed
-with **Get New Plugins…**.
+With the advanced settings shown, the page shows the installed version above
+the image previews. The **Check for updates** link asks the KDE Store for the
+latest one; a newer one is installed with **Get New Plugins…**.
 
 **Order** and **Desktop menu** open these lists:
 
@@ -211,8 +212,8 @@ To try your own monitors and images, open the
 | **Next Spanned** | Skips ahead to the next spanned image. |
 
 **Open Image** and **Next** are shown by default; the others can
-be turned on under **Desktop menu**, together with a grayed-out "Wallpaper"
-label above them.
+be turned on under **Desktop menu** (tick **Show advanced settings** to see
+it), together with a grayed-out "Wallpaper" label above them.
 
 ### From a command or a shortcut
 
@@ -267,8 +268,8 @@ combination.
 
 **A monitor shows the image at the wrong size.** The plugin uses the
 physical size each monitor reports, and some report a wrong one (TVs
-especially). In the settings, click the size on the monitor in
-**Monitors** and enter its real diagonal. A corrected size is shown in
+especially). In the settings, tick **Show advanced settings**, click the
+size under the monitor in **Monitors** and enter its real diagonal. A corrected size is shown in
 italics, and an arrow next to it goes back to the reported one.
 
 ![The Monitor Sizes popup open over the dialog: each monitor by make, model and connector, with its diagonal in inches](docs/images/monitor-sizes.png)

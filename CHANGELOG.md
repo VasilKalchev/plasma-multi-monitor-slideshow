@@ -28,6 +28,10 @@
   Off through Very weak to Very strong. The eye button next to it opens a
   preview window: a few turns of your own images grouped at that
   strength, with the two colors read from each image.
+- **Show advanced settings**, a checkbox under the basic settings, shows
+  Desktop menu, Similar colors, the monitors' sizes, the spanned-image
+  settings and the version. They're hidden at first, which leaves the
+  image previews more room, and still apply while hidden.
 
 ### Changed
 
@@ -41,14 +45,14 @@
   image previews get more room: the slideshow on the left, Monitors and
   the spanned-image options on the right, with a faint line between them.
   Each setting has a row of its own there; in one column, Change every
-  and Order share a row, and so do Positioning and Background. Similar
-  colors moved under Monitors.
+  and Order share a row, and so do Positioning and Background, and in a
+  narrow dialog each setting has a row of its own.
 - The folder list starts just wide enough for the longest folder path,
   and a handle between it and the image previews can be dragged.
 - The spanned-image options are called **Match physical sizes** and
   **Center on the bezel**.
 - The version in the settings is above the image previews, smaller and
-  fainter.
+  fainter, with the advanced settings.
 - A faint line separates the plugin's settings from Plasma's Layout and
   Wallpaper type.
 - A settings change reaches every monitor as soon as you press Apply. The
@@ -61,15 +65,15 @@
   its own, so with two monitors every image came up twice per round.
 - Spanned images stretch across the monitors that show this wallpaper,
   not across every connected monitor.
-- Monitor sizes are shown and corrected on each monitor in
-  **Monitors**, which replaces the Monitor Sizes button.
+- Monitor sizes are shown (with the advanced settings) and corrected on
+  each monitor in **Monitors**, which replaces the Monitor Sizes button.
   A monitor in the slideshow is filled with the highlight color, and the
   dialog's own monitor with a stronger shade of it.
   The drawing grows so a monitor turned to portrait has room for its
   name, and the size of a monitor stacked over another goes above it.
-- The Context Menu button is now the **Desktop menu** row at the end of
-  the settings. It shows how many entries are shown; its tooltip names
-  them.
+- The Context Menu button is now the **Desktop menu** row, with the
+  advanced settings. It shows how many entries are shown; its tooltip
+  names them.
 - **Individual images** is now called **Positioning**, as in the built-in
   Slideshow, and comes before the spanned-image settings.
 
@@ -93,6 +97,9 @@
   showed.
 - The accent color taken from the wallpaper (Colors, "From current
   wallpaper") now follows each new image, not only the first.
+- In a small settings dialog, the settings no longer stick out past its
+  right edge, and the folders and images no longer shrink to nothing:
+  the page scrolls instead.
 
 ## 1.1.0 (2026-11-11)
 

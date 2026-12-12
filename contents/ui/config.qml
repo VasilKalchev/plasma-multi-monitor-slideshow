@@ -79,6 +79,11 @@ ColumnLayout {
     property bool cfg_ShowNextIndividualActionDefault: false
     property bool cfg_ShowNextSpannedAction: false
     property bool cfg_ShowNextSpannedActionDefault: false
+    // The page shows the advanced settings (a checkbox under the basic
+    // ones). Shared by the screens like every setting, so the dialog of
+    // each monitor looks the same.
+    property bool cfg_ShowAdvancedSettings: false
+    property bool cfg_ShowAdvancedSettingsDefault: false
 
     // Every edit is stamped, so the running wallpaper can tell these are the
     // newest settings and share them with every other screen (see
@@ -603,272 +608,328 @@ ColumnLayout {
 
     spacing: 0
 
+    // -- the width the settings are laid out in --
+    // The dialog's page scrolls when it's taller than the dialog, and its
+    // scroll bar then takes some of the page's width. The settings are laid
+    // out in the width the page has with the scroll bar, and centered in
+    // it, so they stay put when it comes and goes (showing the advanced
+    // settings can make the page scroll), and the layout doesn't change
+    // with it.
+    readonly property Item scrollPage: {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p instanceof Kirigami.ScrollablePage) {
+                return p;
+            }
+        }
+        return null;
+    }
+    QQC2.ScrollBar {
+        id: scrollBarMetrics
+        visible: false
+        orientation: Qt.Vertical
+    }
+    readonly property real layoutWidth: scrollPage
+        ? Math.min(root.width, scrollPage.availableWidth - scrollBarMetrics.implicitWidth) : root.width
+    readonly property real settingsMargin: Math.max(0, Math.floor((layoutWidth - settingsGrid.implicitWidth) / 2))
+
     // A faint line between Plasma's own settings above (Layout, Wallpaper
     // type) and the plugin's, as wide as the settings, not the page.
     Kirigami.Separator {
         id: topSeparator
-        Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: Math.min(settingsGrid.implicitWidth, root.width)
+        Layout.alignment: Qt.AlignLeft
+        Layout.leftMargin: root.settingsMargin
+        Layout.preferredWidth: Math.min(settingsGrid.implicitWidth, root.layoutWidth)
         Layout.bottomMargin: Kirigami.Units.largeSpacing
         weight: Kirigami.Separator.Weight.Light
     }
 
     Kirigami.InlineMessage {
-        Layout.fillWidth: true
+        Layout.preferredWidth: root.layoutWidth
         Layout.bottomMargin: Kirigami.Units.largeSpacing
         visible: root.showOnState === "failed"
         type: Kirigami.MessageType.Error
         text: i18nd(td, "Couldn't set the wallpaper type on the other monitors. Right-click the desktop on each of them, choose Desktop and Wallpaper…, and set Wallpaper type there.")
     }
 
-    // The settings, laid out like the built-in Slideshow's, in two
-    // columns when the page is wide enough, to leave the images more
-    // room: the slideshow on the left, the monitors and spanned images on
-    // the right. In one column the two forms are moved so their labels
-    // end in line. Not with twinFormLayouts: a twin also gets the other's
-    // field width, and Kirigami never forgets one, so the right column
-    // stayed as wide as the left after going to two columns.
+    // The settings, laid out like the built-in Slideshow's: the basic
+    // ones, then a checkbox that shows the advanced ones under it. When
+    // the page is wide enough they are in two columns, to leave the images
+    // more room: the slideshow on the left, the monitors and spanned
+    // images on the right. In one column, Change every and Order share a
+    // row, and so do Positioning and Background, when that fits; on the
+    // narrowest pages each setting has a row of its own.
+    //
+    // Each form sits in a cell as wide as its column, moved so the labels
+    // of a column end in line. The column widths are worked out from the
+    // widest label and field of every form, the advanced ones included
+    // while they're hidden (a hidden form only loses its height), so
+    // showing them moves nothing above the checkbox, and neither does a
+    // setting that changes a field's width. Not with twinFormLayouts: a
+    // twin also gets the other's field width, and Kirigami never forgets
+    // one, so the right column stayed as wide as the left after going to
+    // two columns.
     GridLayout {
         id: settingsGrid
-        // Worked out for the left form with a row each (its layout in two
-        // columns), whatever its current layout, so the choice doesn't
-        // feed back on itself. FormLayout puts largeSpacing between its
-        // labels and fields.
-        readonly property real splitFormWidth: Math.max(labelWidth(form), orderInlineLabel.implicitWidth,
-                                                        backgroundInlineLabel.implicitWidth)
-            + Kirigami.Units.largeSpacing
-            + Math.max(intervalCombo.Layout.preferredWidth, orderCombo.implicitWidth, fillCombo.implicitWidth,
-                       backgroundControls.implicitWidth, menuButton.implicitWidth)
-        readonly property bool twoColumns: splitFormWidth + spannedForm.implicitWidth + 2 * columnSpacing + 1 <= root.width
-        // The width of a form's label column (Kirigami's own twins read
-        // the same value); 0 if a Kirigami version lacks it.
+
+        readonly property bool advanced: root.cfg_ShowAdvancedSettings
+        // FormLayout puts largeSpacing between its labels and fields.
+        readonly property real gap: Kirigami.Units.largeSpacing
+
+        // The width of a form's label column: its widest shown label,
+        // rounded up as the layout rounds it. Kirigami's own
+        // buddiesImplicitWidth is an int, which cuts 89.4 px to 89 while
+        // the column takes 90. Falls back to it if a Kirigami version has
+        // no buddies list, and to 0 without either.
         function labelWidth(f) {
-            return f.children.length > 0 ? (f.children[0].buddiesImplicitWidth || 0) : 0;
+            const lay = f.children.length > 0 ? f.children[0] : null;
+            if (!lay) {
+                return 0;
+            }
+            if (!lay.buddies) {
+                return Math.ceil(lay.buddiesImplicitWidth || 0);
+            }
+            let w = 0;
+            for (const buddy of lay.buddies) {
+                if (buddy.visible && buddy.item && !buddy.item.Kirigami.FormData.isSection) {
+                    w = Math.max(w, buddy.implicitWidth);
+                }
+            }
+            return Math.ceil(w);
         }
-        readonly property real labelsEnd: Math.max(labelWidth(form), labelWidth(spannedForm))
-        Layout.alignment: Qt.AlignHCenter
+
+        // Layouts give every item whole pixels, so each width counts
+        // rounded up.
+        function widest(...widths) {
+            return Math.max(...widths.map(Math.ceil));
+        }
+
+        // Each column with a row per setting. Order and Background count
+        // as rows even while they share one, so the choice of layout
+        // doesn't feed back on itself. The background color button counts
+        // while Blur hides it, and the note under the spanned-image
+        // settings while it's empty.
+        readonly property real backgroundWidth: Math.ceil(backgroundCombo.implicitWidth) + Kirigami.Units.smallSpacing
+                                                + Math.ceil(colorButton.implicitWidth)
+        readonly property real leftLabels: widest(labelWidth(form), orderInlineLabel.implicitWidth,
+                                                  backgroundInlineLabel.implicitWidth, labelWidth(advancedLeft))
+        readonly property real leftFields: widest(intervalCombo.Layout.preferredWidth, orderCombo.implicitWidth,
+                                                  fillCombo.implicitWidth, backgroundWidth, menuButton.implicitWidth,
+                                                  similarRow.implicitWidth, advancedCheck.implicitWidth)
+        readonly property real rightLabels: widest(labelWidth(monitorsForm), labelWidth(advancedRight))
+        readonly property real rightFields: widest(monitorsColumn.implicitWidth, spannedRow.implicitWidth,
+                                                   centerCheck.implicitWidth, spanNoteLabel.Layout.maximumWidth)
+        readonly property real twoColumnWidth: leftLabels + gap + leftFields + 2 * columnSpacing
+                                               + Math.ceil(columnSeparator.implicitWidth) + rightLabels + gap + rightFields
+        // In one column: the same, with every form's labels, and the rows
+        // that Change every and Order, and Positioning and Background,
+        // make together.
+        readonly property real oneLabels: Math.max(leftLabels, rightLabels)
+        readonly property real oneFields: Math.max(leftFields, rightFields)
+        readonly property real inlineFields: Math.max(
+            widest(intervalCombo.Layout.preferredWidth) + widest(orderInlineLabel.implicitWidth) + widest(orderCombo.implicitWidth),
+            widest(fillCombo.implicitWidth) + widest(backgroundInlineLabel.implicitWidth) + backgroundWidth)
+            + 2 * Kirigami.Units.smallSpacing + Kirigami.Units.largeSpacing
+
+        // Two columns only with several monitors: with one, the right
+        // column has nothing but the advanced spanned-image settings.
+        readonly property bool twoColumns: root.monitors.length > 1 && twoColumnWidth <= root.layoutWidth
+        readonly property bool inlineRows: !twoColumns
+            && oneLabels + gap + Math.max(oneFields, inlineFields) <= root.layoutWidth
+        // Order and Background on rows of their own.
+        readonly property bool splitRows: !inlineRows
+
+        // Where the labels end in each column, and the columns' widths.
+        readonly property real leftLabelsEnd: twoColumns ? leftLabels : oneLabels
+        readonly property real rightLabelsEnd: twoColumns ? rightLabels : oneLabels
+        readonly property real leftColumn: twoColumns ? Math.ceil(leftLabels + gap + leftFields)
+                                         : Math.ceil(oneLabels + gap + (inlineRows ? Math.max(oneFields, inlineFields) : oneFields))
+        readonly property real rightColumn: twoColumns ? Math.ceil(rightLabels + gap + rightFields) : leftColumn
+
+        Layout.alignment: Qt.AlignLeft
+        Layout.leftMargin: root.settingsMargin
         Layout.bottomMargin: Kirigami.Units.largeSpacing
         // Otherwise it takes the separator's fillHeight and grows.
         Layout.fillHeight: false
         columns: twoColumns ? 3 : 1
         columnSpacing: Kirigami.Units.gridUnit
-        rowSpacing: Kirigami.Units.smallSpacing
+        // The cells' top margins space the rows: a hidden form's row has
+        // no height, and no gap either.
+        rowSpacing: 0
 
-        Kirigami.FormLayout {
-            id: form
-            Layout.fillWidth: false
+        Item {
             Layout.alignment: Qt.AlignTop | Qt.AlignLeft
-            Layout.leftMargin: settingsGrid.twoColumns ? 0 : settingsGrid.labelsEnd - settingsGrid.labelWidth(form)
+            implicitWidth: settingsGrid.leftColumn
+            implicitHeight: form.implicitHeight
 
-            // Change every and Order share a row in one column, where height
-            // is short, and take a row each in two, where width is: the
-            // Order combo moves between the rows. Positioning and
-            // Background do the same.
-            RowLayout {
-                id: intervalRow
-                Kirigami.FormData.label: i18nd(td, "Change every:")
-                spacing: Kirigami.Units.smallSpacing
+            Kirigami.FormLayout {
+                id: form
+                x: settingsGrid.leftLabelsEnd - settingsGrid.labelWidth(form)
+                width: implicitWidth
 
-                QQC2.ComboBox {
-                    id: intervalCombo
-                    editable: true
-                    textRole: "text"
-                    valueRole: "value"
-                    // The presets, then Custom…, which puts the cursor in the
-                    // field: that it can be typed into isn't obvious otherwise.
-                    model: root.intervalPresets.map(function (s) {
-                        return { value: s, text: root.intervalText(s) };
-                    }).concat([{ value: -1, text: i18nd(td, "Custom…") }])
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 9
-
-                    // Shows cfg_SlideInterval: its preset, or its own text.
-                    function show() {
-                        currentIndex = indexOfValue(root.cfg_SlideInterval);
-                        editText = root.intervalText(root.cfg_SlideInterval);
-                    }
-                    function commit() {
-                        var s = root.parseInterval(editText);
-                        if (s >= 0 && s !== root.cfg_SlideInterval) {
-                            root.cfg_SlideInterval = s;
-                            root.stamp();
-                        }
-                        show();
-                    }
-                    // Custom…: the current time, selected, so typing replaces it.
-                    function beginCustom() {
-                        show();
-                        contentItem.forceActiveFocus();
-                        contentItem.selectAll();
-                    }
-                    Component.onCompleted: show()
-                    Connections {
-                        target: root
-                        function onCfg_SlideIntervalChanged() { intervalCombo.show(); }
-                    }
-                    onActivated: (index) => {
-                        if (index >= root.intervalPresets.length) {
-                            Qt.callLater(beginCustom);
-                            return;
-                        }
-                        root.cfg_SlideInterval = root.intervalPresets[index];
-                        root.stamp();
-                    }
-                    // After the ComboBox's own handling of the typed text.
-                    onAccepted: Qt.callLater(commit)
-                    Connections {
-                        target: intervalCombo.contentItem
-                        ignoreUnknownSignals: true
-                        function onEditingFinished() { Qt.callLater(intervalCombo.commit); }
-                    }
-
-                    QQC2.ToolTip.visible: hovered && !popup.visible
-                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Pick a time, or Custom… to type one, such as 45, 1h 30m or 2:15; a number on its own is minutes. Never switches automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
-                }
-
-                QQC2.Label {
-                    id: orderInlineLabel
-                    visible: !settingsGrid.twoColumns
-                    Layout.leftMargin: Kirigami.Units.largeSpacing
-                    text: i18nd(td, "Order:")
-                }
-
-                QQC2.ComboBox {
-                    id: orderCombo
-                    parent: settingsGrid.twoColumns ? orderRow : intervalRow
-                    model: [
-                        i18nd(td, "Random"),
-                        i18nd(td, "A to Z"),
-                        i18nd(td, "Z to A"),
-                        i18nd(td, "Newest first"),
-                        i18nd(td, "Oldest first")
-                    ]
-                    currentIndex: Math.max(0, Math.min(4, root.cfg_SlideshowOrder))
-                    onActivated: (index) => { root.cfg_SlideshowOrder = index; root.stamp(); }
-
-                    QQC2.ToolTip.visible: hovered && !popup.visible
-                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "Spanned and individual images take turns in one sequence. Random shuffles it. The other orders go through the images by file name or by date modified; on an individual turn the monitors show the next images in line, left to right.")
-                }
-            }
-
-            RowLayout {
-                id: orderRow
-                Kirigami.FormData.label: i18nd(td, "Order:")
-                visible: settingsGrid.twoColumns
-            }
-
-            RowLayout {
-                id: positioningRow
-                Kirigami.FormData.label: i18nd(td, "Positioning:")
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.ComboBox {
-                    id: fillCombo
-                    model: root.fillModes
-                    textRole: "text"
-                    valueRole: "value"
-                    currentIndex: Math.max(0, root.fillModes.findIndex(m => m.value === root.cfg_SingleFillMode))
-                    onActivated: (index) => { root.cfg_SingleFillMode = root.fillModes[index].value; root.stamp(); }
-
-                    QQC2.ToolTip.visible: hovered && !popup.visible
-                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "How an individual image fills its monitor. Scaled and Cropped covers the monitor and cuts off what doesn't fit. Scaled stretches the image to the monitor's shape. Scaled, Keep Proportions shows the whole image. Centered shows it at its own size, made smaller only if it's larger than the monitor. Tiled repeats it.")
-                }
-
-                QQC2.Label {
-                    id: backgroundInlineLabel
-                    visible: !settingsGrid.twoColumns
-                    enabled: root.fillModeHasBackground
-                    Layout.leftMargin: Kirigami.Units.largeSpacing
-                    text: i18nd(td, "Background:")
-                }
-
+                // Change every and Order share a row in one column, where
+                // height is short, and take a row each where width is: the
+                // Order combo moves between the rows. Positioning and
+                // Background do the same.
                 RowLayout {
-                    id: backgroundControls
-                    parent: settingsGrid.twoColumns ? backgroundRow : positioningRow
-                    enabled: root.fillModeHasBackground
+                    id: intervalRow
+                    Kirigami.FormData.label: i18nd(td, "Change every:")
                     spacing: Kirigami.Units.smallSpacing
 
                     QQC2.ComboBox {
-                        model: [
-                            i18nd(td, "Blur"),
-                            i18nd(td, "Solid color")
-                        ]
-                        currentIndex: root.cfg_SingleBlur ? 0 : 1
-                        onActivated: (index) => { root.cfg_SingleBlur = index === 0; root.stamp(); }
+                        id: intervalCombo
+                        editable: true
+                        textRole: "text"
+                        valueRole: "value"
+                        // The presets, then Custom…, which puts the cursor in the
+                        // field: that it can be typed into isn't obvious otherwise.
+                        model: root.intervalPresets.map(function (s) {
+                            return { value: s, text: root.intervalText(s) };
+                        }).concat([{ value: -1, text: i18nd(td, "Custom…") }])
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+
+                        // Shows cfg_SlideInterval: its preset, or its own text.
+                        function show() {
+                            currentIndex = indexOfValue(root.cfg_SlideInterval);
+                            editText = root.intervalText(root.cfg_SlideInterval);
+                        }
+                        function commit() {
+                            var s = root.parseInterval(editText);
+                            if (s >= 0 && s !== root.cfg_SlideInterval) {
+                                root.cfg_SlideInterval = s;
+                                root.stamp();
+                            }
+                            show();
+                        }
+                        // Custom…: the current time, selected, so typing replaces it.
+                        function beginCustom() {
+                            show();
+                            contentItem.forceActiveFocus();
+                            contentItem.selectAll();
+                        }
+                        Component.onCompleted: show()
+                        Connections {
+                            target: root
+                            function onCfg_SlideIntervalChanged() { intervalCombo.show(); }
+                        }
+                        onActivated: (index) => {
+                            if (index >= root.intervalPresets.length) {
+                                Qt.callLater(beginCustom);
+                                return;
+                            }
+                            root.cfg_SlideInterval = root.intervalPresets[index];
+                            root.stamp();
+                        }
+                        // After the ComboBox's own handling of the typed text.
+                        onAccepted: Qt.callLater(commit)
+                        Connections {
+                            target: intervalCombo.contentItem
+                            ignoreUnknownSignals: true
+                            function onEditingFinished() { Qt.callLater(intervalCombo.commit); }
+                        }
 
                         QQC2.ToolTip.visible: hovered && !popup.visible
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        QQC2.ToolTip.text: root.fillModeHasBackground
-                            ? i18nd(td, "What fills the part of the monitor the image leaves free: a blurred copy of the image, or a color")
-                            : i18nd(td, "Only Scaled, Keep Proportions and Centered can leave part of the monitor free")
+                        QQC2.ToolTip.text: i18nd(td, "How long each image stays up. Pick a time, or Custom… to type one, such as 45, 1h 30m or 2:15; a number on its own is minutes. Never switches automatic changes off: the images then change only with Next in the desktop's right-click menu, and the folders are read again only then.")
                     }
 
-                    // `color` is the dialog's own property, which the dialog
-                    // assigns: a binding wouldn't survive, so it is set by hand.
-                    KQuickControls.ColorButton {
-                        id: colorButton
-                        visible: !root.cfg_SingleBlur
+                    QQC2.Label {
+                        id: orderInlineLabel
+                        visible: !settingsGrid.splitRows
+                        Layout.leftMargin: Kirigami.Units.largeSpacing
+                        text: i18nd(td, "Order:")
+                    }
+
+                    QQC2.ComboBox {
+                        id: orderCombo
+                        parent: settingsGrid.splitRows ? orderRow : intervalRow
+                        model: [
+                            i18nd(td, "Random"),
+                            i18nd(td, "A to Z"),
+                            i18nd(td, "Z to A"),
+                            i18nd(td, "Newest first"),
+                            i18nd(td, "Oldest first")
+                        ]
+                        currentIndex: Math.max(0, Math.min(4, root.cfg_SlideshowOrder))
+                        onActivated: (index) => { root.cfg_SlideshowOrder = index; root.stamp(); }
+
+                        QQC2.ToolTip.visible: hovered && !popup.visible
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        QQC2.ToolTip.text: i18nd(td, "Spanned and individual images take turns in one sequence. Random shuffles it. The other orders go through the images by file name or by date modified; on an individual turn the monitors show the next images in line, left to right.")
+                    }
+                }
+
+                RowLayout {
+                    id: orderRow
+                    Kirigami.FormData.label: i18nd(td, "Order:")
+                    visible: settingsGrid.splitRows
+                }
+
+                RowLayout {
+                    id: positioningRow
+                    Kirigami.FormData.label: i18nd(td, "Positioning:")
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.ComboBox {
+                        id: fillCombo
+                        model: root.fillModes
+                        textRole: "text"
+                        valueRole: "value"
+                        currentIndex: Math.max(0, root.fillModes.findIndex(m => m.value === root.cfg_SingleFillMode))
+                        onActivated: (index) => { root.cfg_SingleFillMode = root.fillModes[index].value; root.stamp(); }
+
+                        QQC2.ToolTip.visible: hovered && !popup.visible
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        QQC2.ToolTip.text: i18nd(td, "How an individual image fills its monitor. Scaled and Cropped covers the monitor and cuts off what doesn't fit. Scaled stretches the image to the monitor's shape. Scaled, Keep Proportions shows the whole image. Centered shows it at its own size, made smaller only if it's larger than the monitor. Tiled repeats it.")
+                    }
+
+                    QQC2.Label {
+                        id: backgroundInlineLabel
+                        visible: !settingsGrid.splitRows
                         enabled: root.fillModeHasBackground
-                        showAlphaChannel: false
-                        dialogTitle: i18nd(td, "Select Background Color")
-                        Component.onCompleted: color = root.cfg_SingleColor
-                        onAccepted: (color) => { root.cfg_SingleColor = color; root.stamp(); }
+                        Layout.leftMargin: Kirigami.Units.largeSpacing
+                        text: i18nd(td, "Background:")
                     }
-                }
-            }
 
-            RowLayout {
-                id: backgroundRow
-                Kirigami.FormData.label: i18nd(td, "Background:")
-                visible: settingsGrid.twoColumns
-            }
+                    RowLayout {
+                        id: backgroundControls
+                        parent: settingsGrid.splitRows ? backgroundRow : positioningRow
+                        enabled: root.fillModeHasBackground
+                        spacing: Kirigami.Units.smallSpacing
 
-            // The wallpaper entries in the desktop's right-click menu.
-            QQC2.Button {
-                id: menuButton
-                Kirigami.FormData.label: i18nd(td, "Desktop menu:")
-                icon.name: "application-menu"
-                text: {
-                    const n = root.shownMenuEntries.length;
-                    if (n === 0) {
-                        return i18nd(td, "No entries");
-                    }
-                    if (n === root.menuEntries.length) {
-                        return i18nd(td, "All entries");
-                    }
-                    return i18ndp(td, "%1 entry", "%1 entries", n);
-                }
-                onClicked: menuPopup.opened ? menuPopup.close() : menuPopup.open()
+                        QQC2.ComboBox {
+                            id: backgroundCombo
+                            model: [
+                                i18nd(td, "Blur"),
+                                i18nd(td, "Solid color")
+                            ]
+                            currentIndex: root.cfg_SingleBlur ? 0 : 1
+                            onActivated: (index) => { root.cfg_SingleBlur = index === 0; root.stamp(); }
 
-                QQC2.ToolTip.visible: hovered && !menuPopup.visible
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: (root.shownMenuEntries.length > 0
-                    ? i18nd(td, "Shown: %1.", root.shownMenuEntries.join(", ")) + "\n" : "")
-                    + i18nd(td, "The wallpaper's entries in the desktop's right-click menu. Click to choose them.")
+                            QQC2.ToolTip.visible: hovered && !popup.visible
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            QQC2.ToolTip.text: root.fillModeHasBackground
+                                ? i18nd(td, "What fills the part of the monitor the image leaves free: a blurred copy of the image, or a color")
+                                : i18nd(td, "Only Scaled, Keep Proportions and Centered can leave part of the monitor free")
+                        }
 
-                QQC2.Popup {
-                    id: menuPopup
-                    y: menuButton.height
-
-                    contentItem: ColumnLayout {
-                        spacing: 0
-
-                        Repeater {
-                            model: root.menuEntries
-
-                            QQC2.CheckBox {
-                                required property var modelData
-                                text: modelData.text
-                                checked: root["cfg_" + modelData.key]
-                                onToggled: { root["cfg_" + modelData.key] = checked; root.stamp(); }
-                                QQC2.ToolTip.visible: hovered
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                                QQC2.ToolTip.text: modelData.tip
-                            }
+                        // `color` is the dialog's own property, which the dialog
+                        // assigns: a binding wouldn't survive, so it is set by hand.
+                        KQuickControls.ColorButton {
+                            id: colorButton
+                            visible: !root.cfg_SingleBlur
+                            enabled: root.fillModeHasBackground
+                            showAlphaChannel: false
+                            dialogTitle: i18nd(td, "Select Background Color")
+                            Component.onCompleted: color = root.cfg_SingleColor
+                            onAccepted: (color) => { root.cfg_SingleColor = color; root.stamp(); }
                         }
                     }
+                }
+
+                RowLayout {
+                    id: backgroundRow
+                    Kirigami.FormData.label: i18nd(td, "Background:")
+                    visible: settingsGrid.splitRows
                 }
             }
         }
@@ -876,377 +937,498 @@ ColumnLayout {
         // A very faint line between the columns; layouts skip it while
         // hidden, in one column.
         Kirigami.Separator {
-            visible: settingsGrid.twoColumns
+            id: columnSeparator
+            visible: settingsGrid.twoColumns && monitorsCell.visible
             Layout.fillHeight: true
             weight: Kirigami.Separator.Weight.Light
             opacity: 0.5
         }
 
-        Kirigami.FormLayout {
-            id: spannedForm
-            Layout.fillWidth: false
+        Item {
+            id: monitorsCell
+            visible: monitorsColumn.visible
             Layout.alignment: Qt.AlignTop | Qt.AlignLeft
-            Layout.leftMargin: settingsGrid.twoColumns ? 0 : settingsGrid.labelsEnd - settingsGrid.labelWidth(spannedForm)
+            Layout.topMargin: settingsGrid.twoColumns ? 0 : Kirigami.Units.smallSpacing
+            implicitWidth: settingsGrid.rightColumn
+            implicitHeight: monitorsForm.implicitHeight
 
-            // The monitors drawn as they are arranged, like Display
-            // Configuration does, each clickable (in the shell) and with its
-            // size under it (or over it, see sizePlaces).
-            ColumnLayout {
-                id: monitorsColumn
-                Kirigami.FormData.label: i18nd(td, "Monitors:")
-                visible: root.monitors.length > 1
-                enabled: root.showOnState !== "busy"
-                spacing: 0
+            Kirigami.FormLayout {
+                id: monitorsForm
+                x: settingsGrid.rightLabelsEnd - settingsGrid.labelWidth(monitorsForm)
+                width: implicitWidth
 
-                // The sizes, each centered on its monitor (kept inside the
-                // map's width); click one to correct it. A size can be wider
-                // than a narrow monitor. The lowest monitors' sizes go under
-                // the map; one that would overlap another, such as that of a
-                // monitor over the central one, goes above it, the topmost
-                // monitors' first, and any still left on more rows under it.
-                function sizeMiddle(m) {
-                    return (m.x - showOnMap.box.x + m.w / 2) * showOnMap.scale;
-                }
-                function sizeLeft(middle, width) {
-                    return Math.round(Math.max(0, Math.min(middle - width / 2, showOnMap.implicitWidth - width)));
-                }
-                // { side, row } for each monitor, in root.monitors' order: side
-                // 1 is under the map, -1 above, and row 0 the one next to it.
-                readonly property var sizePlaces: {
-                    const taken = [];
-                    const places = [];
-                    const spans = root.monitors.map(m => {
-                        const w = sizeFont.advanceWidth(root.inchesText(m.inches)) + sizeMetrics.leftPadding + sizeMetrics.rightPadding;
-                        const l = sizeLeft(sizeMiddle(m), w);
-                        return { l: l, r: l + w + Kirigami.Units.smallSpacing };
-                    });
-                    const place = (i, side, row) => {
-                        if (taken.some(t => t.side === side && t.row === row && t.l < spans[i].r && spans[i].l < t.r)) {
-                            return false;
-                        }
-                        taken.push({ side: side, row: row, l: spans[i].l, r: spans[i].r });
-                        places[i] = { side: side, row: row };
-                        return true;
-                    };
-                    const all = root.monitors.map((m, i) => i);
-                    const bottom = i => root.monitors[i].y + root.monitors[i].h;
-                    const left = all.sort((a, b) => bottom(b) - bottom(a)).filter(i => !place(i, 1, 0))
-                        .sort((a, b) => root.monitors[a].y - root.monitors[b].y).filter(i => !place(i, -1, 0));
-                    for (const i of left) {
-                        let row = 1;
-                        while (!place(i, 1, row)) {
-                            row++;
-                        }
+                // The monitors drawn as they are arranged, like Display
+                // Configuration does, each clickable (in the shell) and with
+                // its size under it (or over it, see sizePlaces). The sizes
+                // are advanced settings: hidden, they keep their room, so
+                // showing them moves nothing.
+                ColumnLayout {
+                    id: monitorsColumn
+                    Kirigami.FormData.label: i18nd(td, "Monitors:")
+                    visible: root.monitors.length > 1
+                    enabled: root.showOnState !== "busy"
+                    spacing: 0
+
+                    // The sizes, each centered on its monitor (kept inside the
+                    // map's width); click one to correct it. A size can be wider
+                    // than a narrow monitor. The lowest monitors' sizes go under
+                    // the map; one that would overlap another, such as that of a
+                    // monitor over the central one, goes above it, the topmost
+                    // monitors' first, and any still left on more rows under it.
+                    function sizeMiddle(m) {
+                        return (m.x - showOnMap.box.x + m.w / 2) * showOnMap.scale;
                     }
-                    return places;
-                }
-                function sizeRows(side) {
-                    return sizePlaces.reduce((n, p) => p.side === side ? Math.max(n, p.row + 1) : n, 0);
-                }
-
-                QQC2.ToolButton {
-                    id: sizeMetrics
-                    visible: false
-                    padding: Kirigami.Units.smallSpacing / 2
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                    text: "0"
-                }
-                FontMetrics {
-                    id: sizeFont
-                    font: sizeMetrics.font
-                }
-
-                component SizeButton: QQC2.ToolButton {
-                    id: sizeButton
-                    required property var modelData
-                    required property int index
-                    property int side: 1
-                    readonly property var place: monitorsColumn.sizePlaces[index] || { side: 1, row: 0 }
-                    visible: place.side === side
-                    x: monitorsColumn.sizeLeft(monitorsColumn.sizeMiddle(modelData), width)
-                    y: (side > 0 ? place.row : monitorsColumn.sizeRows(-1) - 1 - place.row) * sizeMetrics.implicitHeight
-                    padding: Kirigami.Units.smallSpacing / 2
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                    font.italic: modelData.corrected
-                    text: root.inchesText(modelData.inches)
-                    onClicked: {
-                        sizePopup.connector = modelData.connector;
-                        sizePopup.parent = sizeButton;
-                        sizePopup.open();
+                    function sizeLeft(middle, width) {
+                        return Math.round(Math.max(0, Math.min(middle - width / 2, showOnMap.implicitWidth - width)));
                     }
-
-                    QQC2.ToolTip.visible: hovered && !sizePopup.visible
-                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: (modelData.corrected
-                        ? i18nd(td, "%1: %2, corrected from the reported %3", modelData.name, root.inchesText(modelData.inches), root.inchesText(modelData.reported))
-                        : i18nd(td, "%1: %2, as the monitor reports it", modelData.name, root.inchesText(modelData.inches)))
-                        + "\n" + i18nd(td, "Click to correct a wrong size")
-                }
-
-                Item {
-                    visible: implicitHeight > 0
-                    implicitWidth: showOnMap.implicitWidth
-                    implicitHeight: monitorsColumn.sizeRows(-1) * sizeMetrics.implicitHeight
-
-                    Repeater {
-                        model: root.monitors
-                        SizeButton {
-                            side: -1
-                        }
-                    }
-                }
-
-                Item {
-                    id: showOnMap
-                    readonly property var box: {
-                        let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-                        for (const m of root.monitors) {
-                            x1 = Math.min(x1, m.x);
-                            y1 = Math.min(y1, m.y);
-                            x2 = Math.max(x2, m.x + m.w);
-                            y2 = Math.max(y2, m.y + m.h);
-                        }
-                        return root.monitors.length > 0 ? { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } : { x: 0, y: 0, w: 1, h: 1 };
-                    }
-                    // At most 12 by 3.6 grid units, but grown (up to 18 by 6) so
-                    // the narrowest monitor, such as one turned to portrait or
-                    // one of a row with a monitor above, is wide enough for
-                    // its name.
-                    readonly property real narrowest: root.monitors.reduce((n, m) => Math.min(n, m.w), Infinity)
-                    readonly property real scale: Math.min(
-                        Math.max(Math.min(Kirigami.Units.gridUnit * 12 / box.w, Kirigami.Units.gridUnit * 3.6 / box.h),
-                                 Kirigami.Units.gridUnit * 4 / narrowest),
-                        Kirigami.Units.gridUnit * 18 / box.w, Kirigami.Units.gridUnit * 6 / box.h)
-                    implicitWidth: Math.round(box.w * scale)
-                    implicitHeight: Math.round(box.h * scale)
-
-                    Repeater {
-                        model: root.monitors
-
-                        Rectangle {
-                            id: monitor
-                            required property var modelData
-                            readonly property string key: root.posKey(modelData.x, modelData.y)
-                            // Clickable only once the shell has said where
-                            // the wallpaper runs.
-                            readonly property bool tickable: root.shellEntry(key) !== undefined
-                            readonly property bool own: root.isOwn(key)
-                            readonly property bool shown: tickable && root.shownAt(key)
-                            // A small gap, so neighbours read as separate monitors.
-                            readonly property real gap: Kirigami.Units.smallSpacing / 2
-
-                            x: Math.round((modelData.x - showOnMap.box.x) * showOnMap.scale + gap)
-                            y: Math.round((modelData.y - showOnMap.box.y) * showOnMap.scale + gap)
-                            width: Math.round(modelData.w * showOnMap.scale - 2 * gap)
-                            height: Math.round(modelData.h * showOnMap.scale - 2 * gap)
-                            radius: Kirigami.Units.cornerRadius
-                            // Click a monitor to put it in or take it out. One
-                            // in the slideshow is filled with the highlight
-                            // color (a tint of it was too close to the
-                            // background with muted dark themes), one left out
-                            // is plain and faint, and this dialog's monitor,
-                            // always in, is highlighted: a stronger shade of
-                            // the same color, away from the background. A ring
-                            // around it looked like focus, as if to click.
-                            color: own ? root.ownMonitorColor
-                                 : shown ? Kirigami.Theme.highlightColor
-                                 : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.04)
-                            border.width: shown || own ? 0 : 1
-                            border.color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
-
-                            // Also over this dialog's monitor, which takes no clicks.
-                            HoverHandler {
-                                id: monitorHover
+                    // { side, row } for each monitor, in root.monitors' order: side
+                    // 1 is under the map, -1 above, and row 0 the one next to it.
+                    readonly property var sizePlaces: {
+                        const taken = [];
+                        const places = [];
+                        const spans = root.monitors.map(m => {
+                            const w = sizeFont.advanceWidth(root.inchesText(m.inches)) + sizeMetrics.leftPadding + sizeMetrics.rightPadding;
+                            const l = sizeLeft(sizeMiddle(m), w);
+                            return { l: l, r: l + w + Kirigami.Units.smallSpacing };
+                        });
+                        const place = (i, side, row) => {
+                            if (taken.some(t => t.side === side && t.row === row && t.l < spans[i].r && spans[i].l < t.r)) {
+                                return false;
                             }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: monitor.tickable && !monitor.own
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.setShown(monitor.key, !monitor.shown)
+                            taken.push({ side: side, row: row, l: spans[i].l, r: spans[i].r });
+                            places[i] = { side: side, row: row };
+                            return true;
+                        };
+                        const all = root.monitors.map((m, i) => i);
+                        const bottom = i => root.monitors[i].y + root.monitors[i].h;
+                        const left = all.sort((a, b) => bottom(b) - bottom(a)).filter(i => !place(i, 1, 0))
+                            .sort((a, b) => root.monitors[a].y - root.monitors[b].y).filter(i => !place(i, -1, 0));
+                        for (const i of left) {
+                            let row = 1;
+                            while (!place(i, 1, row)) {
+                                row++;
                             }
+                        }
+                        return places;
+                    }
+                    function sizeRows(side) {
+                        return sizePlaces.reduce((n, p) => p.side === side ? Math.max(n, p.row + 1) : n, 0);
+                    }
 
-                            QQC2.Label {
-                                anchors.fill: parent
-                                anchors.margins: Kirigami.Units.smallSpacing / 2
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                elide: Text.ElideRight
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 2
-                                opacity: monitor.shown || !monitor.tickable ? 1 : 0.5
-                                color: monitor.shown || monitor.own ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                                font.pointSize: Kirigami.Theme.smallFont.pointSize
-                                font.bold: monitor.own
-                                text: monitor.modelData.model
+                    QQC2.ToolButton {
+                        id: sizeMetrics
+                        visible: false
+                        padding: Kirigami.Units.smallSpacing / 2
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        text: "0"
+                    }
+                    FontMetrics {
+                        id: sizeFont
+                        font: sizeMetrics.font
+                    }
+
+                    component SizeButton: QQC2.ToolButton {
+                        id: sizeButton
+                        required property var modelData
+                        required property int index
+                        property int side: 1
+                        readonly property var place: monitorsColumn.sizePlaces[index] || { side: 1, row: 0 }
+                        visible: place.side === side && settingsGrid.advanced
+                        x: monitorsColumn.sizeLeft(monitorsColumn.sizeMiddle(modelData), width)
+                        y: (side > 0 ? place.row : monitorsColumn.sizeRows(-1) - 1 - place.row) * sizeMetrics.implicitHeight
+                        padding: Kirigami.Units.smallSpacing / 2
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        font.italic: modelData.corrected
+                        text: root.inchesText(modelData.inches)
+                        onClicked: {
+                            sizePopup.connector = modelData.connector;
+                            sizePopup.parent = sizeButton;
+                            sizePopup.open();
+                        }
+
+                        QQC2.ToolTip.visible: hovered && !sizePopup.visible
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        QQC2.ToolTip.text: (modelData.corrected
+                            ? i18nd(td, "%1: %2, corrected from the reported %3", modelData.name, root.inchesText(modelData.inches), root.inchesText(modelData.reported))
+                            : i18nd(td, "%1: %2, as the monitor reports it", modelData.name, root.inchesText(modelData.inches)))
+                            + "\n" + i18nd(td, "Click to correct a wrong size")
+                    }
+
+                    Item {
+                        visible: implicitHeight > 0
+                        implicitWidth: showOnMap.implicitWidth
+                        implicitHeight: monitorsColumn.sizeRows(-1) * sizeMetrics.implicitHeight
+
+                        Repeater {
+                            model: root.monitors
+                            SizeButton {
+                                side: -1
                             }
-
-                            QQC2.ToolTip.visible: monitorHover.hovered
-                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            QQC2.ToolTip.text: modelData.name + "\n" + (!tickable ? ""
-                                : own ? i18nd(td, "This dialog's monitor, always in the slideshow. To show another wallpaper on it, change Wallpaper type above.")
-                                : i18nd(td, "Click to put this monitor in the slideshow or take it out. Plasma keeps a wallpaper type for each monitor: on Apply, a monitor you put in gets this wallpaper, and one you take out gets Plasma's Image wallpaper. Spanned images stretch across the monitors in the slideshow."))
                         }
                     }
-                }
 
-                Item {
-                    implicitWidth: showOnMap.implicitWidth
-                    implicitHeight: monitorsColumn.sizeRows(1) * sizeMetrics.implicitHeight
+                    Item {
+                        id: showOnMap
+                        readonly property var box: {
+                            let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+                            for (const m of root.monitors) {
+                                x1 = Math.min(x1, m.x);
+                                y1 = Math.min(y1, m.y);
+                                x2 = Math.max(x2, m.x + m.w);
+                                y2 = Math.max(y2, m.y + m.h);
+                            }
+                            return root.monitors.length > 0 ? { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } : { x: 0, y: 0, w: 1, h: 1 };
+                        }
+                        // At most 12 by 3.6 grid units, but grown (up to 18 by 6) so
+                        // the narrowest monitor, such as one turned to portrait or
+                        // one of a row with a monitor above, is wide enough for
+                        // its name. Never wider than the page leaves the fields
+                        // in one column.
+                        readonly property real narrowest: root.monitors.reduce((n, m) => Math.min(n, m.w), Infinity)
+                        readonly property real scale: Math.min(
+                            Math.max(Math.min(Kirigami.Units.gridUnit * 12 / box.w, Kirigami.Units.gridUnit * 3.6 / box.h),
+                                     Kirigami.Units.gridUnit * 4 / narrowest),
+                            Kirigami.Units.gridUnit * 18 / box.w, Kirigami.Units.gridUnit * 6 / box.h,
+                            Math.max(Kirigami.Units.gridUnit * 8, root.layoutWidth - Math.ceil(settingsGrid.oneLabels + settingsGrid.gap)) / box.w)
+                        implicitWidth: Math.round(box.w * scale)
+                        implicitHeight: Math.round(box.h * scale)
 
-                    Repeater {
-                        model: root.monitors
-                        SizeButton {}
+                        Repeater {
+                            model: root.monitors
+
+                            Rectangle {
+                                id: monitor
+                                required property var modelData
+                                readonly property string key: root.posKey(modelData.x, modelData.y)
+                                // Clickable only once the shell has said where
+                                // the wallpaper runs.
+                                readonly property bool tickable: root.shellEntry(key) !== undefined
+                                readonly property bool own: root.isOwn(key)
+                                readonly property bool shown: tickable && root.shownAt(key)
+                                // A small gap, so neighbours read as separate monitors.
+                                readonly property real gap: Kirigami.Units.smallSpacing / 2
+
+                                x: Math.round((modelData.x - showOnMap.box.x) * showOnMap.scale + gap)
+                                y: Math.round((modelData.y - showOnMap.box.y) * showOnMap.scale + gap)
+                                width: Math.round(modelData.w * showOnMap.scale - 2 * gap)
+                                height: Math.round(modelData.h * showOnMap.scale - 2 * gap)
+                                radius: Kirigami.Units.cornerRadius
+                                // Click a monitor to put it in or take it out. One
+                                // in the slideshow is filled with the highlight
+                                // color (a tint of it was too close to the
+                                // background with muted dark themes), one left out
+                                // is plain and faint, and this dialog's monitor,
+                                // always in, is highlighted: a stronger shade of
+                                // the same color, away from the background. A ring
+                                // around it looked like focus, as if to click.
+                                color: own ? root.ownMonitorColor
+                                     : shown ? Kirigami.Theme.highlightColor
+                                     : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.04)
+                                border.width: shown || own ? 0 : 1
+                                border.color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+
+                                // Also over this dialog's monitor, which takes no clicks.
+                                HoverHandler {
+                                    id: monitorHover
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: monitor.tickable && !monitor.own
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.setShown(monitor.key, !monitor.shown)
+                                }
+
+                                QQC2.Label {
+                                    anchors.fill: parent
+                                    anchors.margins: Kirigami.Units.smallSpacing / 2
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    elide: Text.ElideRight
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
+                                    opacity: monitor.shown || !monitor.tickable ? 1 : 0.5
+                                    color: monitor.shown || monitor.own ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                    font.bold: monitor.own
+                                    text: monitor.modelData.model
+                                }
+
+                                QQC2.ToolTip.visible: monitorHover.hovered
+                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                QQC2.ToolTip.text: modelData.name + "\n" + (!tickable ? ""
+                                    : own ? i18nd(td, "This dialog's monitor, always in the slideshow. To show another wallpaper on it, change Wallpaper type above.")
+                                    : i18nd(td, "Click to put this monitor in the slideshow or take it out. Plasma keeps a wallpaper type for each monitor: on Apply, a monitor you put in gets this wallpaper, and one you take out gets Plasma's Image wallpaper. Spanned images stretch across the monitors in the slideshow."))
+                            }
+                        }
                     }
 
-                    QQC2.Popup {
-                        id: sizePopup
-                        property string connector: ""
-                        readonly property var monitor: root.monitors.find(m => m.connector === connector)
-                        y: parent ? parent.height : 0
+                    Item {
+                        implicitWidth: showOnMap.implicitWidth
+                        implicitHeight: monitorsColumn.sizeRows(1) * sizeMetrics.implicitHeight
 
-                        contentItem: ColumnLayout {
-                            spacing: Kirigami.Units.smallSpacing
+                        Repeater {
+                            model: root.monitors
+                            SizeButton {}
+                        }
 
-                            QQC2.Label {
-                                Layout.maximumWidth: Kirigami.Units.gridUnit * 20
-                                wrapMode: Text.Wrap
-                                text: i18nd(td, "The size of %1, measured diagonally, as the monitor reports it. If it's wrong, enter the right one.", sizePopup.monitor ? sizePopup.monitor.name : "")
-                            }
+                        QQC2.Popup {
+                            id: sizePopup
+                            property string connector: ""
+                            readonly property var monitor: root.monitors.find(m => m.connector === connector)
+                            y: parent ? parent.height : 0
 
-                            RowLayout {
+                            contentItem: ColumnLayout {
                                 spacing: Kirigami.Units.smallSpacing
 
-                                // In tenths of an inch. 0 is a monitor that
-                                // reports no size and has no correction: it
-                                // reads "unknown", not the smallest size.
-                                // Entering 0 drops a correction; anything
-                                // else is at least 5″.
-                                QQC2.SpinBox {
-                                    from: 0
-                                    to: 1500
-                                    editable: true
-                                    value: sizePopup.monitor ? Math.round(sizePopup.monitor.inches * 10) : 0
-                                    textFromValue: (value, locale) => root.inchesText(value / 10)
-                                    valueFromText: (text, locale) => Math.round(parseFloat(text.replace(",", ".")) * 10) || 0
-                                    validator: RegularExpressionValidator {
-                                        regularExpression: /\d{0,3}([.,]\d?)?\s*[″"]?/
-                                    }
-                                    onValueModified: root.setMonitorSize(sizePopup.monitor, value > 0 ? Math.max(50, value) / 10 : 0)
+                                QQC2.Label {
+                                    Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+                                    wrapMode: Text.Wrap
+                                    text: i18nd(td, "The size of %1, measured diagonally, as the monitor reports it. If it's wrong, enter the right one.", sizePopup.monitor ? sizePopup.monitor.name : "")
                                 }
 
-                                QQC2.ToolButton {
-                                    icon.name: "edit-undo"
-                                    opacity: sizePopup.monitor && sizePopup.monitor.corrected ? 1 : 0
-                                    enabled: !!sizePopup.monitor && sizePopup.monitor.corrected
-                                    onClicked: root.setMonitorSize(sizePopup.monitor, 0)
+                                RowLayout {
+                                    spacing: Kirigami.Units.smallSpacing
 
-                                    QQC2.ToolTip.visible: hovered
-                                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                                    QQC2.ToolTip.text: i18nd(td, "Back to the reported size, %1", sizePopup.monitor ? root.inchesText(sizePopup.monitor.reported) : "")
+                                    // In tenths of an inch. 0 is a monitor that
+                                    // reports no size and has no correction: it
+                                    // reads "unknown", not the smallest size.
+                                    // Entering 0 drops a correction; anything
+                                    // else is at least 5″.
+                                    QQC2.SpinBox {
+                                        from: 0
+                                        to: 1500
+                                        editable: true
+                                        value: sizePopup.monitor ? Math.round(sizePopup.monitor.inches * 10) : 0
+                                        textFromValue: (value, locale) => root.inchesText(value / 10)
+                                        valueFromText: (text, locale) => Math.round(parseFloat(text.replace(",", ".")) * 10) || 0
+                                        validator: RegularExpressionValidator {
+                                            regularExpression: /\d{0,3}([.,]\d?)?\s*[″"]?/
+                                        }
+                                        onValueModified: root.setMonitorSize(sizePopup.monitor, value > 0 ? Math.max(50, value) / 10 : 0)
+                                    }
+
+                                    QQC2.ToolButton {
+                                        icon.name: "edit-undo"
+                                        opacity: sizePopup.monitor && sizePopup.monitor.corrected ? 1 : 0
+                                        enabled: !!sizePopup.monitor && sizePopup.monitor.corrected
+                                        onClicked: root.setMonitorSize(sizePopup.monitor, 0)
+
+                                        QQC2.ToolTip.visible: hovered
+                                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                        QQC2.ToolTip.text: i18nd(td, "Back to the reported size, %1", sizePopup.monitor ? root.inchesText(sizePopup.monitor.reported) : "")
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
 
-            RowLayout {
-                Kirigami.FormData.label: i18nd(td, "Similar colors:")
-                visible: root.monitors.length > 1
-                enabled: root.cfg_SlideshowOrder === 0
-                spacing: Kirigami.Units.smallSpacing
+        // Shows the advanced settings under it, in both columns. It lines
+        // up with the left column's fields.
+        QQC2.CheckBox {
+            id: advancedCheck
+            Layout.columnSpan: settingsGrid.twoColumns ? 3 : 1
+            Layout.alignment: Qt.AlignLeft
+            Layout.leftMargin: Math.ceil(settingsGrid.leftLabelsEnd + settingsGrid.gap)
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            text: i18nd(td, "Show advanced settings")
+            checked: root.cfg_ShowAdvancedSettings
+            onToggled: { root.cfg_ShowAdvancedSettings = checked; root.stamp(); }
 
-                // Off, then the strength: how many upcoming images the
-                // grouping picks from (turnsPerChunk() in colors.js).
-                QQC2.Slider {
-                    id: strengthSlider
-                    from: 0
-                    to: 5
-                    stepSize: 1
-                    snapMode: QQC2.Slider.SnapAlways
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 7
-                    value: root.similarColorsStep
-                    onMoved: root.setSimilarColors(value)
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            QQC2.ToolTip.text: i18nd(td, "The Desktop menu entries, Similar colors, the monitors' sizes, the spanned-image settings and the version. Hidden, they still apply.")
+        }
 
-                    QQC2.ToolTip.visible: hovered || pressed
-                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round. Stronger picks from more upcoming images, so the matches are closer, but similar-looking turns are also likelier to come one after another.")
-                }
-                // The step's name, as wide as the widest one.
-                QQC2.Label {
-                    Layout.preferredWidth: root.strengthNameWidth
-                    text: root.strengthNames[strengthSlider.value]
-                }
-                // What the slider does, on the user's own images, in a
-                // window of its own (ColorPreview.qml).
-                QQC2.ToolButton {
-                    icon.name: "view-visible"
-                    display: QQC2.AbstractButton.IconOnly
-                    text: i18nd(td, "Preview")
-                    onClicked: {
-                        colorPreview.show();
-                        colorPreview.raise();
-                        colorPreview.requestActivate();
+        // The advanced settings: hidden, their forms keep their width and
+        // lose their height, and can't be clicked or reached with Tab.
+        component AdvancedCell: Item {
+            Layout.alignment: Qt.AlignTop | Qt.AlignLeft
+            clip: true
+            enabled: settingsGrid.advanced
+            opacity: settingsGrid.advanced ? 1 : 0
+        }
+
+        AdvancedCell {
+            Layout.topMargin: settingsGrid.advanced ? Kirigami.Units.smallSpacing : 0
+            implicitWidth: settingsGrid.leftColumn
+            implicitHeight: settingsGrid.advanced ? advancedLeft.implicitHeight : 0
+
+            Kirigami.FormLayout {
+                id: advancedLeft
+                x: settingsGrid.leftLabelsEnd - settingsGrid.labelWidth(advancedLeft)
+                width: implicitWidth
+
+                // The wallpaper entries in the desktop's right-click menu.
+                QQC2.Button {
+                    id: menuButton
+                    Kirigami.FormData.label: i18nd(td, "Desktop menu:")
+                    icon.name: "application-menu"
+                    text: {
+                        const n = root.shownMenuEntries.length;
+                        if (n === 0) {
+                            return i18nd(td, "No entries");
+                        }
+                        if (n === root.menuEntries.length) {
+                            return i18nd(td, "All entries");
+                        }
+                        return i18ndp(td, "%1 entry", "%1 entries", n);
                     }
+                    onClicked: menuPopup.opened ? menuPopup.close() : menuPopup.open()
 
-                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.visible: hovered && !menuPopup.visible
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "Preview on your own images")
+                    QQC2.ToolTip.text: (root.shownMenuEntries.length > 0
+                        ? i18nd(td, "Shown: %1.", root.shownMenuEntries.join(", ")) + "\n" : "")
+                        + i18nd(td, "The wallpaper's entries in the desktop's right-click menu. Click to choose them.")
+
+                    QQC2.Popup {
+                        id: menuPopup
+                        y: menuButton.height
+
+                        contentItem: ColumnLayout {
+                            spacing: 0
+
+                            Repeater {
+                                model: root.menuEntries
+
+                                QQC2.CheckBox {
+                                    required property var modelData
+                                    text: modelData.text
+                                    checked: root["cfg_" + modelData.key]
+                                    onToggled: { root["cfg_" + modelData.key] = checked; root.stamp(); }
+                                    QQC2.ToolTip.visible: hovered
+                                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                    QQC2.ToolTip.text: modelData.tip
+                                }
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    id: similarRow
+                    Kirigami.FormData.label: i18nd(td, "Similar colors:")
+                    visible: root.monitors.length > 1
+                    enabled: root.cfg_SlideshowOrder === 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    // Off, then the strength: how many upcoming images the
+                    // grouping picks from (turnsPerChunk() in colors.js).
+                    QQC2.Slider {
+                        id: strengthSlider
+                        from: 0
+                        to: 5
+                        stepSize: 1
+                        snapMode: QQC2.Slider.SnapAlways
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                        value: root.similarColorsStep
+                        onMoved: root.setSimilarColors(value)
+
+                        QQC2.ToolTip.visible: hovered || pressed
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        QQC2.ToolTip.text: i18nd(td, "Random order only. The individual images shown at the same time are chosen to have similar colors: the next few images of the shuffle are looked at in a small size and grouped by color. Every image is still shown once per round. Stronger picks from more upcoming images, so the matches are closer, but similar-looking turns are also likelier to come one after another.")
+                    }
+                    // The step's name, as wide as the widest one.
+                    QQC2.Label {
+                        Layout.preferredWidth: root.strengthNameWidth
+                        text: root.strengthNames[strengthSlider.value]
+                    }
+                    // What the slider does, on the user's own images, in a
+                    // window of its own (ColorPreview.qml).
+                    QQC2.ToolButton {
+                        icon.name: "view-visible"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: i18nd(td, "Preview")
+                        onClicked: {
+                            colorPreview.show();
+                            colorPreview.raise();
+                            colorPreview.requestActivate();
+                        }
+
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        QQC2.ToolTip.text: i18nd(td, "Preview on your own images")
+                    }
                 }
             }
+        }
 
-            RowLayout {
-                id: spannedRow
-                Kirigami.FormData.label: i18nd(td, "Spanned images:")
-                enabled: root.spanSettingsApply
-                spacing: Kirigami.Units.smallSpacing
+        Kirigami.Separator {
+            visible: settingsGrid.twoColumns
+            Layout.fillHeight: true
+            Layout.topMargin: settingsGrid.advanced ? Kirigami.Units.smallSpacing : 0
+            weight: Kirigami.Separator.Weight.Light
+            opacity: 0.5
+        }
+
+        AdvancedCell {
+            Layout.topMargin: settingsGrid.advanced ? Kirigami.Units.smallSpacing : 0
+            implicitWidth: settingsGrid.rightColumn
+            implicitHeight: settingsGrid.advanced ? advancedRight.implicitHeight : 0
+
+            Kirigami.FormLayout {
+                id: advancedRight
+                x: settingsGrid.rightLabelsEnd - settingsGrid.labelWidth(advancedRight)
+                width: implicitWidth
+
+                RowLayout {
+                    id: spannedRow
+                    Kirigami.FormData.label: i18nd(td, "Spanned images:")
+                    enabled: root.spanSettingsApply
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.CheckBox {
+                        text: i18nd(td, "Match physical sizes")
+                        enabled: root.pixelSizesDiffer
+                        checked: root.cfg_MatchPhysicalSize
+                        onToggled: { root.cfg_MatchPhysicalSize = checked; root.stamp(); }
+
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        QQC2.ToolTip.text: i18nd(td, "Monitors with different pixel sizes show the same image at different sizes: a 23″ 1080p monitor's pixels are about 14% larger than a 27″ 1440p monitor's. When on, spanned images are scaled per monitor so they have the same real size on every monitor, and lines continue straight across the bezel. This uses the size each monitor reports; correct a wrong one by clicking it under Monitors.")
+                    }
+                }
 
                 QQC2.CheckBox {
-                    text: i18nd(td, "Match physical sizes")
-                    enabled: root.pixelSizesDiffer
-                    checked: root.cfg_MatchPhysicalSize
-                    onToggled: { root.cfg_MatchPhysicalSize = checked; root.stamp(); }
+                    id: centerCheck
+                    enabled: root.spanSettingsApply && root.joinMatters
+                    text: i18nd(td, "Center on the bezel")
+                    checked: root.cfg_SpanFit === 1
+                    onToggled: { root.cfg_SpanFit = checked ? 1 : 0; root.stamp(); }
 
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    QQC2.ToolTip.text: i18nd(td, "Monitors with different pixel sizes show the same image at different sizes: a 23″ 1080p monitor's pixels are about 14% larger than a 27″ 1440p monitor's. When on, spanned images are scaled per monitor so they have the same real size on every monitor, and lines continue straight across the bezel. This uses the size each monitor reports; correct a wrong one by clicking it under Monitors.")
+                    QQC2.ToolTip.text: i18nd(td, "Full-width images, as wide as all of your monitors together (such as a 32:9 image on two 16:9 monitors), are always centered on the bezel. Other spanned images, panoramas, are centered on your monitors as a whole when this is off, which cuts off the least. When it's on, they're centered on the bezel between the two middle monitors too (with an odd number, on the middle monitor's center), so a two-part wallpaper made for other monitors, such as two 16:10 halves, still splits on the bezel. More is cut off at the edges.")
                 }
-            }
 
-            QQC2.CheckBox {
-                id: centerCheck
-                enabled: root.spanSettingsApply && root.joinMatters
-                text: i18nd(td, "Center on the bezel")
-                checked: root.cfg_SpanFit === 1
-                onToggled: { root.cfg_SpanFit = checked ? 1 : 0; root.stamp(); }
-
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: i18nd(td, "Full-width images, as wide as all of your monitors together (such as a 32:9 image on two 16:9 monitors), are always centered on the bezel. Other spanned images, panoramas, are centered on your monitors as a whole when this is off, which cuts off the least. When it's on, they're centered on the bezel between the two middle monitors too (with an odd number, on the middle monitor's center), so a two-part wallpaper made for other monitors, such as two 16:10 halves, still splits on the bezel. More is cut off at the edges.")
-            }
-
-            // No wider than the rows above: a wider note widened the form,
-            // and the centered form moved whenever it appeared.
-            QQC2.Label {
-                visible: text !== ""
-                Layout.maximumWidth: Math.max(Kirigami.Units.gridUnit * 12, monitorsColumn.implicitWidth,
-                                              spannedRow.implicitWidth, centerCheck.implicitWidth)
-                wrapMode: Text.Wrap
-                font: Kirigami.Theme.smallFont
-                color: Kirigami.Theme.disabledTextColor
-                text: root.spanNote
+                // No wider than the rows above: a wider note widened the form,
+                // and the centered form moved whenever it appeared.
+                QQC2.Label {
+                    id: spanNoteLabel
+                    visible: text !== ""
+                    Layout.maximumWidth: Math.max(Kirigami.Units.gridUnit * 11, monitorsColumn.implicitWidth,
+                                                  spannedRow.implicitWidth, centerCheck.implicitWidth)
+                    wrapMode: Text.Wrap
+                    font: Kirigami.Theme.smallFont
+                    color: Kirigami.Theme.disabledTextColor
+                    text: root.spanNote
+                }
             }
         }
     }
 
     // The installed version, small and faint above the images, in a row
     // of its own so the folders and the images still start level: it's
-    // seldom needed. Full strength while it has news.
+    // seldom needed, and shown with the advanced settings. Full strength
+    // while it has news.
     RowLayout {
         Layout.alignment: Qt.AlignRight
         Layout.margins: Kirigami.Units.smallSpacing
-        visible: root.version !== ""
+        visible: root.version !== "" && settingsGrid.advanced
         opacity: root.updateState === "newer" || root.updateState === "failed" ? 1 : 0.5
         spacing: Kirigami.Units.largeSpacing
 
@@ -1289,6 +1471,9 @@ ColumnLayout {
     QQC2.SplitView {
         Layout.fillWidth: true
         Layout.fillHeight: true
+        // In a small dialog the page scrolls rather than squeeze the
+        // folders and images to nothing.
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 12
         orientation: Qt.Horizontal
 
         // Starts just wide enough to show every folder's path on one line,

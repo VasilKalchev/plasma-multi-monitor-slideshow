@@ -52,7 +52,8 @@ script refuses to replace a folder that is a git checkout.
   inside plasmashell, so it needs a deploy with the restart and logs with
   the shell; open it with `qdbus org.kde.plasmashell /PlasmaShell
   org.kde.PlasmaShell.evaluateScript 'desktops()[0].showConfigurationInterface()'`.
-  Check layout changes in both. Plasma creates the page twice (a throwaway
+  Check layout changes with `tests/settings-layout.py` (see "Testing on
+  the desktop"), then in the dialog. Plasma creates the page twice (a throwaway
   copy to find the `cfg_` properties, then the real one), so
   `Component.onCompleted` runs twice.
 - `main.qml` can't run under the `qml` tool (it needs `WallpaperItem` and
@@ -209,6 +210,19 @@ script refuses to replace a folder that is a git checkout.
   `Image` given a file that doesn't exist logs "Cannot open", so both
   caches are listed first and only listed thumbnails are asked for. An
   `Image` showing a `grabToImage()` result must not get a `sourceSize`.
+- **The settings' layout** (`settingsGrid` in `config.qml`): each form
+  sits in a cell as wide as its column, and the column widths come from
+  `leftLabels`, `leftFields`, `rightLabels` and `rightFields`, which count
+  every form, the hidden advanced ones included: a hidden form keeps its
+  width and only loses its height (`AdvancedCell`), and the monitors'
+  sizes keep their room. That's what keeps everything above the Show
+  advanced settings checkbox still when it's ticked, and the choice
+  between two columns, one column with shared rows and a row per setting
+  from feeding back on itself. A new field goes into those sums; one
+  whose width follows a setting counts at its widest (the background
+  color button counts while Blur hides it), and each width counts
+  rounded up, as layouts round them. The settings use `layoutWidth`, not
+  the page's width, which shrinks when the dialog's scroll bar shows.
 - **Physical sizes can't be checked in screenshots**, which count pixels.
   Use `utils/span-test-5120x1440.png` (two 16:9 halves with lines and
   400 px shapes on both sides of the seam, made by `make-span-test.sh`)
@@ -252,6 +266,27 @@ None of this needs clicking or a screenshot of the screen.
 - **Seam check**: grab every screen on the seam-test picture before and
   after a change and compare the grabs with `magick compare -metric AE`.
   They should be identical.
+- **Settings layout**: `tests/settings-layout.py` lays the settings page
+  out offscreen, as the Desktop Folder Settings dialog shows it, for five
+  monitor setups, nine dialog sizes, every width from 700 to 1400 px,
+  several sets of settings (the longest texts, no spanning folder, no
+  folders, long paths) and the advanced settings hidden and shown: about
+  2000 layouts in 6 minutes (`--quick`: 12 in seconds). It checks that
+  nothing sticks out of the page or overlaps, no control is narrower
+  than its content, the labels of a column end in line, hidden advanced
+  settings can't be seen or reached with Tab, ticking Show advanced
+  settings moves nothing above it, texts that follow a control (Similar
+  colors, Desktop menu, the update check) move nothing else, the layout
+  settles, and QML prints no warnings. It needs PySide6 built for the
+  system's Qt (`python3-pyside6` on Fedora; pip's has its own Qt, which
+  can't load Plasma's modules). The checks can't tell whether a layout
+  looks good: look at the pictures it saves, and the contact sheets
+  (`sheet-<setup>.png`). The page sits in a Kirigami ScrollablePage, as
+  in the dialog, so it scrolls and loses the scroll bar's width as it
+  does there; the scroll area's size for a dialog size, and the height of
+  Plasma's rows above the page, are `DIALOG_FRAME` and `PLASMA_ROWS`, as
+  measured in Plasma 6.8. Settings can be set freely there: nothing is
+  saved.
 - **Settings page**: `timeout 10 kcmshell6 kcm_wallpaper 2>err.log` loads
   the installed `config.qml` in its own process; its messages are on
   stderr. A missing folder is listed as that process's working

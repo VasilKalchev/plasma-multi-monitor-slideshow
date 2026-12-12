@@ -86,5 +86,9 @@
       <label>Show "Next Spanned" in the context menu</label>
       <default>false</default>
     </entry>
+    <entry name="ShowAdvancedSettings" type="Bool">
+      <label>The settings page shows the advanced settings: Desktop menu, Similar colors, the monitors' sizes, the spanned-image settings and the version</label>
+      <default>false</default>
+    </entry>
   </group>
 </kcfg>
