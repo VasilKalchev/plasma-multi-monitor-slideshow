@@ -7,7 +7,6 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kquickcontrols as KQuickControls
 import org.kde.plasma.plasma5support as P5Support
-import org.kde.plasma.plasmoid
 import "desk.js" as Desk
 
 ColumnLayout {
@@ -380,7 +379,13 @@ ColumnLayout {
     readonly property string pluginId: "com.github.vasilkalchev.multimonitorslideshow"
     readonly property bool inShell: Qt.application.name === "plasmashell"
     // The desktop this dialog edits.
-    readonly property int ownDesktop: inShell ? Plasmoid.id : -1
+    readonly property int ownDesktop: ownDesktopLoader.item ? ownDesktopLoader.item.desktop : -1
+    Loader {
+        id: ownDesktopLoader
+        visible: false
+        active: root.inShell
+        source: "OwnDesktop.qml"
+    }
     // The shell's answer: { id, shown, key } for each connected monitor,
     // keyed by position ("x,y", as SpanState and Desk do). Empty until it
     // answers.

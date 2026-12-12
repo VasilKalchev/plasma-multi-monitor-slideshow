@@ -20,6 +20,7 @@ together. [cropping.md](cropping.md) covers the placement math in detail.
 | `contents/ui/FolderListSection.qml` | One folder list on the settings page. |
 | `contents/ui/FolderImages.qml` | The thumbnail grid on the settings page. |
 | `contents/ui/ColorPreview.qml` | The Similar Colors Preview window. |
+| `contents/ui/OwnDesktop.qml` | Which desktop the settings page's dialog belongs to; loaded only in plasmashell. |
 | `contents/ui/colors.js` | The color math of Similar colors and `next.sh color`, used by `SpanState.qml` and `ColorPreview.qml`. |
 | `contents/next.sh` | Runs Next, Next Individual or Next Spanned from a command, or shows images in a color. |
 | `utils/kwin-layout-keeper.py` | A separate helper for KWin's saved monitor layouts (see the [user guide](guide.md)). |
