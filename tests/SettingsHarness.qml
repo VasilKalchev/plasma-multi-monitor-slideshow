@@ -91,6 +91,12 @@ Window {
         onTriggered: {
             tries++;
             const page = loader.item;
+            if (loader.status === Loader.Error) {
+                // Its errors are already on the console.
+                stop();
+                Qt.exit(1);
+                return;
+            }
             if (!page || (page.version === "" && tries < 50)) {
                 return;
             }

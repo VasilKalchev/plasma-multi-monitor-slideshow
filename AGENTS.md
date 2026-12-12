@@ -143,6 +143,10 @@ Kirigami and checking lessons that aren't about this plugin.
   how-it-works.md) except `ConfigStamp` and `Command`, written by
   `contents/next.sh`: shared, it would run once per screen. A new
   per-screen key has to be left out there too.
+- **`org.kde.plasma.plasmoid` in the settings page**: only in
+  `OwnDesktop.qml`, which is loaded in plasmashell alone. Older Plasma
+  versions don't install it as a QML module; the program registers it, so
+  `config.qml` importing it might not load outside the shell.
 - **Translations domain**: every `i18nd()` (and `i18ndc()`, `i18ndp()`)
   passes `td`, a property on the root of each file that holds
   `"plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"`. A
@@ -277,7 +281,9 @@ every push to `main` and every pull request. Run them before a commit:
   function ends at the next `    }`. Bindings don't run there. A new
   property or function of `SpanState.qml` is picked up by itself, one of
   `main.qml` or `config.qml` has to be named.
-- **Settings layout**: `tests/settings-layout.py`, described below.
+- **Settings layout**: `tests/settings-layout.py`, described below. It
+  runs in full on Fedora (the newest Plasma) and with `--quick` on Debian
+  stable (an older one, 6.3 in Debian 13).
 
 What they don't cover, so check it on the desktop: loading and
 crossfading (`ImageLayer.qml`, the rest of `main.qml`), the folder scan,
@@ -326,7 +332,7 @@ None of this needs clicking or a screenshot of the screen.
   monitor setups, nine dialog sizes, every width from 700 to 1400 px,
   several sets of settings (the longest texts, no spanning folder, no
   folders, long paths) and the advanced settings hidden and shown: about
-  2000 layouts in 6 minutes (`--quick`: 12 in seconds). It checks that
+  1300 layouts in 4 minutes (`--quick`: 60 in 15 seconds). It checks that
   nothing sticks out of the page or overlaps, the settings keep their
   margin from the sides, no control is narrower than its content, the
   labels of a column end in line, hidden advanced settings can't be seen

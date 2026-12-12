@@ -107,6 +107,11 @@ ADVANCED_KEY = "cfg_ShowAdvancedSettings"
 # Warnings that come from running outside Plasma, not from the page.
 BENIGN = [
     "Cannot filter events for objects in a different thread",
+    # Said by older Plasma versions; the suite asks for that backend.
+    "fallback to QtQuick software backend",
+    # Debian has it in plasma-workspace, with the whole desktop. Without it
+    # the page can't read its version and leaves it out.
+    "Could not find plugin plasma5support/dataengine/plasma_engine_executable",
 ]
 
 
@@ -222,12 +227,15 @@ def build_cases(setup, folders, quick):
         d = "%dx%d" % dialog
         add("%s/%s/%s/%s" % (setup, d, name, "shown" if adv else "hidden"), dialog, adv, profs[name],
             grab=True, group={"pair": "%s/%s/%s" % (setup, d, name)})
-    if not quick:
+    # The texts change the same controls whatever the monitors are, so one
+    # setup, with all of the settings, is enough.
+    if not quick and setup == "two":
         for dialog, sweep, adv in itertools.product(SWEEP_SIZES, SWEEPS, [False, True]):
             d = "%dx%d" % dialog
             for i, extra in enumerate(SWEEPS[sweep]):
                 add("%s/%s/sweep-%s-%d/%s" % (setup, d, sweep, i, "shown" if adv else "hidden"), dialog, adv,
                     profs["default"], extra, group={"sweep": "%s/%s/%s/%s" % (setup, d, sweep, adv)})
+    if not quick:
         for w, name, adv in itertools.product(WIDTH_SWEEP, ["default", "busy"], [False, True]):
             dialog = (w, 800)
             add("%s/w%d/%s/%s" % (setup, w, name, "shown" if adv else "hidden"), dialog, adv, profs[name],
@@ -288,6 +296,12 @@ class Child:
             @Slot(str, str, str, "QVariant", result=str)
             @Slot(str, str, str, "QVariant", "QVariant", result=str)
             def i18ndc(self, domain, context, text, *args):
+                return subst(text, args)
+
+            # For KDE's own controls: Frameworks 6.13's ColorButton.
+            @Slot(str, str, result=str)
+            @Slot(str, str, "QVariant", result=str)
+            def i18nc(self, context, text, *args):
                 return subst(text, args)
 
             @Slot(str, str, str, "QVariant", result=str)
