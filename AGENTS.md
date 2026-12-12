@@ -102,7 +102,9 @@ script refuses to replace a folder that is a git checkout.
   `utils/deploy.sh` from the repo: the restart closes the dialog without
   applying. Then make the store's copies (see Release) and remove the
   links.
-- **Release**: add the version to `CHANGELOG.md`, bump `Version` in
+- **Release**: add the version to `CHANGELOG.md` (short: what someone
+  coming from the last release notices, not fixes to things that are new
+  in this one), bump `Version` in
   `metadata.json`, commit, tag
   `v<version>`, push the tag, and run `utils/package.sh` for the archive.
   Attach it to a GitHub release (`gh release create v<version>
@@ -129,6 +131,10 @@ script refuses to replace a folder that is a git checkout.
   GitHub Pages, served from `docs/` on `main`.
 
 ## Gotchas
+
+Before writing or changing QML, read
+[.claude/qml-guidelines.md](.claude/qml-guidelines.md) too: layout,
+Kirigami and checking lessons that aren't about this plugin.
 
 - **Settings**: every setting the page edits must be in `main.xml`, have a
   `cfg_<Name>` and `cfg_<Name>Default` property in `config.qml`, and call
@@ -255,6 +261,29 @@ script refuses to replace a folder that is a git checkout.
   and a ruler: a 400 px square should measure 400 / f px on a monitor
   with factor f, and the lines should continue straight across the bezel.
 
+## Automatic tests
+
+GitHub Actions (`.github/workflows/tests.yml`) runs both of these for
+every push to `main` and every pull request. Run them before a commit:
+
+- **Logic**: `node --test tests/*.test.js`, about a second, needs only
+  Node. `placement.test.js` covers where spanned images go,
+  `slideshow.test.js` which image each monitor shows (orders, the deck,
+  Next, Similar colors, `next.sh color`, scans), `settings.test.js` the
+  typed times and that `main.xml`, `config.qml` and the changelog agree,
+  and `next-sh.test.js` the script. `plugin.js` loads the `.js` files and
+  cuts the functions out of the QML files by name, so it relies on their
+  layout: members of the root object are indented by four spaces and a
+  function ends at the next `    }`. Bindings don't run there. A new
+  property or function of `SpanState.qml` is picked up by itself, one of
+  `main.qml` or `config.qml` has to be named.
+- **Settings layout**: `tests/settings-layout.py`, described below.
+
+What they don't cover, so check it on the desktop: loading and
+crossfading (`ImageLayer.qml`, the rest of `main.qml`), the folder scan,
+reading colors from real images, monitors coming and going, and what goes
+over D-Bus.
+
 ## Testing on the desktop
 
 None of this needs clicking or a screenshot of the screen.
@@ -321,10 +350,6 @@ None of this needs clicking or a screenshot of the screen.
   the installed `config.qml` in its own process; its messages are on
   stderr. A missing folder is listed as that process's working
   directory, not the home folder.
-- **JS logic in Node**: `desk.js` and `images.js` load with `vm` once the
-  `.pragma library` line is removed. Functions of the QML files can be
-  cut out by name (from `    function name(` to the next `\n    }\n`)
-  and evaluated inside `with (state) { … }`.
 - **A layer on its own**: `ImageLayer.qml` only needs QtQuick, so a
   small `Window` that holds one, sets `geom`, `source` and the fill
   properties and saves `grabToImage()` results can be run with PySide6

@@ -1,0 +1,47 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  logic:
+    name: Logic
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test tests/*.test.js
+
+  # The settings page needs Plasma's QML modules and a PySide6 built for
+  # the same Qt: Fedora has both.
+  settings-layout:
+    name: Settings layout
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 60
+    steps:
+      - name: Install Plasma's QML modules
+        run: >
+          dnf -y install --setopt=install_weak_deps=False
+          python3-pyside6 ImageMagick libplasma plasma5support
+          plasma-integration plasma-breeze breeze-icon-theme kf6-kirigami
+          kf6-kdeclarative kf6-qqc2-desktop-style google-noto-sans-fonts
+      - uses: actions/checkout@v7
+      - run: python3 tests/settings-layout.py --out layout
+      - name: Keep the pictures and the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: settings-layout
+          path: |
+            layout/*.png
+            layout/report.txt
