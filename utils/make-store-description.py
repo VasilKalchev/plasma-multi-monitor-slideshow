@@ -8,12 +8,15 @@ lists (one level), **bold**, `code`, links and pictures: no tables or
 code blocks.
 
 Pictures point to the small crops in docs/images/store/, because the
-store doesn't scale pictures down to its 720 px column. Their links are to
+store and Discover don't scale pictures down to their columns (720 px, and
+about 650 px in a Discover window 940 px wide). Their links are to
 the release's tag (v and the version in metadata.json), so later changes
 to the pictures can't break the store page; they work once the tag is on
 GitHub. To fix a picture after the release, link them at a later commit
 with --pictures. Relative links point to the file on GitHub. The store joins
-single line breaks, so every block is followed by an empty line.
+single line breaks, so every block is followed by an empty line. A list is
+one line: the store's API, which Discover reads, turns every line break into
+a <br>, also inside lists, and Discover shows those as gaps between the items.
 
 Usage: utils/make-store-description.py [--pictures COMMIT] [README.md] > description.bbcode
 """
@@ -79,22 +82,22 @@ def convert(text):
         first = block[0]
         bullet = first.startswith("- ")
         if in_list and not bullet:
-            out.append("[/list]\n")
+            out.append("[/list]\n\n")
             in_list = False
         if first.startswith("# "):
             continue  # the store shows the product's name already
         if first.startswith("#"):
-            out.append(f"[b]{inline(first.lstrip('# '))}[/b]\n")
+            out.append(f"[b]{inline(first.lstrip('# '))}[/b]\n\n")
         elif bullet:
             if not in_list:
                 out.append("[list]")
                 in_list = True
             out.append("[*]" + inline(" ".join(block)[2:]))
         else:
-            out.append(inline(" ".join(block)) + "\n")
+            out.append(inline(" ".join(block)) + "\n\n")
     if in_list:
-        out.append("[/list]\n")
-    return "\n".join(out).strip() + "\n"
+        out.append("[/list]")
+    return "".join(out).strip() + "\n"
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

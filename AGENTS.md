@@ -113,7 +113,8 @@ script refuses to replace a folder that is a git checkout.
   its text. The store's description is the README:
   `utils/make-store-description.py > description.bbcode` turns it into
   the store's BBCode (which joins single line breaks, so every block
-  gets an empty line after it), leaving out the parts between
+  gets an empty line after it, but a list is a single line: Discover
+  shows line breaks in it as gaps), leaving out the parts between
   `<!-- github-only -->` and `<!-- /github-only -->`. Keep tables, code
   blocks and links to anchors in those parts; the script stops if it
   finds one elsewhere, or a picture without a store copy. Paste its
@@ -131,7 +132,7 @@ script refuses to replace a folder that is a git checkout.
   Plasma 6 Wallpaper Plugins**, the category Get New Plugins… reads. Its
   thumbnail (also the README's and the site's picture) is
   `docs/images/preview.png`, drawn by `utils/make-preview.py` (needs
-  Inkscape and ImageMagick); the settings screenshots are its other gallery pictures. Its description doesn't scale pictures down to its 720 px column, so every picture the README shows outside the github-only parts has a copy at most 720 px wide, with the same name, in `docs/images/store/` (`settings.png` scaled down, `settings-advanced.png` cropped to the settings: `magick settings-advanced.png -crop 696x212+300+116 +repage -bordercolor '#3e3e3f' -border 0x12`, with the background's color; leave the same margin left and right): make them again when the screenshots change. Its
+  Inkscape and ImageMagick); the settings screenshots are its other gallery pictures. Its description doesn't scale pictures down to its 720 px column, and neither does Discover, whose column is about 650 px in a window 940 px wide, so every picture the README shows outside the github-only parts has a copy at most 640 px wide, with the same name, in `docs/images/store/` (`settings.png` scaled down, `settings-advanced.png` cropped to the settings: `magick settings-advanced.png -crop 696x212+300+116 +repage -bordercolor '#3e3e3f' -border 0x12 -resize 640x`, with the background's color; leave the same margin left and right): make them again when the screenshots change. Its
   logo is the preview with a larger name on a transparent background, drawn by `utils/make-logo.py` (needs cairosvg, pillow and numpy; uploaded to the store, not kept in the repo). The website is
   GitHub Pages, served from `docs/` on `main`.
 
