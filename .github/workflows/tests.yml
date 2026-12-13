@@ -25,6 +25,8 @@ jobs:
   # the same Qt: Fedora and Debian have both. Fedora has the newest Plasma
   # and runs every layout; Debian stable an older one (6.3 in Debian 13),
   # where the quick run checks that the page loads and works.
+  # Both need git: without it the checkout downloads an archive, and
+  # .gitattributes leaves the tests out of those.
   settings-layout:
     name: Settings layout (${{ matrix.name }})
     runs-on: ubuntu-latest
@@ -38,7 +40,7 @@ jobs:
             image: registry.fedoraproject.org/fedora:45
             install: >
               dnf -y install --setopt=install_weak_deps=False
-              python3-pyside6 ImageMagick libplasma plasma5support
+              git python3-pyside6 ImageMagick libplasma plasma5support
               plasma-integration plasma-breeze breeze-icon-theme kf6-kirigami
               kf6-kdeclarative kf6-qqc2-desktop-style google-noto-sans-fonts
             args: ""
@@ -46,6 +48,7 @@ jobs:
             image: docker.io/library/debian:stable
             install: >
               apt-get update && apt-get -y install --no-install-recommends
+              git ca-certificates
               python3-pyside6.qtwidgets python3-pyside6.qtqml
               python3-pyside6.qtquick python3-pyside6.qtquickcontrols2
               imagemagick plasma-integration kde-style-breeze
