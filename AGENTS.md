@@ -120,6 +120,9 @@ script refuses to replace a folder that is a git checkout.
   output into the product's description, after the tag is pushed: its
   pictures are linked at that tag, so they stay as they are when `main`
   changes.
+  To fix a picture after the release, push the new one and link the
+  pictures at its commit: `utils/make-store-description.py --pictures
+  <commit>`.
   Get New Plugins… doesn't read the website but the OCS API
   (`https://api.kde-look.org/ocs/v1/content/data/2375225?format=json`),
   whose version, downloads, score and comments are a snapshot from the
@@ -128,7 +131,7 @@ script refuses to replace a folder that is a git checkout.
   Plasma 6 Wallpaper Plugins**, the category Get New Plugins… reads. Its
   thumbnail (also the README's and the site's picture) is
   `docs/images/preview.png`, drawn by `utils/make-preview.py` (needs
-  Inkscape and ImageMagick); the settings screenshots are its other gallery pictures. Its description doesn't scale pictures down to its 720 px column, so every picture the README shows outside the github-only parts has a copy at most 720 px wide, with the same name, in `docs/images/store/` (`settings.png` scaled down, `settings-advanced.png` cropped to the settings: `magick settings-advanced.png -crop 670x240+300+112 +repage`): make them again when the screenshots change. Its
+  Inkscape and ImageMagick); the settings screenshots are its other gallery pictures. Its description doesn't scale pictures down to its 720 px column, so every picture the README shows outside the github-only parts has a copy at most 720 px wide, with the same name, in `docs/images/store/` (`settings.png` scaled down, `settings-advanced.png` cropped to the settings: `magick settings-advanced.png -crop 696x212+300+116 +repage -bordercolor '#3e3e3f' -border 0x12`, with the background's color; leave the same margin left and right): make them again when the screenshots change. Its
   logo is the preview with a larger name on a transparent background, drawn by `utils/make-logo.py` (needs cairosvg, pillow and numpy; uploaded to the store, not kept in the repo). The website is
   GitHub Pages, served from `docs/` on `main`.
 
