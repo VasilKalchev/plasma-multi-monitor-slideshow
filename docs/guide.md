@@ -208,6 +208,13 @@ While there are no images, missing folders are looked for every 30
 seconds, so a drive mounted after login is picked up. Otherwise they're
 looked for at every change.
 
+### The desktop stutters when the image changes
+
+This happens when Plasma takes its accent color from the wallpaper: it
+recolors the panels and every open app at each new image. The built-in
+Slideshow does the same. To stop it, pick a fixed accent color in System
+Settings → Colors & Themes → Colors, or change images less often.
+
 ### Monitors jump, or desktops swap monitors, when a TV turns on or off
 
 This one isn't the plugin, but it moves the wallpaper too. KWin saves a

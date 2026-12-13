@@ -41,6 +41,9 @@
 
 - The accent color taken from the wallpaper follows each new image, not
   only the first.
+  If yours is set that way, Plasma recolors every open app at each change
+  and the desktop can stutter for a moment, as with the built-in
+  Slideshow. A fixed accent color avoids it.
 - Adding an image to a spanning folder no longer changes the individual
   images on show.
 - Next Spanned and Next Individual no longer load the images they skip, or

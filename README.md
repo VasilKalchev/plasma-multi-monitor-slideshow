@@ -46,7 +46,9 @@ same moment.
 - **Familiar settings:** folder lists, a thumbnail grid of each folder and
   a tooltip on every setting. One set of settings covers all monitors.
 - **Accent color from the wallpaper** works, if you set Plasma's accent
-  color to follow it.
+  color to follow it. Plasma then recolors every open app at each change,
+  so the desktop can stutter for a moment. The built-in Slideshow does the
+  same.
 
 ![The settings page: Change every, Order, Positioning, Background and Monitors at the top, the individual and spanning folders on the left, and the selected folder's thumbnails on the right](docs/images/settings.png)
 
