@@ -129,8 +129,6 @@ folder too if you like.
 - [Website](https://vasilkalchev.github.io/plasma-multi-monitor-slideshow/)
 - [Source code and bug reports](https://github.com/VasilKalchev/plasma-multi-monitor-slideshow)
 - [Changelog](CHANGELOG.md)
-- If the plugin is useful to you, you can
-  [sponsor me on GitHub](https://github.com/sponsors/VasilKalchev).
 
 <!-- github-only -->
 For working on the code, see [How it works](docs/how-it-works.md),
