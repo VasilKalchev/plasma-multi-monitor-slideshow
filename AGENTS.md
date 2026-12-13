@@ -117,7 +117,9 @@ script refuses to replace a folder that is a git checkout.
   `<!-- github-only -->` and `<!-- /github-only -->`. Keep tables, code
   blocks and links to anchors in those parts; the script stops if it
   finds one elsewhere, or a picture without a store copy. Paste its
-  output into the product's description.
+  output into the product's description, after the tag is pushed: its
+  pictures are linked at that tag, so they stay as they are when `main`
+  changes.
   Get New Plugins… doesn't read the website but the OCS API
   (`https://api.kde-look.org/ocs/v1/content/data/2375225?format=json`),
   whose version, downloads, score and comments are a snapshot from the

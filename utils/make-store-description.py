@@ -7,19 +7,22 @@ left out. The rest may use headings, paragraphs, bullet and numbered
 lists (one level), **bold**, `code`, links and pictures: no tables or
 code blocks.
 
-Pictures point to the small crops in docs/images/store/, served by the
-website, because the store doesn't scale pictures down to its 720 px
-column. Relative links point to the file on GitHub. The store joins
+Pictures point to the small crops in docs/images/store/, because the
+store doesn't scale pictures down to its 720 px column. Their links are to
+the release's tag (v and the version in metadata.json), so later changes
+to the pictures can't break the store page; they work once the tag is on
+GitHub. Relative links point to the file on GitHub. The store joins
 single line breaks, so every block is followed by an empty line.
 
 Usage: utils/make-store-description.py [README.md] > description.bbcode
 """
 
+import json
 import os
 import re
 import sys
 
-SITE = "https://vasilkalchev.github.io/plasma-multi-monitor-slideshow/"
+RAW = "https://raw.githubusercontent.com/VasilKalchev/plasma-multi-monitor-slideshow/"
 REPO = "https://github.com/VasilKalchev/plasma-multi-monitor-slideshow/blob/main/"
 
 
@@ -27,7 +30,7 @@ def picture(path):
     name = os.path.basename(path)
     if not os.path.exists(os.path.join(ROOT, "docs/images/store", name)):
         sys.exit(f"docs/images/store/{name} is missing: make a small crop of {path}")
-    return f"[img]{SITE}images/store/{name}[/img]"
+    return f"[img]{RAW}{TAG}/docs/images/store/{name}[/img]"
 
 
 def link(url):
@@ -93,6 +96,8 @@ def convert(text):
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "metadata.json"), encoding="utf-8") as f:
+    TAG = "v" + json.load(f)["KPlugin"]["Version"]
 readme = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "README.md")
 with open(readme, encoding="utf-8") as f:
     sys.stdout.write(convert(f.read()))
