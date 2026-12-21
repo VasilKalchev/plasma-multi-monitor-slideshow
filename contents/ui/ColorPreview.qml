@@ -423,18 +423,32 @@ Window {
                                         width: root.tileWidth(modelData)
                                         spacing: root.swatchGap
 
-                                        Kirigami.ShadowedImage {
+                                        // As Kirigami.ShadowedImage, which
+                                        // can't turn a photo by its EXIF data.
+                                        Kirigami.ShadowedTexture {
                                             width: parent.width
                                             height: root.tileHeight
                                             radius: Kirigami.Units.cornerRadius
                                             color: Kirigami.Theme.alternateBackgroundColor
                                             border.width: 1
                                             border.color: root.frameColor
-                                            source: tile.url
-                                            fillMode: Image.PreserveAspectCrop
-                                            asynchronous: true
-                                            readonly property real px: Math.max(width, height) * Screen.devicePixelRatio
-                                            sourceSize: Qt.size(px, px)
+                                            source: picture.status === Image.Ready ? pictureTexture : null
+
+                                            Image {
+                                                id: picture
+                                                anchors.fill: parent
+                                                source: tile.url
+                                                autoTransform: true
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                readonly property real px: Math.max(width, height) * Screen.devicePixelRatio
+                                                sourceSize: Qt.size(px, px)
+                                            }
+                                            ShaderEffectSource {
+                                                id: pictureTexture
+                                                sourceItem: picture
+                                                hideSource: true
+                                            }
 
                                             HoverHandler {
                                                 id: imageHover

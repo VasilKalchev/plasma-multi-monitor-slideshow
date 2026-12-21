@@ -268,7 +268,8 @@ ColumnLayout {
         } catch (e) {
         }
         var mtime = modified instanceof Date ? modified.getTime() : 0;
-        var name = Qt.md5(uri + "|" + mtime) + ".jpg";
+        // "upright": up to 1.2.0 photos weren't turned by their EXIF data.
+        var name = Qt.md5(uri + "|" + mtime + "|upright") + ".jpg";
         var own = root.ownThumbnails + "/" + root.ownSize + "/" + name;
         var cached = "";
         if (root.ownIndex[name] === true && root.ownIndexDir === root.ownThumbnails + "/" + root.ownSize) {
@@ -487,6 +488,7 @@ ColumnLayout {
                             height: implicitHeight
                             asynchronous: true
                             cache: false
+                            autoTransform: true
                             // Both dimensions set: scaled to fit inside, keeping
                             // its shape.
                             sourceSize: Qt.size(cell.makeSize, cell.makeSize)
@@ -514,6 +516,7 @@ ColumnLayout {
                             clip: true
                             anchors.margins: parent.border.width
                             asynchronous: true
+                            autoTransform: true
                             fillMode: Image.PreserveAspectCrop
                             // With PreserveAspectCrop the decode covers this
                             // size, so a JPEG original is scaled while decoding.

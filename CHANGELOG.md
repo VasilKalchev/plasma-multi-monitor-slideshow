@@ -14,6 +14,8 @@
   up a little to cover both.
 - Images are sharp on monitors with display scaling (125%, 200%, ...).
   They were loaded at the scaled-down size and stretched.
+- Photos taken with the camera on its side are shown upright, on the
+  desktop and in the settings.
 
 ## 1.2.0 (2026-12-13)
 

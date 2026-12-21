@@ -196,6 +196,16 @@ class Desktop:
         return "file://" + path
 
 
+def on_its_side(path):
+    """Marks a JPEG as taken with the camera on its side: EXIF orientation
+    6, the stored picture's left side is its top."""
+    exif = b"Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0"
+    with open(path, "rb") as f:
+        data = f.read()
+    with open(path, "wb") as f:
+        f.write(data[:2] + b"\xff\xe1" + (len(exif) + 2).to_bytes(2, "big") + exif + data[2:])
+
+
 def equal(actual, expected, what=""):
     assert actual == expected, "%s%s, not %s" % (what + ": " if what else "", actual, expected)
 
@@ -280,6 +290,28 @@ def sharp_on_a_scaled_monitor(d):
     d.picture("small/b.png", RED, "160x90")
     d.change(0, SinglePaths=[d.folder("small")], SingleFillMode=6, SingleBlur=False)
     equal([d.color(0, x) for x in (0.2, 0.3, 0.7, 0.8)], ["#000000", RED, RED, "#000000"])
+
+
+@test()
+def photos_taken_on_their_side(d):
+    d.picture("one/a.jpg", RED, "300x400", "xc:" + BLUE, "+append")
+    on_its_side(os.path.join(d.work, "one/a.jpg"))
+    d.start(SinglePaths=[d.folder("one")])
+    for mode, what in ((2, "scaled and cropped"), (0, "scaled"), (1, "keep proportions"), (6, "centered")):
+        d.change(0, SingleFillMode=mode, SingleBlur=False)
+        equal([d.color(0, 0.5, y) for y in (0.05, 0.45, 0.55, 0.95)], [RED, RED, BLUE, BLUE], what)
+        if mode in (1, 6):
+            equal(d.color(0, 0.2), "#000000", what + ": beside it")
+    # As sharp as any other: one pixel or more for each of the monitor's.
+    d.change(0, SingleFillMode=2)
+    size = d.js("[front.implicitWidth, front.implicitHeight]")
+    assert size[0] >= 320 and size[1] >= 180, size
+    # A two-part one, stored on its side.
+    d.picture("wide/b.jpg", RED, "180x320", "xc:" + BLUE, "-append")
+    on_its_side(os.path.join(d.work, "wide/b.jpg"))
+    d.change(0, SinglePaths=[], SpanPaths=[d.folder("wide")])
+    equal([d.color(0, 0.95), d.color(1, 0.05)], [BLUE, RED])
+    equal(d.js("front.geom.stretch"), True)
 
 
 # -- running --

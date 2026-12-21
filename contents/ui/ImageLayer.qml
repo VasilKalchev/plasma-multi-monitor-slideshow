@@ -63,6 +63,8 @@ Image {
                    : shrunk ? Image.PreserveAspectFit : singleFillMode
     asynchronous: true
     cache: false
+    // Photos taken with the camera on its side say so in their EXIF data.
+    autoTransform: true
     // In the monitor's own pixels: with display scaling, one of the item's
     // is several of them. With Pad and Tile this also keeps a picture
     // larger than the screen inside it: it is scaled down to fit, never up.
@@ -70,22 +72,36 @@ Image {
     // item's pixels, or a small picture would change size with the scale.
     readonly property bool byDecodedSize: !span && !shrunk && (singleFillMode === Image.Pad || singleFillMode === Image.Tile)
     readonly property real pixelScale: byDecodedSize ? 1 : Screen.devicePixelRatio
-    sourceSize: Qt.size(Math.round(width * pixelScale), Math.round(height * pixelScale))
+    readonly property size decodeSize: Qt.size(Math.round(width * pixelScale), Math.round(height * pixelScale))
+    sourceSize: turned ? Qt.size(decodeSize.height, decodeSize.width) : decodeSize
 
     // Pad on a scaled monitor, for a picture that was scaled down: fitting
     // it at the monitor's pixels puts it at the same place, sharp.
     property bool shrunk: false
+    // Qt scales a picture to sourceSize first and then turns it by its EXIF
+    // data, so one turned a quarter comes out for a screen on its side: too
+    // small to cover this one, or too large to fit in it. It is decoded
+    // again with the sides of sourceSize swapped.
+    property bool turned: false
     // Called when the picture is Ready. True if it has to be decoded again.
     function decodeAgain() {
+        var w = implicitWidth - decodeSize.width, h = implicitHeight - decodeSize.height;
+        if (!turned && (fillMode === Image.PreserveAspectCrop ? Math.min(w, h) < -1 : Math.max(w, h) > 1)) {
+            turned = true;
+            return true;
+        }
         if (!span && !shrunk && singleFillMode === Image.Pad && Screen.devicePixelRatio > 1
-                && (implicitWidth >= sourceSize.width || implicitHeight >= sourceSize.height)) {
+                && (implicitWidth >= decodeSize.width || implicitHeight >= decodeSize.height)) {
             shrunk = true;
             return true;
         }
         return false;
     }
     // Another picture, or another fill mode.
-    onPictureChanged: shrunk = false
+    onPictureChanged: {
+        shrunk = false;
+        turned = false;
+    }
     onSingleFillModeChanged: shrunk = false
 
     opacity: shown ? 1 : 0
@@ -109,6 +125,7 @@ Image {
         visible: false
         asynchronous: true
         cache: false
+        autoTransform: true
         fillMode: Image.PreserveAspectCrop
         sourceSize: Qt.size(Math.ceil(layer.width / 4), Math.ceil(layer.height / 4))
         source: layer.blurred ? layer.source : ""
@@ -147,6 +164,7 @@ Image {
         visible: false
         asynchronous: true
         cache: false
+        autoTransform: true
         sourceSize: Qt.size(1024, 0)
         source: layer.span && layer.probeOwned && layer.probeSize.width === 0 ? layer.picture : ""
         onStatusChanged: {
