@@ -119,6 +119,11 @@ cut evenly from both sides. A mode that can leave part of the screen free
 (**Scaled, Keep Proportions** and **Centered**) gets a backdrop inside the
 same layer, under the image: the background color, and for **Blur** a
 quarter-size copy of the image, scaled to cover the screen and blurred.
+An image is decoded at the size it covers in the monitor's own pixels
+(the layer's size times the display scaling), never in full. **Centered**
+and **Tiled** draw an image at its decoded size, so there it is decoded
+for the scaled size, and a large one that is centered is decoded once more
+to be sharp (`decodeAgain()` in `ImageLayer.qml`).
 The layer fades in once the backdrop is decoded too. The blur effect is
 only made while it is in use.
 

@@ -151,6 +151,9 @@ WallpaperItem {
         if (layer.status === Image.Ready || layer.status === Image.Error) {
             root.loading = false;
         }
+        if (layer.status === Image.Ready && layer.decodeAgain()) {
+            return;
+        }
         if (layer !== pending) {
             return;
         }

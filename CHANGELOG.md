@@ -12,6 +12,8 @@
 - A wallpaper made of one part per monitor no longer leaves a black strip
   on a monitor that sits higher or lower than the largest one. It's scaled
   up a little to cover both.
+- Images are sharp on monitors with display scaling (125%, 200%, ...).
+  They were loaded at the scaled-down size and stretched.
 
 ## 1.2.0 (2026-12-13)
 

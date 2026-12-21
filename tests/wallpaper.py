@@ -259,17 +259,41 @@ def a_two_part_picture_covers_a_lower_monitor(d):
         equal([d.color(0, 0.98, y), d.color(1, 0.02, y)], [RED, GREEN], "at height %s" % y)
 
 
+@test(ONE, dpr=2)
+def sharp_on_a_scaled_monitor(d):
+    # A checkerboard of the monitor's own pixels, 640x360 of them.
+    path = os.path.join(d.work, "one/a.png")
+    d.picture("one/a.png", "white")
+    subprocess.run(["magick", "-size", "640x360", "pattern:gray50", path], check=True)
+    d.start(SinglePaths=[d.folder("one")])
+
+    def neighbors():
+        image = d.monitors[0][0].grabWindow()
+        equal((image.width(), image.height()), (640, 360))
+        return sorted(image.pixelColor(320 + i, 180).red() for i in range(2))
+
+    equal(neighbors(), [0, 255], "scaled and cropped")
+    for mode, what in ((0, "scaled"), (1, "keep proportions"), (6, "centered")):
+        d.change(0, SlideshowOrder=0, SingleFillMode=mode, SingleBlur=False)
+        equal(neighbors(), [0, 255], what)
+    # A small picture keeps its size on the monitor.
+    d.picture("small/b.png", RED, "160x90")
+    d.change(0, SinglePaths=[d.folder("small")], SingleFillMode=6, SingleBlur=False)
+    equal([d.color(0, x) for x in (0.2, 0.3, 0.7, 0.8)], ["#000000", RED, RED, "#000000"])
+
+
 # -- running --
 
 def child(name, work):
     f, screens, dpr = TESTS[name]
     config = os.path.join(work, "screens.json")
     with open(config, "w") as out:
-        json.dump({"screens": [{"name": "DP-%d" % (i + 1), "x": x, "y": y, "width": w, "height": h,
-                                "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": dpr}
+        json.dump({"screens": [{"name": "DP-%d" % (i + 1), "x": x, "y": y, "width": w * dpr, "height": h * dpr,
+                                "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}
                                for i, (x, y, w, h) in enumerate(screens)]}, out)
     os.environ["QT_QPA_PLATFORM"] = "offscreen:configfile=" + config
     os.environ["QT_QUICK_BACKEND"] = "software"
+    os.environ["QT_SCALE_FACTOR"] = str(dpr)
     from PySide6.QtCore import QtMsgType, qInstallMessageHandler
     from PySide6.QtGui import QGuiApplication
     # QQmlPropertyMap's constructors.

@@ -59,12 +59,35 @@ Image {
     // "stretch: true" comment) - PreserveAspectCrop there would silently
     // re-crop around this box's own center, which isn't this screen's own
     // display window whenever it's non-zero.
-    fillMode: span ? (geom.stretch ? Image.Stretch : Image.PreserveAspectCrop) : singleFillMode
+    fillMode: span ? (geom.stretch ? Image.Stretch : Image.PreserveAspectCrop)
+                   : shrunk ? Image.PreserveAspectFit : singleFillMode
     asynchronous: true
     cache: false
-    // With Pad and Tile this also keeps a picture larger than the screen
-    // inside it: it is scaled down to fit, never up.
-    sourceSize: Qt.size(width, height)
+    // In the monitor's own pixels: with display scaling, one of the item's
+    // is several of them. With Pad and Tile this also keeps a picture
+    // larger than the screen inside it: it is scaled down to fit, never up.
+    // Those two draw the picture at its decoded size, so they go by the
+    // item's pixels, or a small picture would change size with the scale.
+    readonly property bool byDecodedSize: !span && !shrunk && (singleFillMode === Image.Pad || singleFillMode === Image.Tile)
+    readonly property real pixelScale: byDecodedSize ? 1 : Screen.devicePixelRatio
+    sourceSize: Qt.size(Math.round(width * pixelScale), Math.round(height * pixelScale))
+
+    // Pad on a scaled monitor, for a picture that was scaled down: fitting
+    // it at the monitor's pixels puts it at the same place, sharp.
+    property bool shrunk: false
+    // Called when the picture is Ready. True if it has to be decoded again.
+    function decodeAgain() {
+        if (!span && !shrunk && singleFillMode === Image.Pad && Screen.devicePixelRatio > 1
+                && (implicitWidth >= sourceSize.width || implicitHeight >= sourceSize.height)) {
+            shrunk = true;
+            return true;
+        }
+        return false;
+    }
+    // Another picture, or another fill mode.
+    onPictureChanged: shrunk = false
+    onSingleFillModeChanged: shrunk = false
+
     opacity: shown ? 1 : 0
     Behavior on opacity {
         NumberAnimation { duration: layer.fadeDuration; easing.type: Easing.InOutQuad }
