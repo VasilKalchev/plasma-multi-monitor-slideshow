@@ -669,11 +669,20 @@ WallpaperItem {
         return isFinite(n) ? n : 0;
     }
 
+    // A list, and a color, read from the settings can stay a reference to
+    // them (see "A QML value type" in AGENTS.md): a color kept that way was
+    // lost when its monitor was unplugged.
+    function _copyOf(value) {
+        if (Array.isArray(value)) {
+            return value.slice();
+        }
+        return value && value.r !== undefined ? Qt.color(String(value)) : value;
+    }
+
     function syncConfig() {
         var mine = {};
         for (var i = 0; i < sharedKeys.length; i++) {
-            var v = cfg[sharedKeys[i]];
-            mine[sharedKeys[i]] = Array.isArray(v) ? v.slice() : v;
+            mine[sharedKeys[i]] = _copyOf(cfg[sharedKeys[i]]);
         }
         SpanState.offerConfig(_stampOf(cfg.ConfigStamp), mine);
         adoptSharedConfig();
@@ -685,8 +694,7 @@ WallpaperItem {
             return;
         }
         for (var i = 0; i < sharedKeys.length; i++) {
-            var v = shared[sharedKeys[i]];
-            cfg[sharedKeys[i]] = Array.isArray(v) ? v.slice() : v;
+            cfg[sharedKeys[i]] = _copyOf(shared[sharedKeys[i]]);
         }
         cfg.ConfigStamp = String(SpanState.configStamp);
         cfg.writeConfig();
@@ -700,19 +708,21 @@ WallpaperItem {
         }
     }
 
-    // Apply in the dialog stamps this screen's settings: offer them at
-    // once, so the other screens take them now rather than at the next
-    // image change. (Adopting another screen's settings changes the stamp
-    // too; offering an equal stamp does nothing.) Then scan again: the
-    // interval, the order and the folders reach SpanState only through a
-    // scan, which otherwise waits for the next tick, so going from 15
-    // minutes to 5 seconds took 15 minutes. Later, so every screen has
-    // adopted the new settings first: a screen still on the old ones
-    // would claim a scan of them. One screen scans (the claim is per
-    // settings and tick).
+    // Apply in the dialog stamps this screen's settings: offer them right
+    // away, so the other screens take them now rather than at the next
+    // image change. Not at once: the dialog writes the settings one by one,
+    // in the order of main.xml, and the ones after the stamp would be
+    // shared with their old values. (Adopting another screen's settings
+    // changes the stamp too; offering an equal stamp does nothing.) Then
+    // scan again: the interval, the order and the folders reach SpanState
+    // only through a scan, which otherwise waits for the next tick, so
+    // going from 15 minutes to 5 seconds took 15 minutes. After that, so
+    // every screen has adopted the new settings first: a screen still on
+    // the old ones would claim a scan of them. One screen scans (the claim
+    // is per settings and tick).
     readonly property string ownStamp: cfg.ConfigStamp || ""
     onOwnStampChanged: {
-        syncConfig();
+        Qt.callLater(function () { root.syncConfig(); });
         Qt.callLater(function () { root.rescan(); });
     }
 

@@ -106,13 +106,13 @@ class Desktop:
         wall.setParentItem(window.contentItem())
         wall.setSize(window.size())
         window.show()
+        config.setParent(wall)  # gone with it, as in Plasma
         self.monitors[i] = (window, wall, config)
 
     def unplug(self, i):
-        window, wall, config = self.monitors.pop(i)
-        wall.setParentItem(None)
-        for obj in (wall, config, window):
-            obj.deleteLater()
+        from shiboken6 import delete
+        for obj in reversed(self.monitors.pop(i)[:2]):
+            delete(obj)
         self.wait(0.05)
 
     def start(self, **values):
@@ -312,6 +312,29 @@ def photos_taken_on_their_side(d):
     d.change(0, SinglePaths=[], SpanPaths=[d.folder("wide")])
     equal([d.color(0, 0.95), d.color(1, 0.05)], [BLUE, RED])
     equal(d.js("front.geom.stretch"), True)
+
+
+@test()
+def every_setting_reaches_the_other_monitor(d):
+    d.picture("one/a.png", RED, "160x90")
+    d.start(SinglePaths=[d.folder("one")], ConfigStamp="1")
+    # In main.xml's order the stamp comes before these.
+    d.change(1, ShowNextSpannedAction=True, ShowOpenImageAction=False, ShowAdvancedSettings=True)
+    equal(d.js("[cfg.ShowNextSpannedAction, cfg.ShowOpenImageAction, cfg.ShowAdvancedSettings]", 0), [True, False, True])
+
+
+@test()
+def a_background_color_outlives_the_monitor_it_was_picked_on(d):
+    from PySide6.QtGui import QColor
+    d.picture("one/a.png", RED, "160x90")
+    values = dict(SinglePaths=[d.folder("one")], SingleFillMode=6, SingleBlur=False, SlideInterval=0)
+    d.start(**values)
+    d.change(1, SingleColor=QColor("#00ff00"))
+    d.unplug(1)
+    d.wait(0.1)
+    d.plug(1, **values)
+    d.settle()
+    equal([d.color(i, 0.05, 0.05) for i in d.monitors], [GREEN, GREEN])
 
 
 # -- running --
