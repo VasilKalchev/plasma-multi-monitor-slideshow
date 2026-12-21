@@ -424,6 +424,9 @@ def check_case(case, res, setup):
             problems.append("the handle between the folders and the images is %.0f px wide, not a line"
                             % (top[1]["x"] - (top[0]["x"] + top[0]["w"])))
         g = panes.get("grid")
+        given = case["settings"]
+        if (given.get("cfg_SinglePaths") or given.get("cfg_SpanPaths")) and not (g and g["count"]):
+            problems.append("no thumbnails, though the folder has images")
         if g:
             left = g["x"] - g["viewX"]
             right = g["viewX"] + g["viewW"] - (g["x"] + g["columns"] * g["cellWidth"])
@@ -602,7 +605,8 @@ def main():
     if args.child:
         sys.exit(Child(args.child[0], args.child[1], args.out, args.cache, args.plugin).run())
 
-    out_dir = args.out or tempfile.mkdtemp(prefix="mms-settings-layout-")
+    # A relative path would end up as the host in the folders' file:// URLs.
+    out_dir = os.path.abspath(args.out or tempfile.mkdtemp(prefix="mms-settings-layout-"))
     os.makedirs(out_dir, exist_ok=True)
     work = os.path.join(out_dir, "work")
     folders = make_folders(os.path.join(work, "home"))

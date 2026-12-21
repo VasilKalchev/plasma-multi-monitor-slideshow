@@ -125,7 +125,7 @@ QtObject {
                 }
                 view = view || item;
                 const v = view.mapToItem(page, 0, 0);
-                grid = { x: round(p.x), w: round(item.width), cellWidth: item.cellWidth,
+                grid = { count: item.count, x: round(p.x), w: round(item.width), cellWidth: item.cellWidth,
                          columns: Math.max(1, Math.floor(item.width / item.cellWidth)),
                          viewX: round(v.x), viewW: round(view.width) };
                 return;
