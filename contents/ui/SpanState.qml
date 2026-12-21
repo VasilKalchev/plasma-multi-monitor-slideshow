@@ -739,7 +739,10 @@ QtObject {
         slideInterval = interval === 0 ? 0 : interval >= 1 ? Math.min(Math.floor(interval), 86400) : 900;
         scanCompleted = scanClaim;
         pickCurrent();
+        configured();
     }
+    // A scan's lists are in and the turn is picked from them.
+    signal configured()
 
     function advance() {
         tickCount = tickCount + 1;

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- In Random order, a monitor could stay black after Plasma starts, until
+  the next image change. With a single individual image it stayed black
+  for good.
+
 ## 1.2.0 (2026-12-13)
 
 ### Added

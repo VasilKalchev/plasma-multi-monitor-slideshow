@@ -224,6 +224,15 @@ def settings_reach_the_other_monitor(d):
     equal(d.colors(), [GREEN, GREEN])
 
 
+@test(ONE)
+def random_order_starts_with_the_only_image(d):
+    # The card dealt is the image the monitor has by its position.
+    d.picture("one/a.png", RED)
+    d.start(SinglePaths=[d.folder("one")])
+    equal(d.colors(), [RED])
+    equal(d.js("loading"), False)
+
+
 # -- running --
 
 def child(name, work):

@@ -197,15 +197,27 @@ WallpaperItem {
         layerChanged(layer);
     }
 
-    // The binding re-fires with an unchanged value whenever something it
-    // reads changes, e.g. every step of a display reconfiguration. Don't
-    // decode and fade the picture already on screen into itself; just drop
-    // another picture that may still be loading, which would otherwise
-    // replace it when ready.
-    onCurrentSourceChanged: {
-        if (currentSource !== ""
-                && currentSource === front.picture
-                && isSpanTurn === front.span) {
+    onCurrentSourceChanged: showCurrent()
+    // Also after every scan: the card dealt then can be the image that
+    // currentSource already had by position, while awaitingDeal() kept it
+    // from loading. That's no change, and the screen stayed black.
+    Connections {
+        target: SpanState
+        function onConfigured() { root.showCurrent(); }
+    }
+
+    function holds(layer) {
+        return layer.picture === currentSource && layer.span === isSpanTurn;
+    }
+
+    // Loads currentSource unless it is on screen, loading, or couldn't be
+    // loaded. The binding re-fires with an unchanged value whenever
+    // something it reads changes, e.g. every step of a display
+    // reconfiguration. Don't decode and fade the picture already on screen
+    // into itself; just drop another picture that may still be loading,
+    // which would otherwise replace it when ready.
+    function showCurrent() {
+        if (currentSource !== "" && holds(front)) {
             if (pending === back) {
                 releaseProbe(back);
                 back.picture = "";
@@ -214,7 +226,7 @@ WallpaperItem {
             }
             return;
         }
-        if (awaitingDeal()) {
+        if (awaitingDeal() || (holds(back) && (pending === back || back.status === Image.Error))) {
             return;
         }
         loadSource(currentSource, isSpanTurn);

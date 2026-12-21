@@ -94,6 +94,7 @@ function spanState(screens, seed = 1) {
         },
         probes: [],
         probeFinished: (key, size) => state.probes.push([key, size]),
+        configured: () => {},
     };
     state.root = state;
     const lines = source.split("\n");
