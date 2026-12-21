@@ -208,12 +208,79 @@ test("a rescan keeps the turn, a changed folder drops deleted images", () => {
     assert.deepEqual(values(s.shown()), ["", ""]);
 });
 
-test("a new spanned image doesn't change the individual images on show", () => {
-    const s = start(TWO, 2, 10);
-    s.step("individual");
-    const before = { ...s.turnSingles };
-    s.load(files("s", 3), files("i", 10));
-    assert.deepEqual({ ...s.turnSingles }, before);
+// Images added to or deleted from the folders are found by the scan that
+// follows a change: what the change has just put up has to stay.
+test("added images change nothing on show, in every order, turn and lap", () => {
+    for (const order of [0, 1, 2]) {
+        for (const screens of [ONE, TWO, THREE]) {
+            for (let ticks = 0; ticks < 40; ticks++) {
+                // By name, before, between and after the others.
+                for (const [spans, singles] of [[["r", "s0005", "t"], []], [[], ["h", "i0005", "i0015", "j"]], [["r"], ["h"]]]) {
+                    const s = start(screens, 2, 10, { order });
+                    for (let i = 0; i < ticks; i++) {
+                        s.advance();
+                    }
+                    const before = s.shown();
+                    s.load(files("s", 2).concat(spans), files("i", 10).concat(singles), { order });
+                    assert.deepEqual(s.shown(), before, `order ${order}, ${ticks} changes, new: ${spans} ${singles}`);
+                    s.advance();
+                    const next = values(s.shown());
+                    assert.ok(!values(before).some((u) => next.includes(u)), before + " again right after");
+                }
+            }
+        }
+    }
+});
+
+test("a deleted image is replaced on its monitor alone", () => {
+    for (const order of [0, 1]) {
+        const s = start(THREE, 2, 12, { order });
+        s.step("individual");
+        for (let left = files("i", 12); left.length > 4;) {
+            const before = s.shown();
+            left = left.filter((u) => u !== before["DP-2"]);
+            s.load(files("s", 2), left, { order });
+            const now = s.shown();
+            assert.equal(now["DP-1"], before["DP-1"]);
+            assert.equal(now["DP-3"], before["DP-3"]);
+            assert.ok(left.includes(now["DP-2"]));
+            assert.equal(new Set(values(now)).size, 3);
+        }
+    }
+});
+
+test("the spanned image on show was deleted: another turn", () => {
+    for (const order of [0, 1]) {
+        const s = start(TWO, 3, 10, { order });
+        s.step("spanned");
+        const gone = s.currentSpanImage;
+        s.load(files("s", 3).filter((u) => u !== gone), files("i", 10), { order });
+        assert.ok(!values(s.shown()).includes(gone));
+        assert.ok(values(s.shown()).every((u) => u));
+    }
+});
+
+test("sorted orders: the line goes on after added images and another monitor", () => {
+    const s = spanState(TWO);
+    const load = (spans, singles) => s.load([...spans], [...singles], { order: 1 });
+    const next = () => { s.advance(); return values(s.shown()).join(""); };
+    load("e", "bcdfgh");
+    assert.equal(values(s.shown()).join(""), "bc");
+    load("e", "abcdfgh");
+    assert.equal(next(), "df");
+    load("ek", "abcdfghijl");
+    assert.equal(next(), "ee");
+    assert.equal(next(), "gh");
+    s.setScreens(THREE);
+    assert.equal(values(s.shown()).join(""), "ghi");
+    assert.equal(next(), "jla");
+    assert.equal(next(), "kkk");
+    // Deleted from the monitor in the middle: the next in line comes up.
+    load("", "bcdefghi");
+    assert.equal(next(), "bcd");
+    load("", "bdefghi");
+    assert.equal(values(s.shown()).join(""), "bed");
+    assert.equal(next(), "fgh");
 });
 
 test("settings out of range fall back; 0 switches the timer off", () => {

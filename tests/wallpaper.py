@@ -233,6 +233,23 @@ def random_order_starts_with_the_only_image(d):
     equal(d.js("loading"), False)
 
 
+@test()
+def added_pictures_wait_for_the_next_change(d):
+    for i in range(8):
+        d.picture("one/i%d.png" % i, "#%02x0000" % (15 * i + 60))
+    d.picture("wide/s.png", BLUE, "640x180")
+    d.start(SinglePaths=[d.folder("one")], SpanPaths=[d.folder("wide")])
+    for i in range(12):
+        d.picture("wide/new%d.png" % i, GREEN, "640x180")
+        d.picture("one/new%d.png" % i, "#0000%02x" % (15 * i + 60))
+        d.js("SpanState.step('next')")
+        chosen = [d.js("currentSource", m) for m in d.monitors]
+        d.settle()
+        equal([d.js("currentSource", m) for m in d.monitors], chosen, "after change %d's scan" % i)
+        equal([d.js("front.picture", m) for m in d.monitors], chosen, "on show")
+    equal(d.js("SpanState.spanImages.length + SpanState.singleImages.length"), 9 + 24)
+
+
 # -- running --
 
 def child(name, work):

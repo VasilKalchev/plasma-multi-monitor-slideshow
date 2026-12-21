@@ -93,6 +93,12 @@ right, so no screen repeats what its neighbour just showed.
 The folders are scanned when Plasma starts and again at every image
 change, so added and deleted images are picked up at the next change
 (with automatic changes off, at the next **Next**).
+The scan ends just after the change, so the images that came up stay
+while they exist, and the new lists count from the next change on
+(`configure()` in `SpanState`). The turn on show keeps its place: in
+Random order it takes the current slot of the new shuffle, in the sorted
+orders the lap goes on after the last image shown. An individual image
+that was deleted is replaced on its monitor alone.
 Only one screen scans; the others read the result from `SpanState`. Each
 folder gets its own `FolderListModel` (Qt's folder listing), created for
 that one folder; they are all removed once every folder has reported.

@@ -7,6 +7,8 @@
 - In Random order, a monitor could stay black after Plasma starts, until
   the next image change. With a single individual image it stayed black
   for good.
+- Adding or deleting an image no longer changes the wallpaper twice at the
+  next change. A deleted image is replaced on its monitor alone.
 
 ## 1.2.0 (2026-12-13)
 
