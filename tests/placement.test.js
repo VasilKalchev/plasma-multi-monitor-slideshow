@@ -11,6 +11,8 @@ LEFT.pixelDensity = 1 / 0.26496;
 RIGHT.pixelDensity = 1 / 0.23273;
 const PAIR = [LEFT, RIGHT];
 const SAME = [monitor("A", 0, 0, 2560, 1440, 27), monitor("B", 2560, 0, 2560, 1440, 27)];
+// The same monitors, one lower than the other's bottom.
+const STEPPED = [SAME[0], monitor("B", 2560, 100, 2560, 1440, 27)];
 const LAPTOP = [monitor("L", 0, 240, 1920, 1200, 14), monitor("M", 1920, 0, 2560, 1440, 27)];
 
 const near = (actual, expected, tolerance = 1) =>
@@ -44,7 +46,7 @@ test("the two-part image of the example, in each monitor's pixels", () => {
 });
 
 test("a two-part image splits on the bezel, whatever the sizes", () => {
-    for (const screens of [PAIR, SAME, PAIR.map((s) => ({ ...s, virtualY: 0 }))]) {
+    for (const screens of [PAIR, SAME, STEPPED, PAIR.map((s) => ({ ...s, virtualY: 0 }))]) {
         for (const matchPhysicalSize of [true, false]) {
             const [a, b] = screens;
             near(imageX(a, geometry(screens, a.name, 3840, 1080, { matchPhysicalSize }), "right"), 0.5, 1e-9);
@@ -54,7 +56,7 @@ test("a two-part image splits on the bezel, whatever the sizes", () => {
 });
 
 test("every spanned image covers every monitor and meets at the bezel", () => {
-    for (const screens of [PAIR, SAME, LAPTOP]) {
+    for (const screens of [PAIR, SAME, STEPPED, LAPTOP]) {
         for (const spanFit of [0, 1]) {
             for (const [w, h] of [[5120, 1440], [3840, 1200], [3440, 1440], [8000, 2000], [1920, 1080], [1000, 2000]]) {
                 const ends = screens.map((s) => {
@@ -96,6 +98,10 @@ test("full-width: as many slices as monitors, the shape of each", () => {
     assert.ok(Desk.isFullWidth(two, 5200, 1440), "within 3%");
     assert.ok(!Desk.isFullWidth(two, 5400, 1440));
     assert.ok(!Desk.isFullWidth(two, 0, 0), "an image that isn't measured");
+    assert.ok(!Desk.isFullWidth(Desk.layout(STEPPED, true, {}), 5120, 1440), "a slice can't cover the lower one");
+    const portrait = Desk.layout([monitor("A", 0, 0, 1440, 2560, 27), monitor("B", 1440, 50, 1440, 2560, 27)], true, {});
+    assert.ok(!Desk.isFullWidth(portrait, 2880, 2560) && Desk.isMultiPart(portrait, 2880, 2560), "on the join instead");
+    assert.ok(Desk.isFullWidth(Desk.layout(PAIR, true, {}), 5120, 1440), "within the largest one's height");
     assert.ok(!Desk.isFullWidth(Desk.layout(LAPTOP, true, {}), 5120, 1440));
     const three = [0, 1, 2].map((i) => monitor("M" + i, i * 1920, 0, 1920, 1080, 24));
     assert.ok(Desk.isFullWidth(Desk.layout(three, true, {}), 5760, 1080));

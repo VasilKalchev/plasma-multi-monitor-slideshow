@@ -9,6 +9,9 @@
   for good.
 - Adding or deleting an image no longer changes the wallpaper twice at the
   next change. A deleted image is replaced on its monitor alone.
+- A wallpaper made of one part per monitor no longer leaves a black strip
+  on a monitor that sits higher or lower than the largest one. It's scaled
+  up a little to cover both.
 
 ## 1.2.0 (2026-12-13)
 

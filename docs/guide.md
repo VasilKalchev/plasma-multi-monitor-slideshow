@@ -66,8 +66,8 @@ counts.
 
 **Full-width images** are as wide as all of your monitors together. To
 find them, the plugin cuts the image into one equal slice per monitor. If
-every slice has its monitor's shape (within 3%), each slice goes to its
-own monitor. A 5120×1440 image on two 16:9 monitors becomes two 2560×1440
+every slice has its monitor's shape (within 3%), and no monitor sticks out
+above or below the largest one, each slice goes to its own monitor. A 5120×1440 image on two 16:9 monitors becomes two 2560×1440
 slices, for example.
 
 **Panoramas** are all other images. A panorama is scaled, keeping its

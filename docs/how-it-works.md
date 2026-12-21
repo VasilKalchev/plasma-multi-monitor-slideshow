@@ -153,7 +153,8 @@ the same layout and then draws only its own part:
    checks the image's shape (read from a small, fast decode of the image
    by one screen, which hands it to the others through `SpanState`, where
    it is kept for the next time). If cutting it into one slice per screen
-   gives screen-shaped slices, each slice becomes one unit the size of the
+   gives screen-shaped slices, and no screen reaches above or below the
+   largest one, each slice becomes one unit the size of the
    largest screen, laid side by side so the largest screen's slice sits
    exactly on it. Otherwise the image is a panorama, scaled to cover a
    box: the rectangle around all screens, or a box centered on the middle

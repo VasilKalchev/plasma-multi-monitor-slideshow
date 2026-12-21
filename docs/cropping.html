@@ -177,8 +177,13 @@
     const hw = Math.max(cx - b.x, b.x + b.w - cx), hh = Math.max(cy - b.y, b.y + b.h - cy);
     return { x: cx - hw, y: cy - hh, w: 2 * hw, h: 2 * hh };
   }
-  // Full-width: a 1/n slice has the shape of every monitor, within 3%.
+  // Full-width: a 1/n slice has the shape of every monitor, within 3%, and
+  // no monitor reaches above or below the largest one.
   function isFullWidth(desk, iw, ih) {
+    const b = desk.box, r = desk.ref;
+    return b.y >= r.dy - 0.5 && b.y + b.h <= r.dy + r.dh + 0.5 && slicesFit(desk, iw, ih);
+  }
+  function slicesFit(desk, iw, ih) {
     const u = (iw / desk.list.length) / ih;
     return desk.list.every(m => Math.abs(u - m.w / m.h) / (m.w / m.h) < 0.03);
   }
@@ -187,7 +192,7 @@
   const MONITOR_SHAPES = [16 / 9, 16 / 10, 4 / 3, 5 / 4, 3 / 2, 64 / 27];
   function isMultiPart(desk, iw, ih) {
     const n = desk.list.length, u = (iw / n) / ih;
-    return n > 1 && MONITOR_SHAPES.some(r => Math.abs(u - r) / r < 0.03);
+    return n > 1 && (slicesFit(desk, iw, ih) || MONITOR_SHAPES.some(r => Math.abs(u - r) / r < 0.03));
   }
   // Where the image sits on the desk for one monitor: the kind of
   // placement, its box, and desk = origin + source * k.

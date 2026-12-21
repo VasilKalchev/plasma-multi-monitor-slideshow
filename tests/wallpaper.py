@@ -250,6 +250,15 @@ def added_pictures_wait_for_the_next_change(d):
     equal(d.js("SpanState.spanImages.length + SpanState.singleImages.length"), 9 + 24)
 
 
+@test([(0, 0, 320, 180), (320, 20, 320, 180)])
+def a_two_part_picture_covers_a_lower_monitor(d):
+    d.picture("wide/a.png", RED, "320x180", "xc:" + GREEN, "+append")
+    d.start(SpanPaths=[d.folder("wide")])
+    for y in (0, 0.5, 1):
+        # At the bezel, and at the top and bottom of both.
+        equal([d.color(0, 0.98, y), d.color(1, 0.02, y)], [RED, GREEN], "at height %s" % y)
+
+
 # -- running --
 
 def child(name, work):

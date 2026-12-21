@@ -98,6 +98,12 @@ image is. If the monitors have different shapes (say a 16:9 and a 16:10,
 or a landscape and a portrait one), no image matches them all, and every
 spanned image is a panorama.
 
+The slices are as tall as the largest monitor, so they only do when no
+monitor reaches above or below it. With two 1440p monitors, one 100 px
+lower than the other, a slice would leave 100 px of the lower one black.
+Then the image is a panorama too: a two-part one goes on the join (below)
+and is scaled up to cover both, so its seam still lands on the bezel.
+
 An image is only full-width for the monitor count it was made for. A
 two-part image is too narrow for three monitors: its three slices don't
 match any monitor, so it becomes a panorama.

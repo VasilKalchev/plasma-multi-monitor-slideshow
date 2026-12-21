@@ -169,19 +169,28 @@ function layout(screens, matchPhysicalSize, sizes) {
 // tested against its own shape alone, screens of different shapes (a 16:9
 // next to a 21:9) disagreed, one cutting the image into slices and the
 // other placing it as a panorama, and the two didn't meet at the join.
+// The slices are as tall as the reference screen, so a screen that reaches
+// above or below it would be left with a black strip: then no image is
+// full-width, and one of this shape goes on the join (isMultiPart()),
+// scaled to cover every screen. Less than a pixel doesn't count.
 function isFullWidth(desk, imageW, imageH) {
     var n = desk.list.length;
-    if (n === 0 || !(imageW > 0) || !(imageH > 0)) {
+    if (n === 0 || !(imageW > 0) || !(imageH > 0)
+            || desk.box.y < desk.ref.dy - 0.5
+            || desk.box.y + desk.box.h > desk.ref.dy + desk.ref.dh + 0.5) {
         return false;
     }
-    var unitAspect = (imageW / n) / imageH;
-    for (var i = 0; i < n; i++) {
-        var aspect = desk.list[i].w / desk.list[i].h;
-        if (!(Math.abs(unitAspect - aspect) / aspect < 0.03)) {
-            return false;
-        }
-    }
-    return true;
+    return slicesFit(desk, imageW, imageH);
+}
+
+// Cut into one equal slice per screen, a slice has the shape of every
+// screen, within 3%.
+function slicesFit(desk, imageW, imageH) {
+    var unitAspect = (imageW / desk.list.length) / imageH;
+    return desk.list.every(function (d) {
+        var aspect = d.w / d.h;
+        return Math.abs(unitAspect - aspect) / aspect < 0.03;
+    });
 }
 
 // Common monitor shapes, width to height: 16:9, 16:10, 4:3, 5:4, 3:2 and
@@ -190,7 +199,8 @@ var MONITOR_SHAPES = [16 / 9, 16 / 10, 4 / 3, 5 / 4, 3 / 2, 64 / 27];
 
 // Whether a panorama looks like a wallpaper made of one part per screen
 // for monitors of another shape: cut into one equal slice per screen, a
-// slice has a common monitor shape, within 3%, like isFullWidth(). Two
+// slice has a common monitor shape, within 3%, like isFullWidth(), or the
+// shape of these screens when isFullWidth() refused only their heights. Two
 // 16:10 halves on two 16:9 monitors, or two 16:9 halves on a 16:10 laptop
 // next to a 16:9 monitor, where nothing is full-width. Its middle goes on
 // the middle join (joinBox()) even with Always center on the bezel off, so its
@@ -201,7 +211,7 @@ function isMultiPart(desk, imageW, imageH) {
         return false;
     }
     var unitAspect = (imageW / n) / imageH;
-    return MONITOR_SHAPES.some(function (shape) {
+    return slicesFit(desk, imageW, imageH) || MONITOR_SHAPES.some(function (shape) {
         return Math.abs(unitAspect - shape) / shape < 0.03;
     });
 }
