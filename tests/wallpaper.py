@@ -315,6 +315,19 @@ def photos_taken_on_their_side(d):
 
 
 @test()
+def a_picture_left_before_it_is_measured(d):
+    d.picture("one/a.png", RED)
+    d.picture("wide/b.png", BLUE, "640x180")
+    d.start(SinglePaths=[d.folder("one")])
+    wide = "file://" + os.path.join(d.work, "wide/b.png")
+    # Monitor 0 measures it, and goes back before that is done.
+    d.js("loadSource('%s', true); loadSource(currentSource, false)" % wide)
+    equal(d.js("Object.keys(SpanState._probing).length"), 0, "claims nobody measures for")
+    d.change(0, SinglePaths=[], SpanPaths=[d.folder("wide")])
+    equal(d.colors(), [BLUE, BLUE])
+
+
+@test()
 def every_setting_reaches_the_other_monitor(d):
     d.picture("one/a.png", RED, "160x90")
     d.start(SinglePaths=[d.folder("one")], ConfigStamp="1")

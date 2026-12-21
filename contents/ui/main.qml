@@ -83,10 +83,12 @@ WallpaperItem {
     }
 
     // A layer that stops probing before its probe finishes hands the probe
-    // to a screen waiting for it.
+    // to a screen waiting for it. Not to itself: without its picture it
+    // isn't one of those (onProbeFinished).
     function releaseProbe(layer) {
         if (layer.probeOwned) {
             layer.probeOwned = false;
+            layer.picture = "";
             SpanState.probed(layer.probeKey, Qt.size(0, 0));
         }
     }

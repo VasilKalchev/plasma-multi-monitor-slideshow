@@ -18,6 +18,8 @@
   desktop and in the settings.
 - Changes under **Desktop menu** and **Advanced** reach every monitor, and
   the background color isn't lost when a monitor is unplugged.
+- A spanned image that was skipped right away could stay away for a while
+  when its turn came again.
 
 ## 1.2.0 (2026-12-13)
 
