@@ -66,6 +66,8 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: ${{ matrix.install }}
       - uses: actions/checkout@v7
+      - run: python3 tests/wallpaper.py
+        if: ${{ matrix.name == 'Fedora' }}
       - run: python3 tests/settings-layout.py --out layout ${{ matrix.args }}
       - name: Keep the pictures and the report
         if: ${{ !cancelled() }}

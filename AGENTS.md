@@ -57,8 +57,8 @@ script refuses to replace a folder that is a git checkout.
   copy to find the `cfg_` properties, then the real one), so
   `Component.onCompleted` runs twice.
 - `main.qml` can't run under the `qml` tool (it needs `WallpaperItem` and
-  Plasma's imports), so verifying means deploying and restarting the
-  shell.
+  Plasma's imports). `tests/wallpaper.py` runs it offscreen with
+  stand-ins for them; to see it in Plasma, deploy and restart the shell.
 - **Screenshots of the settings** (in `docs/images/`: `settings.png`,
   the Desktop Folder Settings dialog with an individual folder selected;
   `settings-advanced.png`, the same with **Advanced** ticked and a
@@ -273,7 +273,7 @@ Kirigami and checking lessons that aren't about this plugin.
 
 ## Automatic tests
 
-GitHub Actions (`.github/workflows/tests.yml`) runs both of these for
+GitHub Actions (`.github/workflows/tests.yml`) runs all of these for
 every push to `main` and every pull request. Run them before a commit:
 
 - **Logic**: `node --test tests/*.test.js`, about a second, needs only
@@ -287,14 +287,22 @@ every push to `main` and every pull request. Run them before a commit:
   function ends at the next `    }`. Bindings don't run there. A new
   property or function of `SpanState.qml` is picked up by itself, one of
   `main.qml` or `config.qml` has to be named.
+- **Wallpaper**: `tests/wallpaper.py`, a few seconds per test
+  (`tests/wallpaper.py <name>` runs one). It loads the real `main.qml`
+  once per monitor in one engine, on the offscreen platform's screens,
+  with the stand-ins for Plasma's modules in `tests/stubs`. Bindings,
+  scans, loading and crossfading all run; the pictures are solid colors,
+  so a grab says what a monitor shows. `d.js(code, i)` evaluates code
+  inside monitor `i`'s `main.qml`, its ids included. Needs the same
+  PySide6 as the settings layout; CI runs it on Fedora.
 - **Settings layout**: `tests/settings-layout.py`, described below. It
   runs in full on Fedora (the newest Plasma) and with `--quick` on Debian
   stable (an older one, 6.3 in Debian 13).
 
-What they don't cover, so check it on the desktop: loading and
-crossfading (`ImageLayer.qml`, the rest of `main.qml`), the folder scan,
-reading colors from real images, monitors coming and going, and what goes
-over D-Bus.
+What they don't cover, so check it on the desktop: how a crossfade and
+the blur look (the software renderer draws no blur), reading colors from
+real images, Plasma rebuilding the wallpapers when monitors come and go,
+and what goes over D-Bus.
 
 ## Testing on the desktop
 

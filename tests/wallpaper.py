@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Runs the wallpaper itself (contents/ui/main.qml) offscreen, one per
+monitor in one QML engine as Plasma does, and checks what the logic tests
+can't: bindings, loading, crossfading, folder scans, and settings that
+spread from one monitor to the others.
+
+Plasma's modules are replaced by the ones in tests/stubs, and the
+settings by an object with the entries of main.xml. The pictures are
+solid colors, so what a monitor shows can be read from a grab. Each test
+runs in a process of its own.
+
+Needs PySide6 built for the system's Qt, and ImageMagick, like
+settings-layout.py. The software renderer draws no blur.
+
+    tests/wallpaper.py [name of a test ...]
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+import warnings
+import xml.etree.ElementTree as ElementTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+
+# x, y, width and height; small, so the pictures load quickly.
+TWO = [(0, 0, 320, 180), (320, 0, 320, 180)]
+ONE = TWO[:1]
+
+TESTS = {}
+
+
+def test(screens=TWO, dpr=1):
+    def add(f):
+        TESTS[f.__name__] = (f, screens, dpr)
+        return f
+    return add
+
+
+def settings(values):
+    """Settings like the ones Plasma gives a wallpaper: the entries of
+    main.xml in its order, each with its default, and the given values."""
+    from PySide6.QtGui import QColor
+    from PySide6.QtQml import QQmlPropertyMap
+    read = {"stringlist": lambda t: [], "int": int, "bool": lambda t: t == "true", "color": QColor, "string": str}
+    config = QQmlPropertyMap(None)
+    ns = "{http://www.kde.org/standards/kcfg/1.0}"
+    for e in ElementTree.parse(os.path.join(REPO, "contents/config/main.xml")).iter(ns + "entry"):
+        name = e.get("name")
+        default = read[e.get("type").lower()](e.find(ns + "default").text or "")
+        config.insert(name, values.get(name, default))
+        config.insert(name + "Default", default)
+    return config
+
+
+class Desktop:
+    """The monitors, each a window with the wallpaper in it."""
+
+    def __init__(self, app, work):
+        from PySide6.QtCore import QObject, Slot
+        from PySide6.QtQml import QQmlEngine
+
+        class I18n(QObject):
+            @Slot(str, str, result=str)
+            def i18nd(self, domain, text):
+                return text
+
+        self.app = app
+        self.work = work
+        self.engine = QQmlEngine()
+        self.engine.addImportPath(os.path.join(HERE, "stubs"))
+        self.i18n = I18n()
+        self.engine.rootContext().setContextObject(self.i18n)
+        self.monitors = {}
+        self.components = []
+        self.stamp = 1000
+
+    def plug(self, i, **values):
+        """Puts the wallpaper on monitor i."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtQml import QQmlComponent, QQmlEngine
+        from PySide6.QtQuick import QQuickWindow
+        config = settings(values)
+        QQmlEngine.setObjectOwnership(config, QQmlEngine.ObjectOwnership.CppOwnership)
+        main = QQmlComponent(self.engine, QUrl.fromLocalFile(os.path.join(REPO, "contents/ui/main.qml")))
+        self.components.append(main)  # PySide deletes what it made along with it
+        # Plasma's has one more method, writeConfig().
+        with_write = self.engine.evaluate("""(function (map) {
+            return new Proxy(map, { get: function (t, key) {
+                return key === "writeConfig" ? function () {} : key === "keys" ? function () { return t.keys(); } : t[key];
+            } });
+        })""").call([self.engine.newQObject(config)])
+        wall = main.createWithInitialProperties({"configuration": with_write})
+        if wall is None:
+            raise RuntimeError(main.errorString())
+        screen = self.app.screens()[i]
+        window = QQuickWindow()
+        window.setScreen(screen)
+        window.setGeometry(screen.geometry())
+        window.setColor("black")
+        wall.setParentItem(window.contentItem())
+        wall.setSize(window.size())
+        window.show()
+        self.monitors[i] = (window, wall, config)
+
+    def unplug(self, i):
+        window, wall, config = self.monitors.pop(i)
+        wall.setParentItem(None)
+        for obj in (wall, config, window):
+            obj.deleteLater()
+        self.wait(0.05)
+
+    def start(self, **values):
+        """The wallpaper on every monitor, showing its first pictures. The
+        slideshow only moves when a test says so."""
+        values.setdefault("SlideInterval", 0)
+        for i in range(len(self.app.screens())):
+            self.plug(i, **values)
+        self.until(lambda: self.js("SpanState.scanCompleted !== ''"), "the first scan")
+        self.settle()
+
+    def js(self, code, i=None):
+        """Evaluates code as if it were in main.qml, on monitor i."""
+        from PySide6.QtQml import QQmlExpression, qmlContext
+        wall = self.monitors[min(self.monitors) if i is None else i][1]
+        expression = QQmlExpression(qmlContext(wall), wall, code)
+        value = expression.evaluate()
+        if isinstance(value, tuple):
+            value = value[0]
+        if expression.hasError():
+            raise RuntimeError(expression.error().toString())
+        return value.toVariant() if hasattr(value, "toVariant") else value
+
+    def wait(self, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.app.processEvents()
+            time.sleep(0.002)
+
+    def until(self, condition, what, timeout=10):
+        end = time.monotonic() + timeout
+        while not condition():
+            assert time.monotonic() < end, "timed out waiting for " + what
+            self.wait(0.01)
+
+    def busy(self, i):
+        return self.js("_scanPending > 0 || pending !== null"
+                       " || front.opacity < 1 || back.opacity > 0", i)
+
+    def settle(self):
+        """Until no scan, loading or crossfade is under way."""
+        self.wait(0.05)
+        self.until(lambda: not any(self.busy(i) for i in self.monitors), "the pictures")
+        self.wait(0.05)
+
+    def change(self, i, **values):
+        """Settings changed in monitor i's dialog: Plasma writes every key
+        in its order, whether it changed or not."""
+        self.stamp += 1
+        values["ConfigStamp"] = str(self.stamp)
+        config = self.monitors[i][2]
+        for name in config.keys():
+            if not name.endswith("Default") and name != "Command":
+                config.insert(name, values.get(name, config.value(name)))
+        self.settle()
+
+    def next(self):
+        self.js("SpanState.step('next')")
+        self.settle()
+
+    def color(self, i, x=0.5, y=0.5):
+        """The color a monitor shows at a place, 0 to 1 across and down,
+        to the nearest 5 of 255: scaling a picture changes it a little."""
+        image = self.monitors[i][0].grabWindow()
+        c = image.pixelColor(int(x * (image.width() - 1)), int(y * (image.height() - 1)))
+        return "#%02x%02x%02x" % tuple(5 * round(v / 5) for v in (c.red(), c.green(), c.blue()))
+
+    def colors(self):
+        return [self.color(i) for i in self.monitors]
+
+    def folder(self, name):
+        path = os.path.join(self.work, name)
+        os.makedirs(path, exist_ok=True)
+        return "file://" + path
+
+    def picture(self, name, color, size="320x180", *args):
+        """Makes work/<name>, and returns its URL."""
+        path = os.path.join(self.work, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        subprocess.run(["magick", "-size", size, "xc:" + color, *args, path], check=True)
+        return "file://" + path
+
+
+def equal(actual, expected, what=""):
+    assert actual == expected, "%s%s, not %s" % (what + ": " if what else "", actual, expected)
+
+
+RED, GREEN, BLUE = "#ff0000", "#00ff00", "#0000ff"
+
+
+@test()
+def a_picture_on_each_monitor_then_one_across_both(d):
+    d.picture("one/a.png", RED)
+    d.picture("one/b.png", GREEN)
+    d.picture("wide/c.png", BLUE, "320x180", "xc:white", "+append")
+    d.start(SinglePaths=[d.folder("one")], SpanPaths=[d.folder("wide")], SlideshowOrder=1)
+    equal(d.colors(), [RED, GREEN])
+    equal([d.js("loading", i) for i in d.monitors], [False, False])
+    d.next()
+    equal(d.colors(), [BLUE, "#ffffff"])
+
+
+@test()
+def settings_reach_the_other_monitor(d):
+    d.picture("one/a.png", RED)
+    d.picture("two/b.png", GREEN)
+    d.start(SinglePaths=[d.folder("one")])
+    d.change(1, SinglePaths=[d.folder("two")])
+    equal(d.colors(), [GREEN, GREEN])
+
+
+# -- running --
+
+def child(name, work):
+    f, screens, dpr = TESTS[name]
+    config = os.path.join(work, "screens.json")
+    with open(config, "w") as out:
+        json.dump({"screens": [{"name": "DP-%d" % (i + 1), "x": x, "y": y, "width": w, "height": h,
+                                "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": dpr}
+                               for i, (x, y, w, h) in enumerate(screens)]}, out)
+    os.environ["QT_QPA_PLATFORM"] = "offscreen:configfile=" + config
+    os.environ["QT_QUICK_BACKEND"] = "software"
+    from PySide6.QtCore import QtMsgType, qInstallMessageHandler
+    from PySide6.QtGui import QGuiApplication
+    # QQmlPropertyMap's constructors.
+    warnings.simplefilter("ignore", DeprecationWarning)
+    problems = []
+
+    def handler(mode, context, message):
+        if mode not in (QtMsgType.QtDebugMsg, QtMsgType.QtInfoMsg):
+            problems.append(message)
+        print("    " + message, file=sys.stderr)
+
+    qInstallMessageHandler(handler)
+    app = QGuiApplication([sys.argv[0]])
+    d = Desktop(app, work)
+    code = 0
+    try:
+        f(d)
+        assert not problems, "warnings: " + "; ".join(problems)
+    except Exception:
+        traceback.print_exc()
+        code = 1
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)  # without taking the engine down in some random order
+
+
+def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--child":
+        child(sys.argv[2], sys.argv[3])
+    failed = 0
+    for name in sys.argv[1:] or TESTS:
+        with tempfile.TemporaryDirectory(prefix="mms-wallpaper-") as work:
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", name, work],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
+        failed += r.returncode != 0
+        print(("ok    " if r.returncode == 0 else "FAIL  ") + name.replace("_", " "), flush=True)
+        if r.returncode != 0:
+            print(r.stdout)
+    print("\n%d of %d failed" % (failed, len(sys.argv[1:] or TESTS)) if failed else "\nall tests passed")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
