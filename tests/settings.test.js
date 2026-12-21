@@ -3,7 +3,9 @@
 // have to agree with each other do.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { REPO, read, ui, configQml } = require("./plugin.js");
 
@@ -67,4 +69,37 @@ test("files that translate use the plugin's domain", () => {
 test("the changelog has the version of metadata.json", () => {
     const version = JSON.parse(read(path.join(REPO, "metadata.json"))).KPlugin.Version;
     assert.match(read(path.join(REPO, "CHANGELOG.md")), new RegExp("^## " + version.replaceAll(".", "\\.") + " \\(", "m"));
+});
+
+test("the call to the shell outlives the settings page", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mms-settings-test-"));
+    try {
+        // A dbus-send that takes a while.
+        fs.writeFileSync(path.join(dir, "dbus-send"), `#!/bin/sh
+touch "${dir}/started"; sleep 0.3; touch "${dir}/sent"; exit 3
+`, { mode: 0o755 });
+        const c = configQml(["evaluateInShell"]);
+        let command = "";
+        c.shell = { connectSource: (source) => { command = source; } };
+        c.evaluateInShell("print(1);");
+        const run = () => spawn("sh", ["-c", command], { env: { PATH: dir + ":" + process.env.PATH }, stdio: "ignore" });
+        const exit = (p) => new Promise((resolve) => p.on("exit", resolve));
+        const until = async (name) => {
+            for (let i = 0; i < 300 && !fs.existsSync(path.join(dir, name)); i++) {
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+            assert.ok(fs.existsSync(path.join(dir, name)), name);
+        };
+        assert.equal(await exit(run()), 3, "its exit code comes back");
+        fs.rmSync(path.join(dir, "started"));
+        fs.rmSync(path.join(dir, "sent"));
+        const page = run();
+        await until("started");
+        page.kill("SIGKILL");  // as the page's DataSource does when it goes
+        await exit(page);
+        assert.ok(!fs.existsSync(path.join(dir, "sent")));
+        await until("sent");
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });

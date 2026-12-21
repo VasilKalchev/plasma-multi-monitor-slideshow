@@ -454,9 +454,14 @@ ColumnLayout {
     // dbus-send, not qdbus: its name differs between distributions. The
     // scripts have no single quotes, so they can be quoted for the shell
     // as they are.
+    //
+    // In the background, waited for: OK closes the dialog right after
+    // saveConfig(), which kills the shell that runs the command, but not
+    // what that shell started. dbus-send went with it before its call was
+    // sent, and the other monitors stayed as they were.
     function evaluateInShell(script) {
         shell.connectSource("dbus-send --session --print-reply --dest=org.kde.plasmashell"
-            + " /PlasmaShell org.kde.PlasmaShell.evaluateScript string:'" + script + "'");
+            + " /PlasmaShell org.kde.PlasmaShell.evaluateScript string:'" + script + "' & wait $!");
     }
 
     // Prints `monitors [[id,shown,"x,y"],...]`; dbus-send shows the quotes

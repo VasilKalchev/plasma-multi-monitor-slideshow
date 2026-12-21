@@ -24,6 +24,8 @@
   loaded again at the next change.
 - In the sorted orders, the next change no longer shows an image again that
   **Next Individual** just showed.
+- Monitors that were ticked or unticked right before **OK** are switched.
+  Closing the settings could stop that before it was done.
 - The desktop no longer gets darker in the middle of a crossfade.
 - The last image goes away when no folder is left in the settings.
 
