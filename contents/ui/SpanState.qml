@@ -488,6 +488,8 @@ QtObject {
             var next = "";
             for (var i = 0; i < singleImages.length && (next === "" || !notShown(next)); i++) {
                 _lineEnd = (_lineEnd + 1) % singleImages.length;
+                // The turns to come start after it.
+                _lineShift = (_lineShift + 1) % singleImages.length;
                 next = singleImages[_lineEnd];
             }
             return next;
@@ -1136,7 +1138,7 @@ QtObject {
                 }
             }
         } else {
-            var from = singleStart + (isSpanTurn ? 0 : screenCount);
+            var from = _lineEnd + 1;
             for (var j = 0; j < singleImages.length && urls.length < colorSearchSize; j++) {
                 var url = singleImages[(from + j) % singleImages.length];
                 if (shown.indexOf(url) === -1) {

@@ -136,6 +136,7 @@ changes only that monitor (and the ones mirroring it): `SpanState.nextOn()` give
 next card of the deck (Random) or the next image after the ones in line
 for this turn (the other orders), in `screenNext`, which every screen
 reads before its own picture and which is cleared when the turn changes.
+The turns after it go on behind the image it took.
 A spanned turn is on every monitor, so there, and with one monitor, it
 goes on to the next individual turn. With **Similar colors**, the card is the one
 of the next chunk whose colors (already read for that chunk) are nearest

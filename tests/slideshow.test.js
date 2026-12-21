@@ -146,6 +146,22 @@ test("Next Individual on one monitor changes only that one, until the turn ends"
     }
 });
 
+test("sorted: the line goes on after the images Next Individual took", () => {
+    const s = start(TWO, 0, 10, { order: 1 });
+    assert.deepEqual(values(s.shown()), ["i000", "i001"]);
+    s.nextOn("DP-2");
+    s.nextOn("DP-1");
+    assert.deepEqual(values(s.shown()), ["i003", "i002"]);
+    for (const next of [["i004", "i005"], ["i006", "i007"], ["i008", "i009"], ["i000", "i001"]]) {
+        s.advance();
+        assert.deepEqual(values(s.shown()), next);
+    }
+    // next.sh color looks from there on too.
+    s.nextOn("DP-2");
+    s.showColor("#cc1a1a");
+    assert.equal(s.searchWanted[0], "i003");
+});
+
 test("Next Individual on a spanned turn goes on to an individual turn everywhere", () => {
     const s = start(TWO, 3, 10);
     s.step("spanned");
