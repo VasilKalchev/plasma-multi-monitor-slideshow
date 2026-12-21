@@ -350,6 +350,17 @@ def a_background_color_outlives_the_monitor_it_was_picked_on(d):
     equal([d.color(i, 0.05, 0.05) for i in d.monitors], [GREEN, GREEN])
 
 
+@test(ONE)
+def a_file_replaced_by_another(d):
+    path = os.path.join(d.work, "one/today.png")
+    d.picture("one/today.png", RED)
+    os.utime(path, (1000, 1000))
+    d.start(SinglePaths=[d.folder("one")])
+    d.picture("one/today.png", GREEN)
+    d.next()
+    equal(d.colors(), [GREEN])
+
+
 # -- running --
 
 def child(name, work):

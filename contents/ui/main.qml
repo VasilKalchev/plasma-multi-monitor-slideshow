@@ -211,8 +211,10 @@ WallpaperItem {
         function onConfigured() { root.showCurrent(); }
     }
 
+    // Not if the file has been replaced since (see _probeKey()).
     function holds(layer) {
-        return layer.picture === currentSource && layer.span === isSpanTurn;
+        return layer.picture === currentSource && layer.span === isSpanTurn
+            && layer.probeKey === _probeKey(currentSource);
     }
 
     // Loads currentSource unless it is on screen, loading, or couldn't be

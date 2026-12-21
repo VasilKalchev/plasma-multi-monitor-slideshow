@@ -20,6 +20,8 @@
   the background color isn't lost when a monitor is unplugged.
 - A spanned image that was skipped right away could stay away for a while
   when its turn came again.
+- An image file that was replaced by another one with the same name is
+  loaded again at the next change.
 
 ## 1.2.0 (2026-12-13)
 
