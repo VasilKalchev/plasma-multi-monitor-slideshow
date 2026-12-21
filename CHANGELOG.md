@@ -22,6 +22,8 @@
   when its turn came again.
 - An image file that was replaced by another one with the same name is
   loaded again at the next change.
+- The desktop no longer gets darker in the middle of a crossfade.
+- The last image goes away when no folder is left in the settings.
 
 ## 1.2.0 (2026-12-13)
 

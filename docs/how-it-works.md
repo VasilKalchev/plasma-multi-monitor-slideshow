@@ -111,7 +111,10 @@ layer, and only when it has finished loading (and, for a spanned image,
 its shape has been measured) does that layer fade in over the other one.
 So a slow image never fades in a blank frame, a spanned image never
 jumps into place after it appears, and changing images never flashes
-black. The layer that faded out then lets go of its image.
+black. The old image stays as it is underneath until the new one covers it,
+and then its layer lets go of it. With no folders left in the settings the
+last image fades out; it stays when the folders are only empty or missing,
+as a drive can come back.
 
 Individual images fill their screen the way the **Positioning**
 setting says. By default they are scaled to cover it, with the overflow

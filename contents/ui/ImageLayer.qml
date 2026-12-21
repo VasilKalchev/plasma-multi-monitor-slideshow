@@ -44,9 +44,13 @@ Image {
     readonly property bool blurred: hasBackdrop && blurBackdrop
     readonly property bool backdropReady: !blurred
         || backdrop.status === Image.Ready || backdrop.status === Image.Error
-    // Whether this is the opaque layer; the other one fades out.
-    property bool shown: false
     property int fadeDuration: 900
+    readonly property bool fading: fade.running
+    // Fading in, on top of the other layer.
+    readonly property bool fadingIn: fade.running && fade.to === 1
+
+    // A fade is over (the opacity is 0 or 1).
+    signal faded()
 
     // probeSize has just been measured (or failed to be).
     signal measured()
@@ -104,10 +108,26 @@ Image {
     }
     onSingleFillModeChanged: shrunk = false
 
-    opacity: shown ? 1 : 0
-    Behavior on opacity {
-        NumberAnimation { duration: layer.fadeDuration; easing.type: Easing.InOutQuad }
+    // From the opacity it has now.
+    function fadeTo(value) {
+        fade.to = value;
+        fade.restart();
     }
+    function finishFade() {
+        fade.complete();
+    }
+    NumberAnimation {
+        id: fade
+        target: layer
+        property: "opacity"
+        duration: layer.fadeDuration
+        easing.type: Easing.InOutQuad
+        onFinished: layer.faded()
+    }
+    // As one picture: faded each on its own, the backdrop would show
+    // through the picture. `layer` in an expression is the root's id; this
+    // sets the item's own.
+    layer.enabled: hasBackdrop && fadingIn
 
     // The backdrop. Children with a negative z are drawn under the picture.
     Rectangle {
@@ -129,7 +149,7 @@ Image {
         fillMode: Image.PreserveAspectCrop
         sourceSize: Qt.size(Math.ceil(layer.width / 4), Math.ceil(layer.height / 4))
         source: layer.blurred ? layer.source : ""
-        // `layer` in an expression is the root's id; this sets the item's own.
+        // The item's own layer again.
         layer.enabled: layer.blurred
         layer.textureSize: Qt.size(Math.ceil(width / 4), Math.ceil(height / 4))
     }

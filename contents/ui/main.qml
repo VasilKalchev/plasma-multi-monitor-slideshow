@@ -113,7 +113,9 @@ WallpaperItem {
 
     // Two picture layers (ImageLayer.qml), crossfaded, so changing
     // wallpapers doesn't flash to black like a plain source swap would (the
-    // default Slideshow plugin crossfades too). `front` is the opaque one. A
+    // default Slideshow plugin crossfades too). `front` is the one on top: it
+    // fades in over the other one, which stays as it is until then. Fading
+    // that one out meanwhile let the black behind them show through. A
     // new picture loads into the other one (`pending`) and only becomes the
     // front once it has actually finished decoding, and a spanned picture
     // once its shape is measured too - otherwise the fade-in would be a
@@ -129,6 +131,14 @@ WallpaperItem {
         // First-ever load: straight onto the front layer, no fade -
         // there's nothing on screen yet to fade from.
         var layer = front.picture === "" ? front : back;
+        pending = layer;
+        if (layer === back && front.fadingIn) {
+            // The picture under it is let go now.
+            front.finishFade();
+        }
+        if (layer === back) {
+            layer.opacity = 0;
+        }
         // Emptied first: the layer's old picture would otherwise start
         // decoding again at the new picture's size.
         releaseProbe(layer);
@@ -144,7 +154,17 @@ WallpaperItem {
         // A spanned picture that hasn't been measured waits for its probe
         // (layerMeasured()); until then the layer is empty.
         layer.source = layer.placed ? src : "";
-        pending = layer;
+    }
+
+    // Empties a layer and lets go of its picture.
+    function release(layer) {
+        releaseProbe(layer);
+        layer.picture = "";
+        layer.source = "";
+        layer.opacity = 0;
+        if (pending === layer) {
+            pending = null;
+        }
     }
 
     // Called when a layer's status changes, when its picture is measured,
@@ -162,26 +182,46 @@ WallpaperItem {
         if (layer.status === Image.Error) {
             pending = null;
             console.warn(SpanState.logPrefix + root.myScreenName + " can't load " + layer.picture);
+            tellAccentColor();
         } else if (layer.status === Image.Ready && layer.placed && layer.backdropReady) {
             pending = null;
-            front = layer;
+            if (layer !== front) {
+                layer.opacity = 0;
+                front = layer;
+            }
+            if (layer.opacity < 1) {
+                accentDue = true;
+                layer.fadeTo(1);
+            }
         }
     }
 
-    // A layer that has faded out lets go of its picture. One that has
-    // faded in tells the shell, which then takes the accent color from
-    // the wallpaper when the color scheme asks for it ("from current
-    // wallpaper"): the shell grabs this item and picks its dominant color
-    // itself, as for the built-in Image wallpaper, whose accentColor also
-    // stays transparent.
+    // The new picture covers the old one, which is let go, or the last one
+    // has faded out (showNothing()).
     function layerFaded(layer) {
-        if (layer.opacity === 1 && layer === front) {
-            root.accentColorChanged();
+        if (layer.opacity === 0) {
+            if (layer !== pending) {
+                release(layer);
+            }
+        } else if (layer === front) {
+            if (pending !== back) {
+                release(back);
+            }
+            tellAccentColor();
         }
-        if (layer.opacity === 0 && layer !== front && layer !== pending) {
-            releaseProbe(layer);
-            layer.picture = "";
-            layer.source = "";
+    }
+
+    // Tells the shell about a new picture, which then takes the accent
+    // color from the wallpaper when the color scheme asks for it ("from
+    // current wallpaper"): the shell grabs this item and picks its dominant
+    // color itself, as for the built-in Image wallpaper, whose accentColor
+    // also stays transparent. Not while the next picture is loading: it
+    // recolors every program, so with a few quick Nexts once is enough.
+    property bool accentDue: false
+    function tellAccentColor() {
+        if (accentDue && pending === null && front.opacity === 1) {
+            accentDue = false;
+            root.accentColorChanged();
         }
     }
 
@@ -224,12 +264,17 @@ WallpaperItem {
     // into itself; just drop another picture that may still be loading,
     // which would otherwise replace it when ready.
     function showCurrent() {
-        if (currentSource !== "" && holds(front)) {
+        if (currentSource === "") {
+            showNothing();
+            return;
+        }
+        if (holds(front)) {
             if (pending === back) {
-                releaseProbe(back);
-                back.picture = "";
-                back.source = "";
-                pending = null;
+                release(back);
+                tellAccentColor();
+            }
+            if (pending === null && front.opacity < 1 && !front.fadingIn) {
+                front.fadeTo(1);
             }
             return;
         }
@@ -237,6 +282,22 @@ WallpaperItem {
             return;
         }
         loadSource(currentSource, isSpanTurn);
+    }
+
+    // Without a folder in the settings the last picture fades out. It stays
+    // when the folders are there but have no images: a drive that isn't
+    // connected comes back.
+    function showNothing() {
+        if (pending !== null) {
+            release(pending);
+        }
+        var disabled = cfg.DisabledPaths || [];
+        var used = (cfg.SpanPaths || []).concat(cfg.SinglePaths || []).filter(function (f) {
+            return disabled.indexOf(f) === -1;
+        });
+        if (used.length === 0 && front.picture !== "") {
+            front.fadeTo(0);
+        }
     }
 
     // Random order, while SpanState publishes a new list of individual
@@ -912,25 +973,26 @@ WallpaperItem {
 
         ImageLayer {
             id: layerA
-            shown: root.front === layerA
+            z: root.front === layerA ? 1 : 0
             singleFillMode: root.singleFillMode
             blurBackdrop: root.singleBlur
             backdropColor: root.singleColor
             onBackdropReadyChanged: root.layerChanged(layerA)
             onStatusChanged: root.layerChanged(layerA)
-            onOpacityChanged: root.layerFaded(layerA)
+            onFaded: root.layerFaded(layerA)
             onMeasured: root.layerMeasured(layerA)
         }
 
         ImageLayer {
             id: layerB
-            shown: root.front === layerB
+            z: root.front === layerB ? 1 : 0
+            opacity: 0
             singleFillMode: root.singleFillMode
             blurBackdrop: root.singleBlur
             backdropColor: root.singleColor
             onBackdropReadyChanged: root.layerChanged(layerB)
             onStatusChanged: root.layerChanged(layerB)
-            onOpacityChanged: root.layerFaded(layerB)
+            onFaded: root.layerFaded(layerB)
             onMeasured: root.layerMeasured(layerB)
         }
     }

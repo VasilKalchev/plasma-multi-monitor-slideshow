@@ -149,8 +149,7 @@ class Desktop:
             self.wait(0.01)
 
     def busy(self, i):
-        return self.js("_scanPending > 0 || pending !== null"
-                       " || front.opacity < 1 || back.opacity > 0", i)
+        return self.js("_scanPending > 0 || pending !== null || layerA.fading || layerB.fading", i)
 
     def settle(self):
         """Until no scan, loading or crossfade is under way."""
@@ -158,7 +157,7 @@ class Desktop:
         self.until(lambda: not any(self.busy(i) for i in self.monitors), "the pictures")
         self.wait(0.05)
 
-    def change(self, i, **values):
+    def change(self, i, wait=True, **values):
         """Settings changed in monitor i's dialog: Plasma writes every key
         in its order, whether it changed or not."""
         self.stamp += 1
@@ -167,7 +166,8 @@ class Desktop:
         for name in config.keys():
             if not name.endswith("Default") and name != "Command":
                 config.insert(name, values.get(name, config.value(name)))
-        self.settle()
+        if wait:
+            self.settle()
 
     def next(self):
         self.js("SpanState.step('next')")
@@ -359,6 +359,64 @@ def a_file_replaced_by_another(d):
     d.picture("one/today.png", GREEN)
     d.next()
     equal(d.colors(), [GREEN])
+
+
+@test()
+def a_crossfade_does_not_dim(d):
+    for i in range(8):
+        d.picture("one/%d.png" % i, "white", "160x90")
+    d.start(SinglePaths=[d.folder("one")])
+
+    def halfway():
+        d.js("SpanState.step('next')")
+        d.until(lambda: 0.3 < d.js("front.opacity") < 0.7, "the middle of the fade")
+        seen = [d.color(0), d.color(0, 0.1)]
+        d.settle()
+        return seen
+
+    equal(halfway(), ["#ffffff", "#ffffff"], "scaled and cropped")
+    # With a backdrop, the two fade as one picture.
+    from PySide6.QtGui import QColor
+    for mode in (1, 6):
+        d.change(0, SingleFillMode=mode, SingleBlur=False, SingleColor=QColor(RED))
+        equal(halfway(), ["#ffffff", RED if mode == 6 else "#ffffff"], "mode %d" % mode)
+
+
+@test(ONE)
+def quick_nexts_recolor_the_desktop_once(d):
+    for i in range(6):
+        d.picture("one/%d.png" % i, RED)
+    d.start(SinglePaths=[d.folder("one")])
+    d.js("root.accentColorChanged.connect(function () { SpanState._loggedCounts += '!'; })")
+    for i in range(4):
+        d.js("SpanState.step('next')")
+        d.wait(0.2)
+    d.settle()
+    equal(d.js("SpanState._loggedCounts").count("!"), 1)
+    equal(d.js("front.opacity"), 1)
+    equal(d.js("back.picture"), "")
+
+
+@test()
+def without_folders_the_picture_goes(d):
+    d.picture("one/a.png", RED)
+    d.start(SinglePaths=[d.folder("one")])
+    # A folder without images may get some.
+    d.change(0, SinglePaths=[d.folder("empty")])
+    equal(d.colors(), [RED, RED])
+    d.change(0, SinglePaths=[])
+    equal(d.colors(), ["#000000", "#000000"])
+    d.change(0, SinglePaths=[d.folder("one")])
+    equal(d.colors(), [RED, RED])
+    # Switched off is the same.
+    d.change(0, DisabledPaths=[d.folder("one")])
+    equal(d.colors(), ["#000000", "#000000"])
+    # And back again before it has faded out.
+    d.change(0, DisabledPaths=[])
+    d.change(0, wait=False, DisabledPaths=[d.folder("one")])
+    d.until(lambda: d.js("front.opacity") < 0.7, "the fade")
+    d.change(0, DisabledPaths=[])
+    equal(d.colors(), [RED, RED])
 
 
 # -- running --
