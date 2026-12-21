@@ -218,6 +218,7 @@ Window {
                     const url = root.probing;
                     const started = grabToImage(function (result) {
                         if (root.probing === url) {
+                            probeCanvas.grabOf = url;
                             probeCanvas.grab = result.url;
                             probeCanvas.requestPaint();
                         }
@@ -235,10 +236,12 @@ Window {
             width: 16
             height: 16
             property string grab: ""
+            property string grabOf: ""  // the image it was taken from
             onPaint: {
                 const grabbed = grab;
                 grab = "";
-                if (grabbed === "" || root.probing === "") {
+                // Too late (probeTimeout): another image is being read.
+                if (grabbed === "" || root.probing !== grabOf) {
                     return;
                 }
                 const ctx = getContext("2d");

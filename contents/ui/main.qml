@@ -413,6 +413,7 @@ WallpaperItem {
                     const url = root._colorUrl;
                     const started = grabToImage(function (result) {
                         if (root._colorUrl === url) {
+                            colorCanvas.grabOf = url;
                             colorCanvas.grab = result.url;
                             colorCanvas.requestPaint();
                         }
@@ -430,10 +431,12 @@ WallpaperItem {
             width: 16
             height: 16
             property string grab: ""
+            property string grabOf: ""  // the image it was taken from
             onPaint: {
                 const grabbed = grab;
                 grab = "";
-                if (grabbed === "" || root._colorUrl === "") {
+                // Too late (colorTimeout): another image is being read.
+                if (grabbed === "" || root._colorUrl !== grabOf) {
                     return;
                 }
                 const ctx = getContext("2d");

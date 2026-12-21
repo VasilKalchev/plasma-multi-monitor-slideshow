@@ -419,6 +419,28 @@ def without_folders_the_picture_goes(d):
     equal(d.colors(), [RED, RED])
 
 
+@test(ONE)
+def colors_go_to_their_own_picture(d):
+    red, blue = d.picture("one/a.png", RED), d.picture("one/b.png", BLUE)
+    d.start(SinglePaths=[d.folder("one")])
+    # The 3 s for the first one are over when its pixels are about to be read.
+    d.js("""(function () {
+        var late = true;
+        colorCanvas.grabChanged.connect(function () {
+            if (late) {
+                late = false;
+                colorRead(null);
+                readNextColor();
+            }
+        });
+        SpanState.matchColors = true;
+        SpanState.colorsWanted = ['%s', '%s'];
+    })()""" % (red, blue))
+    d.until(lambda: d.js("Object.keys(SpanState._colors).length") == 2, "the colors")
+    equal(d.js("SpanState._colors['%s']" % red), None)
+    equal(d.js("SpanState._colors['%s'][0]" % blue), [0, 0, 1])
+
+
 # -- running --
 
 def child(name, work):
