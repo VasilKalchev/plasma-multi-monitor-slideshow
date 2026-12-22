@@ -790,8 +790,10 @@ WallpaperItem {
     // is per settings and tick).
     readonly property string ownStamp: cfg.ConfigStamp || ""
     onOwnStampChanged: {
-        Qt.callLater(function () { root.syncConfig(); });
-        Qt.callLater(function () { root.rescan(); });
+        // `root` is null by then if this monitor was just taken out of the
+        // slideshow.
+        Qt.callLater(function () { if (root) { root.syncConfig(); } });
+        Qt.callLater(function () { if (root) { root.rescan(); } });
     }
 
     // -- keeping geometry current --
