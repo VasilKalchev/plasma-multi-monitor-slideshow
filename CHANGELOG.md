@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- **Previous** in the desktop menu goes back to what was shown before the
+  last change, up to 50 changes. After **Next Individual** only that
+  monitor goes back. **Next** then goes on to new images. It's off by
+  default: turn it on under **Desktop menu**. For a keyboard shortcut there
+  is `contents/next.sh previous`.
+
 ### Fixed
 
 - In Random order, a monitor could stay black after Plasma starts, until

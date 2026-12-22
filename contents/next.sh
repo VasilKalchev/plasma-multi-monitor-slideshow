@@ -1,9 +1,10 @@
 #!/bin/sh
-# Shows the next wallpaper, like Next, Next Individual and Next Spanned in
-# the desktop's menu. Bind it to a shortcut in System Settings, Keyboard,
+# Shows the next wallpaper or the previous one, like Next, Previous, Next
+# Individual and Next Spanned in the desktop's menu. Bind it to a shortcut in System Settings, Keyboard,
 # Shortcuts, Add New, Command or Script.
 #
 #     sh next.sh              the next image, spanned or individual
+#     sh next.sh previous     what was shown before the last change
 #     sh next.sh individual   the next individual image on the active
 #                             monitor (the one with the mouse, unless KWin
 #                             is set otherwise), or on all of them after a
@@ -15,9 +16,9 @@
 #                             of the next few images first, which takes
 #                             a few seconds.
 set -eu
-usage="usage: $0 [individual | spanned | color <name or #rrggbb>]"
+usage="usage: $0 [previous | individual | spanned | color <name or #rrggbb>]"
 case "${1:-next}" in
-    next | individual | spanned | color) action=${1:-next} ;;
+    next | previous | individual | spanned | color) action=${1:-next} ;;
     *) echo "$usage" >&2; exit 2 ;;
 esac
 

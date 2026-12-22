@@ -476,3 +476,190 @@ test("next.sh color: not a color, or images that can't be read", () => {
     assert.deepEqual(s.searchWanted, []);
     assert.ok(values(s.shown()).every((u) => u));
 });
+
+// -- Previous --
+
+const onShow = (s) => JSON.stringify(s.isSpanTurn ? s.currentSpanImage : s.shown());
+
+test("Previous: back through every change, in every order", () => {
+    for (const order of [0, 1, 3]) {
+        for (const seed of SEEDS) {
+            const s = start(TWO, 5, 20, { order, seed });
+            assert.ok(!s.canGoBack);
+            const seen = [onShow(s)];
+            for (const kind of ["next", "next", "spanned", "individual", "next", "DP-2", "DP-1", "next"]) {
+                kind.startsWith("DP") && !s.isSpanTurn ? s.nextOn(kind) : s.step(kind.startsWith("DP") ? "next" : kind);
+                seen.push(onShow(s));
+            }
+            const tick = s.tickCount;
+            for (const was of seen.slice(0, -1).reverse()) {
+                assert.ok(s.canGoBack);
+                s.step("previous");
+                assert.equal(onShow(s), was);
+            }
+            assert.equal(s.tickCount, tick);
+            assert.ok(!s.canGoBack);
+            s.step("previous");
+            assert.equal(onShow(s), seen[0], "nothing before the first");
+        }
+    }
+});
+
+test("Previous: Next after it goes on to a new turn", () => {
+    for (const order of [0, 1]) {
+        // The same slideshow with and without going back.
+        const [s, plain] = [start(TWO, 4, 20, { order }), start(TWO, 4, 20, { order })];
+        for (let i = 0; i < 5; i++) {
+            s.advance();
+            plain.advance();
+        }
+        s.step("previous");
+        s.step("previous");
+        const back = onShow(s);
+        s.step("next");
+        plain.step("next");
+        assert.equal(onShow(s), onShow(plain));
+        s.step("previous");
+        assert.equal(onShow(s), back, "and back again");
+    }
+});
+
+test("Previous: a Next on one monitor is undone on that one", () => {
+    for (const order of [0, 1]) {
+        const s = start(THREE, 0, 20, { order });
+        s.advance();
+        const before = s.shown();
+        s.nextOn("DP-2");
+        const taken = s.shown()["DP-2"];
+        s.step("previous");
+        assert.deepEqual(s.shown(), before);
+        s.nextOn("DP-2");
+        assert.notEqual(s.shown()["DP-2"], taken, "Next Individual gives a new one");
+        assert.equal(s.shown()["DP-1"], before["DP-1"]);
+    }
+});
+
+test("Previous: restarts the interval and asks for a scan, unless there's nothing to go back to", () => {
+    const s = start(TWO, 2, 10);
+    const round = s.scanRound;
+    s.step("previous");
+    assert.equal(s._timer.restarts, 0);
+    assert.equal(s.scanRound, round);
+    s.advance();
+    s.step("previous");
+    assert.equal(s._timer.restarts, 1);
+    assert.equal(s.scanRound, round + 2);
+});
+
+test("Previous: the history is bounded, and one image is no history", () => {
+    const s = start(TWO, 10, 200);
+    for (let i = 0; i < 300; i++) {
+        s.advance();
+    }
+    assert.equal(s._history.length, s.historySize);
+    const one = start(ONE, 0, 1);
+    one.advance();
+    one.advance();
+    assert.ok(!one.canGoBack);
+});
+
+test("Previous: images deleted meanwhile", () => {
+    for (const order of [0, 1]) {
+        const s = start(TWO, 0, 12, { order });
+        const turns = [s.shown()];
+        for (let i = 0; i < 3; i++) {
+            s.advance();
+            turns.push(s.shown());
+        }
+        // One of the last turn's, and both of the one before.
+        const gone = [turns[2]["DP-1"], ...values(turns[1])];
+        s.load([], files("i", 12).filter((u) => !gone.includes(u)), { order });
+        s.step("previous");
+        const now = s.shown();
+        assert.equal(now["DP-2"], turns[2]["DP-2"]);
+        assert.equal(now["DP-1"], turns[3]["DP-1"], "it keeps its own");
+        s.step("previous");
+        assert.deepEqual(s.shown(), turns[0], "a turn without images is skipped");
+    }
+});
+
+test("Previous: the scan after it finds its image deleted", () => {
+    for (const order of [0, 1]) {
+        const s = start(ONE, 6, 0, { order });
+        const seen = [s.currentSpanImage];
+        for (let i = 0; i < 3; i++) {
+            s.advance();
+            seen.push(s.currentSpanImage);
+        }
+        s.step("previous");
+        assert.equal(s.currentSpanImage, seen[2]);
+        s.load(files("s", 6).filter((u) => u !== seen[2]), [], { order });
+        assert.equal(s.currentSpanImage, seen[1], "further back");
+        // With none left it goes to the turn of now.
+        s.load(files("s", 6).filter((u) => !seen.slice(0, 3).includes(u)), [], { order });
+        assert.ok(!seen.slice(0, 3).includes(s.currentSpanImage));
+        assert.ok(!s.canGoBack);
+    }
+});
+
+test("Previous: images added after it don't bring back what it went back from", () => {
+    for (const order of [0, 1]) {
+        const s = start(ONE, 8, 0, { order });
+        s.advance();
+        s.advance();
+        const left = s.currentSpanImage;
+        s.step("previous");
+        const now = s.currentSpanImage;
+        s.load(files("s", 8).concat("s900"), [], { order });
+        assert.equal(s.currentSpanImage, now);
+        s.advance();
+        assert.notEqual(s.currentSpanImage, left);
+        assert.notEqual(s.currentSpanImage, now);
+    }
+});
+
+test("Previous: monitors added or removed meanwhile", () => {
+    for (const order of [0, 1]) {
+        const s = start(THREE, 0, 30, { order });
+        const first = s.shown();
+        s.advance();
+        s.setScreens(TWO);
+        s.step("previous");
+        assert.deepEqual(s.shown(), { "DP-1": first["DP-1"], "DP-2": first["DP-2"] });
+        // One joins while an earlier turn is on show.
+        s.setScreens(THREE);
+        const joined = s.shown();
+        assert.equal(joined["DP-1"], first["DP-1"]);
+        assert.equal(joined["DP-2"], first["DP-2"]);
+        assert.equal(new Set(values(joined)).size, 3);
+
+        // Another connector: it takes the image of the monitor that left.
+        const t = start(TWO, 0, 30, { order });
+        const was = t.shown();
+        t.advance();
+        t.setScreens([TWO[0], { ...TWO[1], name: "HDMI-A-1" }]);
+        t.step("previous");
+        assert.deepEqual(t.shown(), { "DP-1": was["DP-1"], "HDMI-A-1": was["DP-2"] });
+
+        // More monitors than then.
+        const u = start(TWO, 0, 30, { order });
+        const two = u.shown();
+        u.advance();
+        u.setScreens(THREE);
+        u.advance();
+        u.step("previous");
+        u.step("previous");
+        const three = u.shown();
+        assert.deepEqual([three["DP-1"], three["DP-2"]], [two["DP-1"], two["DP-2"]]);
+        assert.equal(new Set(values(three)).size, 3);
+    }
+});
+
+test("Previous: another order keeps the way back", () => {
+    const s = start(TWO, 3, 12);
+    s.advance();
+    const was = onShow(s);
+    s.load(files("s", 3), files("i", 12), { order: 1 });
+    s.step("previous");
+    assert.equal(onShow(s), was);
+});

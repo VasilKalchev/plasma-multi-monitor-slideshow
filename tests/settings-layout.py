@@ -188,8 +188,8 @@ def profiles(folders, screens):
 SWEEPS = {
     "strength": [{"cfg_SimilarColors": s > 0, "cfg_SimilarColorsStrength": max(1, s)} for s in range(6)],
     "menu": [dict({"cfg_ShowWallpaperHeader": n > 0, "cfg_ShowOpenImageAction": n > 1,
-                   "cfg_ShowNextAction": n > 2, "cfg_ShowNextIndividualAction": n > 3,
-                   "cfg_ShowNextSpannedAction": n > 4}) for n in range(6)],
+                   "cfg_ShowPreviousAction": n > 2, "cfg_ShowNextAction": n > 3,
+                   "cfg_ShowNextIndividualAction": n > 4, "cfg_ShowNextSpannedAction": n > 5}) for n in range(7)],
     "update": [{"_props": {"updateState": s, "latestVersion": "1.10.0"}}
                for s in ["", "busy", "current", "newer", "failed"]],
     "fill": [{"cfg_SingleFillMode": m} for m in [2, 0, 1, 6, 3]],

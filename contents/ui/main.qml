@@ -460,7 +460,7 @@ WallpaperItem {
     // available imports subclasses) - confirmed by trying Qt.labs.platform.Menu,
     // which the shell rejected outright. This disabled header is a
     // pseudo-grouping stand-in instead.
-    contextualActions: [wallpaperHeaderAction, openWallpaperAction, nextAction, nextIndividualAction, nextSpannedAction]
+    contextualActions: [wallpaperHeaderAction, openWallpaperAction, previousAction, nextAction, nextIndividualAction, nextSpannedAction]
 
     PlasmaCore.Action {
         id: wallpaperHeaderAction
@@ -471,7 +471,7 @@ WallpaperItem {
         // leaving a dangling disabled label with nothing below it.
         visible: cfg.ShowWallpaperHeader === true
                  && (cfg.ShowOpenImageAction !== false || cfg.ShowNextAction !== false
-                     || cfg.ShowNextIndividualAction === true || cfg.ShowNextSpannedAction === true)
+                     || cfg.ShowPreviousAction === true || cfg.ShowNextIndividualAction === true || cfg.ShowNextSpannedAction === true)
     }
 
     PlasmaCore.Action {
@@ -481,6 +481,15 @@ WallpaperItem {
         enabled: root.currentSource !== ""
         visible: cfg.ShowOpenImageAction !== false
         onTriggered: Qt.openUrlExternally(root.currentSource)
+    }
+
+    PlasmaCore.Action {
+        id: previousAction
+        text: i18nd(td, "Previous")
+        icon.name: "media-skip-backward"
+        enabled: SpanState.canGoBack
+        visible: cfg.ShowPreviousAction === true
+        onTriggered: SpanState.step("previous")
     }
 
     PlasmaCore.Action {
@@ -527,7 +536,7 @@ WallpaperItem {
         var parts = command.split(" ");
         var time = Number(parts[1]);
         if (!(time > createdAt && time > SpanState.lastCommandTime)
-                || ["next", "individual", "spanned", "color"].indexOf(parts[0]) === -1) {
+                || ["next", "previous", "individual", "spanned", "color"].indexOf(parts[0]) === -1) {
             return;
         }
         SpanState.lastCommandTime = time;
@@ -660,7 +669,7 @@ WallpaperItem {
         if (_scanPending > 0 && _scanConfig === config) {
             return;
         }
-        var claim = config + "|" + SpanState.tickCount;
+        var claim = config + "|" + SpanState.scanRound;
         if (!SpanState.claimScan(claim)) {
             return;
         }
@@ -687,9 +696,9 @@ WallpaperItem {
         }
     }
 
-    // Mirrors SpanState.tickCount, which advances both on the normal
-    // interval and on an explicit "Next ..." click - so this fires in both
-    // cases, and only then.
+    // Mirrors SpanState.scanRound, which advances both on the normal
+    // interval and on an explicit "Next ..." or "Previous" click - so this
+    // fires in both cases, and only then.
     //
     // Folder-list changes made through the System Settings dialog don't
     // reliably reach an already-running instance via the config object's
@@ -703,7 +712,7 @@ WallpaperItem {
     // Settings are shared first (see syncConfig()), and the rescan waits
     // until every screen has handled this tick, so a screen whose settings
     // were edited has offered them before any screen scans.
-    property int lastTick: SpanState.tickCount
+    property int lastTick: SpanState.scanRound
     onLastTickChanged: {
         syncConfig();
         // A fresh closure per screen: callLater merges calls to the same function.

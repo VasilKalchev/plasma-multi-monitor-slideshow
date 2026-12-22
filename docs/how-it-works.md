@@ -22,7 +22,7 @@ together. [cropping.md](cropping.md) covers the placement math in detail.
 | `contents/ui/ColorPreview.qml` | The Similar Colors Preview window. |
 | `contents/ui/OwnDesktop.qml` | Which desktop the settings page's dialog belongs to; loaded only in plasmashell. |
 | `contents/ui/colors.js` | The color math of Similar colors and `next.sh color`, used by `SpanState.qml` and `ColorPreview.qml`. |
-| `contents/next.sh` | Runs Next, Next Individual or Next Spanned from a command, or shows images in a color. |
+| `contents/next.sh` | Runs Next, Previous, Next Individual or Next Spanned from a command, or shows images in a color. |
 | `utils/kwin-layout-keeper.py` | A separate helper for KWin's saved monitor layouts (see the [user guide](guide.md)). |
 | `utils/deploy.sh` | Installs the plugin from a clone into Plasma's wallpaper folder and restarts the shell. |
 | `utils/span-test-5120x1440.png`, `utils/make-span-test.sh` | A test image for checking spanned images on two 16:9 monitors, and the script that makes it. |
@@ -137,6 +137,18 @@ next card of the deck (Random) or the next image after the ones in line
 for this turn (the other orders), in `screenNext`, which every screen
 reads before its own picture and which is cleared when the turn changes.
 The turns after it go on behind the image it took.
+
+**Previous** can't walk the turns backwards: cards are dealt once, and
+turns can be skipped. So before each change `SpanState` notes what is on
+show (`_history`, the last 50): the spanned image, or each monitor's image
+by connector name. Previous takes the last note off and shows it
+(`_goBack()`), and `tickCount` stays where it is, so the next change is a
+turn that hasn't been shown. A Next Individual is noted like any other
+change, and going back over it changes one monitor. Images that were
+deleted are left out: a monitor whose image is gone, or that wasn't there
+then, takes the image of a monitor that has left, or keeps the one it has,
+or gets another. The folders are scanned after Previous too, and if its
+image turns out to be gone it goes further back.
 A spanned turn is on every monitor, so there, and with one monitor, it
 goes on to the next individual turn. With **Similar colors**, the card is the one
 of the next chunk whose colors (already read for that chunk) are nearest
@@ -306,16 +318,16 @@ does this one, when a layer has finished fading in (`layerFaded()`).
 ## The right-click menu
 
 The wallpaper adds its entries to the desktop's right-click menu: Open
-Image, Next, Next Individual and Next Spanned, plus an optional
+Image, Previous, Next, Next Individual and Next Spanned, plus an optional
 grayed-out "Wallpaper" label. A real submenu isn't available to QML
 wallpaper plugins, so the label stands in as a heading. Each entry can be
 hidden in the settings.
 
-`contents/next.sh` runs the Next entries from outside. Plasma's
+`contents/next.sh` runs Previous and the Next entries from outside. Plasma's
 scripting can't trigger a wallpaper's menu entries, but it can change
 its settings, and a running wallpaper hears about the change at once.
 So the script asks the shell (`evaluateScript` over D-Bus) to write
-`next`, `individual` or `spanned` and the time to the `Command`
+`next`, `previous`, `individual` or `spanned` and the time to the `Command`
 setting, for `individual` followed by the connector name KWin gives as
 the active monitor (`activeOutputName` on `org.kde.KWin`), so that only
 that monitor changes, as with its menu's Next Individual. It goes to one desktop that

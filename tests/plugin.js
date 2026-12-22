@@ -135,7 +135,7 @@ function spanState(screens, seed = 1) {
         for (const url of spans.concat(singles)) {
             keys[url] = { name: url.split("/").pop().toLowerCase(), time: times[url] || 0, url };
         }
-        const claim = settings + "|" + state.tickCount;
+        const claim = settings + "|" + state.scanRound;
         state.claimScan(claim);
         state.configure(claim, spans.slice(), singles.slice(), interval, order, keys);
     };

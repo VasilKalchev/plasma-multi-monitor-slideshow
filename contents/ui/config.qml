@@ -72,6 +72,8 @@ ColumnLayout {
     property bool cfg_ShowWallpaperHeaderDefault: false
     property bool cfg_ShowOpenImageAction: true
     property bool cfg_ShowOpenImageActionDefault: true
+    property bool cfg_ShowPreviousAction: false
+    property bool cfg_ShowPreviousActionDefault: false
     property bool cfg_ShowNextAction: true
     property bool cfg_ShowNextActionDefault: true
     property bool cfg_ShowNextIndividualAction: false
@@ -356,6 +358,8 @@ ColumnLayout {
           tip: i18nd(td, "A grayed-out \"Wallpaper\" heading above these entries") },
         { key: "ShowOpenImageAction", text: i18nd(td, "Open Image"),
           tip: i18nd(td, "Opens the right-clicked monitor's image in your image viewer") },
+        { key: "ShowPreviousAction", text: i18nd(td, "Previous"),
+          tip: i18nd(td, "Back to what was shown before the last change") },
         { key: "ShowNextAction", text: i18nd(td, "Next"),
           tip: i18nd(td, "Next image in the sequence, spanned or individual") },
         { key: "ShowNextIndividualAction", text: i18nd(td, "Next Individual"),

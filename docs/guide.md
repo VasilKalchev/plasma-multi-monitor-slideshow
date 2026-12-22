@@ -134,6 +134,7 @@ To try your own monitors and images, open the
 | Entry | What it does |
 |---|---|
 | **Open Image** | Opens the image on that monitor in your image viewer. |
+| **Previous** | Goes back to what was shown before the last change, up to 50 changes. After **Next Individual**, only that monitor goes back. **Next** then goes on to new images, not forward through the ones you came back from. |
 | **Next** | Goes to the next image in the sequence, spanned or individual, on every monitor. |
 | **Next Individual** | On individual images, changes the image on that monitor only. On a spanned image, goes to the next turn of individual images on every monitor. |
 | **Next Spanned** | Goes to the next spanned image. |
@@ -144,11 +145,12 @@ To try your own monitors and images, open the
 
 ## Keyboard shortcuts
 
-`contents/next.sh`, in the plugin's folder, does what the Next entries do,
+`contents/next.sh`, in the plugin's folder, does what the Previous and Next entries do,
 whether the menu shows them or not:
 
 ```sh
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh              # Next
+sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh previous     # Previous
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh individual   # Next Individual, on the monitor with the mouse
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh spanned      # Next Spanned
 sh ~/.local/share/plasma/wallpapers/com.github.vasilkalchev.multimonitorslideshow/contents/next.sh color teal   # images in a color

@@ -63,7 +63,7 @@
       <default></default>
     </entry>
     <entry name="Command" type="String">
-      <label>Written by contents/next.sh: "next", "individual", "spanned" or "color" and the time; each change runs that action once</label>
+      <label>Written by contents/next.sh: "next", "previous", "individual", "spanned" or "color" and the time; each change runs that action once</label>
       <default></default>
     </entry>
     <entry name="ShowWallpaperHeader" type="Bool">
@@ -73,6 +73,10 @@
     <entry name="ShowOpenImageAction" type="Bool">
       <label>Show "Open Image" in the context menu</label>
       <default>true</default>
+    </entry>
+    <entry name="ShowPreviousAction" type="Bool">
+      <label>Show "Previous" in the context menu</label>
+      <default>false</default>
     </entry>
     <entry name="ShowNextAction" type="Bool">
       <label>Show "Next" in the context menu</label>

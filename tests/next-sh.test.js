@@ -43,6 +43,7 @@ function run(args, { output = "DP-2", reply = "ok" } = {}) {
 
 test("each action", () => {
     assert.deepEqual(run([]), { status: 0, command: "next TIME" });
+    assert.deepEqual(run(["previous"]), { status: 0, command: "previous TIME" });
     assert.deepEqual(run(["spanned"]), { status: 0, command: "spanned TIME" });
     assert.deepEqual(run(["individual"]), { status: 0, command: "individual TIME DP-2" });
     assert.deepEqual(run(["individual"], { output: "" }), { status: 0, command: "individual TIME" });

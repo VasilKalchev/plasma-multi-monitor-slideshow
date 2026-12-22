@@ -79,6 +79,7 @@ class Desktop:
         self.monitors = {}
         self.components = []
         self.stamp = 1000
+        self.deleted = []  # pictures that warnings may be about
 
     def plug(self, i, **values):
         """Puts the wallpaper on monitor i."""
@@ -441,6 +442,45 @@ def colors_go_to_their_own_picture(d):
     equal(d.js("SpanState._colors['%s'][0]" % blue), [0, 0, 1])
 
 
+@test()
+def previous(d):
+    for i in range(6):
+        d.picture("one/%d.png" % i, "#%02x0000" % (15 * i + 60))
+    d.picture("wide/s.png", BLUE, "640x180")
+    d.start(SinglePaths=[d.folder("one")], SpanPaths=[d.folder("wide")], SlideshowOrder=1)
+    equal([d.js("previousAction.visible"), d.js("previousAction.enabled")], [False, False])
+    d.change(0, ShowPreviousAction=True, SlideshowOrder=1)
+    equal(d.js("previousAction.visible", 1), True)
+    seen = [d.colors()]
+
+    def then(code, i=0):
+        d.js(code, i)
+        d.settle()
+        seen.append(d.colors())
+
+    then("nextAction.triggered()")
+    then("nextIndividualAction.triggered()", 1)
+    equal([seen[2][0] == seen[1][0], seen[2][1] == seen[1][1]], [True, False])
+    then("nextSpannedAction.triggered()")
+    equal(seen[3], [BLUE, BLUE])
+    equal(d.js("previousAction.enabled"), True)
+    # From the menu, and as next.sh does it.
+    d.js("previousAction.triggered()")
+    d.settle()
+    equal(d.colors(), seen[2])
+    d.monitors[1][2].insert("Command", "previous %d" % (time.time() * 1000 + 1))
+    d.settle()
+    equal(d.colors(), seen[1])
+    # The first turn's pictures are gone since the last scan, and one of
+    # them is noticed only once it's to be shown again.
+    os.remove(os.path.join(d.work, "one/0.png"))
+    d.deleted.append("one/0.png")
+    d.js("previousAction.triggered()")
+    d.settle()
+    equal(d.colors()[1], seen[0][1])
+    assert d.colors()[0] not in (seen[0][0], seen[0][1], "#000000"), d.colors()
+
+
 # -- running --
 
 def child(name, work):
@@ -470,6 +510,7 @@ def child(name, work):
     code = 0
     try:
         f(d)
+        problems = [p for p in problems if not any(name in p for name in d.deleted)]
         assert not problems, "warnings: " + "; ".join(problems)
     except Exception:
         traceback.print_exc()

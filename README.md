@@ -40,9 +40,9 @@ same moment.
 - **Order:** random, by name or by date modified.
 - **Similar colors.** In random order, the monitors can show images that
   look alike, so a dark forest doesn't end up next to a neon city.
-- **Desktop right-click menu** with Open Image, Next, Next Individual and
-  Next Spanned. The Next entries also work from a command, so you can put
-  them on a keyboard shortcut.
+- **Desktop right-click menu** with Open Image, Previous, Next, Next
+  Individual and Next Spanned. All but Open Image also work from a
+  command, so you can put them on a keyboard shortcut.
 - **Familiar settings:** folder lists, a thumbnail grid of each folder and
   a tooltip on every setting. One set of settings covers all monitors.
 - **Accent color from the wallpaper** works, if you set Plasma's accent

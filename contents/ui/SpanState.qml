@@ -60,6 +60,9 @@ QtObject {
     property int _screenNextTick: -1
     // The tick whose turn is on show; -1 while nothing is.
     property int _pickedTick: -1
+    // The spanned image of that turn, "" for an individual one: Previous
+    // shows something else, and the sequence still goes on from here.
+    property string _turnSpan: ""
     property var _stream: []         // the cards not dealt yet, in order
     property var _recent: []         // the last cards dealt, newest last
     // The tick whose cards were dealt: pickCurrent() runs again for the
@@ -209,7 +212,7 @@ QtObject {
     function _sortedTurns() {
         if (_turnsScreens !== screenCount) {
             // Screens that joined took the next images in line.
-            if (_turnsScreens !== -1 && _lineEnd !== -1 && !isSpanTurn) {
+            if (_turnsScreens !== -1 && _lineEnd !== -1 && !isSpanTurn && Object.keys(screenNext).length === 0) {
                 _lineEnd = (_lineEnd + Math.max(0, screenCount - _turnsScreens)) % singleImages.length;
             }
             _turns = buildTurns();
@@ -235,12 +238,13 @@ QtObject {
         // images before it have had their turn.
         var n = singleImages.length;
         var first = Math.max(0, _lineEnd - screenCount + 1);
+        var span = _ownSpan();
         // None of the individual images before are left: from the start.
-        var anew = !isSpanTurn && _lineEnd === -1;
+        var anew = span === "" && _lineEnd === -1;
         var at = anew ? 0 : -1;
         for (var i = 0; i < _turns.length && !anew; i++) {
             var turn = _turns[i];
-            if (isSpanTurn ? turn.span === currentSpanImage
+            if (span !== "" ? turn.span === span
                            : turn.span !== undefined ? n > 0 && compareImages(turn.span, singleImages[first]) <= 0
                                                      : turn.single <= first) {
                 at = i;
@@ -260,6 +264,12 @@ QtObject {
         }
     }
 
+    // The spanned image of the current turn, "" for an individual one. If
+    // that image was deleted, what Previous shows takes its place.
+    function _ownSpan() {
+        return _turnSpan === "" || spanImages.indexOf(_turnSpan) !== -1 ? _turnSpan : currentSpanImage;
+    }
+
     // Random order: the same for a lap of other images. The turn on show
     // takes the slot of this tick, so its image doesn't come again in the
     // lap, nor right after itself.
@@ -268,15 +278,22 @@ QtObject {
         var lap = Math.floor(tickCount / total);
         var slots = (lap === _shuffledLap ? _shuffledIndices : _lapOrder(lap)).slice();
         var slot = tickCount % total;
-        var span = isSpanTurn ? spanImages.indexOf(currentSpanImage) : -1;
+        var span = spanImages.indexOf(_ownSpan());
         for (var i = 0; i < total; i++) {
             var other = (slot + i) % total;
             var idx = slots[other];
-            if (isSpanTurn ? idx === span : idx >= spanImages.length) {
+            if (span !== -1 ? idx === span : idx >= spanImages.length) {
                 slots[other] = slots[slot];
                 slots[slot] = idx;
                 break;
             }
+        }
+        // Nor does what Previous shows instead come right after.
+        var next = slot + 1;
+        if (total > 2 && next < total && slots[next] === spanImages.indexOf(currentSpanImage)) {
+            var swap = next + 1 < total ? next + 1 : slot - 1;
+            slots[next] = slots[swap];
+            slots[swap] = spanImages.indexOf(currentSpanImage);
         }
         _shuffledIndices = slots;
         _shuffledLap = lap;
@@ -341,6 +358,7 @@ QtObject {
             screenNext = map;
         }
         _pickTurn();
+        _turnSpan = currentSpanImage;
         _pickedTick = spanImages.length + singleImages.length > 0 ? tickCount : -1;
         if (tickCount !== _screenNextTick && Object.keys(screenNext).length > 0) {
             screenNext = {};
@@ -633,7 +651,11 @@ QtObject {
     // A screen that joins in the middle of a turn gets a card of its own,
     // or its mirror's.
     onScreensChanged: {
-        if (order !== 0 || _dealtTick === -1 || singleImages.length === 0) {
+        if (order !== 0) {
+            _fillLine();
+            return;
+        }
+        if (_dealtTick === -1 || singleImages.length === 0) {
             return;
         }
         var groups = _dealGroups();
@@ -665,6 +687,30 @@ QtObject {
         }
         if (changed) {
             turnSingles = map;
+        }
+    }
+
+    // The sorted orders: a screen that joins takes its image by its place
+    // in line, which another screen can be holding (screenNext).
+    function _fillLine() {
+        if (isSpanTurn || singleImages.length === 0 || Object.keys(screenNext).length === 0) {
+            return;
+        }
+        var groups = _dealGroups();
+        var shown = _shownSingles(groups);
+        var map = Object.assign({}, screenNext);
+        var changed = false;
+        for (var g = 0; g < groups.length; g++) {
+            if (map[groups[g][0]] === undefined && shown.indexOf(shown[g]) !== shown.lastIndexOf(shown[g])) {
+                shown[g] = _spareSingle(shown);
+                for (var n = 0; n < groups[g].length; n++) {
+                    map[groups[g][n]] = shown[g];
+                }
+                changed = true;
+            }
+        }
+        if (changed) {
+            screenNext = map;
         }
     }
 
@@ -730,6 +776,11 @@ QtObject {
         }
     }
 
+    // Counts the changes that need a scan of the folders: every tick, and
+    // every Previous, whose images may be gone.
+    readonly property int scanRound: tickCount + _backs
+    property int _backs: 0
+
     // Config signature of the scan that has been claimed (see claimScan),
     // when it was claimed, and the signature whose scan actually finished.
     property string scanClaim: ""
@@ -745,7 +796,7 @@ QtObject {
     // scan over the same configured folders and write the result here,
     // where the last write wins - N screens paying N times the directory
     // I/O to produce one shared list. Instead the first instance to reach a
-    // given signature (the config plus the tick, see main.qml's rescan())
+    // given signature (the config plus scanRound, see main.qml's rescan())
     // claims the scan and is the only one that walks the folders; the
     // others skip it and pick the results up through ordinary bindings on
     // this singleton. A new tick or an edited config re-arms the claim, so
@@ -805,6 +856,8 @@ QtObject {
         // switches the timer off. Intervals under a minute are kept; the
         // page shows them as 1 minute.
         var newOrder = sortOrder >= 1 && sortOrder <= 4 ? Math.floor(sortOrder) : 0;
+        var before = _onShow();
+        var wentBack = _backTick === tickCount && newOrder === order;
         if (newOrder !== order) {
             _dealtTick = -1;
             _pickedTick = -1;
@@ -869,14 +922,19 @@ QtObject {
         singleImages = singleList;
         if (changed) {
             _turnsScreens = -1;
+            _history = _history.filter(_isThere);
             if (keep) {
                 _keepTurn(isThere);
             }
         }
         slideInterval = interval === 0 ? 0 : interval >= 1 ? Math.min(Math.floor(interval), 86400) : 900;
         scanCompleted = scanClaim;
-        if (!keep) {
+        // What Previous shows is gone: further back.
+        if (!keep && !(wentBack && _goBack())) {
             pickCurrent();
+            if (before !== null && _isThere(before)) {
+                _remember(before);
+            }
         }
         configured();
     }
@@ -906,7 +964,116 @@ QtObject {
     // A scan's lists are in and the turn is picked from them.
     signal configured()
 
+    // -- Previous --
+    // What was on show before each change, the oldest first: { span: url },
+    // or { singles: { connector name: url } }. The sequence itself can't be
+    // walked backwards: cards are dealt once, and turns are skipped.
+    // Previous leaves the sequence where it is, so Next after it goes on to
+    // a new turn. A Next on one monitor is a change like any other: going
+    // back over it changes that monitor only.
+    readonly property int historySize: 50
+    property var _history: []
+    property int _backTick: -1       // the tick at which Previous was last used
+    readonly property bool canGoBack: {
+        var now = JSON.stringify(_onShow());
+        return _history.some(function (entry) { return JSON.stringify(entry) !== now; });
+    }
+
+    // What is on show, or null.
+    function _onShow() {
+        if (_pickedTick === -1) {
+            return null;
+        }
+        return isSpanTurn ? { span: currentSpanImage } : { singles: _shownMap() };
+    }
+    // Whether an image of an entry of _history is still in the lists.
+    function _isThere(entry) {
+        return entry.singles === undefined ? spanImages.indexOf(entry.span) !== -1
+            : _urls(entry.singles).some(function (url) { return singleImages.indexOf(url) !== -1; });
+    }
+    function _urls(map) {
+        return Object.keys(map).map(function (name) { return map[name]; });
+    }
+    function _remember(entry) {
+        var last = _history[_history.length - 1];
+        if (entry !== null && JSON.stringify(entry) !== JSON.stringify(last)) {
+            _history = _history.concat([entry]).slice(-historySize);
+        }
+    }
+
+    // Shows the last of _history that differs from what is on show. False
+    // if there is none.
+    function _goBack() {
+        var history = _history.slice();
+        var now = JSON.stringify(_onShow());
+        var shown = null;
+        while (shown === null && history.length > 0) {
+            var entry = history.pop();
+            if (entry.span === undefined) {
+                entry = _singlesNow(entry.singles);
+            } else if (!_isThere(entry)) {
+                entry = null;
+            }
+            if (entry !== null && JSON.stringify(entry) !== now) {
+                shown = entry;
+            }
+        }
+        _history = history;
+        if (shown === null) {
+            return false;
+        }
+        _backTick = tickCount;
+        // As in pickCurrent(), what a screen turns to is set before
+        // isSpanTurn turns it there.
+        if (shown.span !== undefined) {
+            currentSpanImage = shown.span;
+            isSpanTurn = true;
+            screenNext = {};
+        } else {
+            _screenNextTick = tickCount;
+            screenNext = shown.singles;
+            if (order === 0) {
+                turnSingles = shown.singles;
+            }
+            isSpanTurn = false;
+            currentSpanImage = "";
+        }
+        return true;
+    }
+
+    // Individual images of an earlier turn on the monitors there are now,
+    // or null if they're all gone. A monitor whose image was deleted, or
+    // that wasn't there, takes the one of a monitor that has left, else
+    // keeps its own, else gets another image.
+    function _singlesNow(singles) {
+        var there = function (url) { return url !== undefined && singleImages.indexOf(url) !== -1; };
+        var groups = _dealGroups();
+        var row = groups.map(function (group) {
+            return group.map(function (name) { return singles[name]; }).filter(there)[0];
+        });
+        var left = _urls(singles).filter(function (url, i, all) {
+            return there(url) && row.indexOf(url) === -1 && all.indexOf(url) === i;
+        });
+        if (groups.length === 0 || (left.length === 0 && !row.some(there))) {
+            return null;
+        }
+        var now = isSpanTurn ? [] : _shownSingles(groups);
+        var map = {};
+        for (var g = 0; g < groups.length; g++) {
+            if (row[g] === undefined && left.length > 0) {
+                row[g] = left.shift();
+            } else if (row[g] === undefined) {
+                row[g] = there(now[g]) && row.indexOf(now[g]) === -1 ? now[g] : _spareSingle(row);
+            }
+            for (var n = 0; n < groups[g].length; n++) {
+                map[groups[g][n]] = row[g];
+            }
+        }
+        return { singles: map };
+    }
+
     function advance() {
+        _remember(_onShow());
         tickCount = tickCount + 1;
         pickCurrent();
     }
@@ -927,6 +1094,7 @@ QtObject {
         var laps = {};
         for (var i = 1; i <= 2 * total; i++) {
             if (_isSpanAt(tickCount + i, laps) === span) {
+                _remember(_onShow());
                 tickCount = tickCount + i;
                 pickCurrent();
                 return;
@@ -934,8 +1102,9 @@ QtObject {
         }
     }
 
-    // Next, Next Individual and Next Spanned, from the menu or next.sh:
-    // `kind` is "next", "individual" or "spanned". The next automatic
+    // Next, Previous, Next Individual and Next Spanned, from the menu or
+    // next.sh: `kind` is "next", "previous", "individual" or "spanned". The
+    // next automatic
     // change then waits a whole interval, as in the built-in Slideshow,
     // instead of following the picture just chosen a moment later.
     function step(kind) {
@@ -943,6 +1112,11 @@ QtObject {
             advanceTo(false);
         } else if (kind === "spanned") {
             advanceTo(true);
+        } else if (kind === "previous") {
+            if (!_goBack()) {
+                return;
+            }
+            _backs = _backs + 1;
         } else {
             advance();
         }
@@ -1014,6 +1188,7 @@ QtObject {
             step("individual");
             return;
         }
+        _remember(_onShow());
         _screenNextTick = tickCount;
         var shown = _shownSingles(groups);
         var card = order === 0 && _matchingCard(shown, groups, group) || _spareSingle(shown);
@@ -1211,6 +1386,7 @@ QtObject {
             var laps = {};
             for (var t = 1; t <= 2 * total; t++) {
                 if (_spanAt(tickCount + t, laps) === span) {
+                    _remember(_onShow());
                     tickCount = tickCount + t;
                     pickCurrent();
                     if (_timer.running) {
