@@ -32,8 +32,8 @@ script refuses to replace a folder that is a git checkout.
 - **Don't install with `kpackagetool6 -i`/`-u` pointed at the clone.** It
   copies the whole folder, .git and docs included, and once wiped the
   folder it was pointed at instead of updating it. To test a release
-  archive, build one with `utils/package.sh` and install it into a scratch
-  root with `kpackagetool6 -t Plasma/Wallpaper -p <dir> -i <archive>`.
+  archive, build one with `utils/package.sh <dir>` and install it into a
+  scratch root with `kpackagetool6 -t Plasma/Wallpaper -p <dir> -i <archive>`.
 - **Logs**: `console.info()`/`console.warn()` and QML errors from the
   wallpaper reach `journalctl --user -u plasma-plasmashell.service`. The
   plugin's own lines start with "Multi-monitor Slideshow:" (the image
@@ -106,7 +106,8 @@ script refuses to replace a folder that is a git checkout.
   coming from the last release notices, not fixes to things that are new
   in this one), bump `Version` in
   `metadata.json`, commit, tag
-  `v<version>`, push the tag, and run `utils/package.sh` for the archive.
+  `v<version>`, push the tag, and run
+  `utils/package.sh <folder outside the clone>` for the archive.
   Attach it to a GitHub release (`gh release create v<version>
   <archive>`) and upload it on the KDE Store product's Files tab (archive the old
   file), with a changelog entry: the version as its title, Markdown as
