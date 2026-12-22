@@ -10,6 +10,8 @@
   default: turn it on under **Desktop menu**. For a keyboard shortcut there
   is `contents/next.sh previous`.
 
+## 1.2.1 (2026-12-22)
+
 ### Fixed
 
 - In Random order, a monitor could stay black after Plasma starts, until
