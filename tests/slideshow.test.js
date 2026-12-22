@@ -162,6 +162,21 @@ test("sorted: the line goes on after the images Next Individual took", () => {
     assert.equal(s.searchWanted[0], "i003");
 });
 
+test("sorted: other folders start from their first image", () => {
+    for (const turns of [0, 1, 2, 5]) {
+        const s = start(TWO, 0, 9, { order: 1 });
+        for (let i = 0; i < turns; i++) {
+            s.advance();
+        }
+        s.load(["a1", "a2"], files("n", 6), { order: 1, settings: "b" });
+        assert.equal(s.currentSpanImage, "a1");
+        s.advance();
+        assert.equal(s.currentSpanImage, "a2");
+        s.advance();
+        assert.deepEqual(values(s.shown()), ["n000", "n001"]);
+    }
+});
+
 test("Next Individual on a spanned turn goes on to an individual turn everywhere", () => {
     const s = start(TWO, 3, 10);
     s.step("spanned");

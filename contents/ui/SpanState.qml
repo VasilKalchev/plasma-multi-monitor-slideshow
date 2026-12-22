@@ -235,8 +235,10 @@ QtObject {
         // images before it have had their turn.
         var n = singleImages.length;
         var first = Math.max(0, _lineEnd - screenCount + 1);
-        var at = -1;
-        for (var i = 0; i < _turns.length; i++) {
+        // None of the individual images before are left: from the start.
+        var anew = !isSpanTurn && _lineEnd === -1;
+        var at = anew ? 0 : -1;
+        for (var i = 0; i < _turns.length && !anew; i++) {
             var turn = _turns[i];
             if (isSpanTurn ? turn.span === currentSpanImage
                            : turn.span !== undefined ? n > 0 && compareImages(turn.span, singleImages[first]) <= 0
