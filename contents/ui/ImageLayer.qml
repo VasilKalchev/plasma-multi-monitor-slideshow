@@ -75,7 +75,10 @@ Image {
     // Those two draw the picture at its decoded size, so they go by the
     // item's pixels, or a small picture would change size with the scale.
     readonly property bool byDecodedSize: !span && !shrunk && (singleFillMode === Image.Pad || singleFillMode === Image.Tile)
-    readonly property real pixelScale: byDecodedSize ? 1 : Screen.devicePixelRatio
+    // The window's scale, not the screen's: on Wayland the screen says 2 for
+    // 150%. Before Qt 6.11 the window doesn't tell.
+    readonly property real monitorScale: Window.window && Window.window.devicePixelRatio || Screen.devicePixelRatio
+    readonly property real pixelScale: byDecodedSize ? 1 : monitorScale
     readonly property size decodeSize: Qt.size(Math.round(width * pixelScale), Math.round(height * pixelScale))
     sourceSize: turned ? Qt.size(decodeSize.height, decodeSize.width) : decodeSize
 
@@ -94,7 +97,7 @@ Image {
             turned = true;
             return true;
         }
-        if (!span && !shrunk && singleFillMode === Image.Pad && Screen.devicePixelRatio > 1
+        if (!span && !shrunk && singleFillMode === Image.Pad && monitorScale > 1
                 && (implicitWidth >= decodeSize.width || implicitHeight >= decodeSize.height)) {
             shrunk = true;
             return true;
