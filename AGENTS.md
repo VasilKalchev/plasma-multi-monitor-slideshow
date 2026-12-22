@@ -338,6 +338,20 @@ None of this needs clicking or a screenshot of the screen.
   individual images and `utils/span-test-5120x1440.png` as the only
   spanned one. One spanned image among several individual ones stresses
   Next Spanned.
+- **A Plasma of its own**, for what `tests/wallpaper.py` can't show and the
+  running desktop shouldn't be used for (the settings dialog, monitors that
+  come and go, display scaling, the GPU's rendering): `dbus-run-session
+  kwin_wayland --virtual --output-count 2 --width 1800 --height 1014
+  --no-lockscreen --exit-with-session <script>`, where the script runs
+  `dbus-update-activation-environment WAYLAND_DISPLAY`, starts `plasmashell
+  --no-respawn` and drives it with `evaluateScript`, `contents/next.sh` and
+  the trigger hook. **Point `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and
+  `XDG_DATA_HOME` at a scratch folder first**: without that KWin writes its
+  virtual monitors into your own `kwinoutputconfig.json`. The plugin goes
+  into that data folder. `kscreen-doctor` sets the scale and turns a
+  monitor off there. Test code in `config.qml` that sets `cfg_` values and
+  clicks OK does no harm there. `QT_FORCE_STDERR_LOGGING=1` keeps its log
+  out of your journal. Stop what it leaves running (D-Bus starts portals).
 - **Seam check**: grab every screen on the seam-test picture before and
   after a change and compare the grabs with `magick compare -metric AE`.
   They should be identical.
@@ -386,6 +400,8 @@ Mistakes made while testing, to avoid:
 - **A QML value type stored in a JS object is a reference** to the
   property it was read from (`cache[k] = layer.probeSize` read 0x0 once
   the layer moved on). Store a copy (`Qt.size(w, h)`).
+- **`Screen.devicePixelRatio` is rounded up on Wayland** (2 at 150%);
+  `Window.window.devicePixelRatio` (Qt 6.11) is the real one.
 - **Two properties that one binding reads**: set them in the order that
   doesn't produce a wrong value in between (`currentSpanImage`, then
   `isSpanTurn`).
