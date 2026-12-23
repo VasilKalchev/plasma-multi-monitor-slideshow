@@ -61,6 +61,11 @@ def settings(values):
 class Desktop:
     """The monitors, each a window with the wallpaper in it."""
 
+    @staticmethod
+    def application():
+        from PySide6.QtGui import QGuiApplication
+        return QGuiApplication([sys.argv[0]])
+
     def __init__(self, app, work):
         from PySide6.QtCore import QObject, Slot
         from PySide6.QtQml import QQmlEngine
@@ -499,7 +504,7 @@ def colors_go_to_their_own_picture(d):
 
 # -- running --
 
-def child(name, work):
+def child(name, work, desktop):
     f, screens, dpr = TESTS[name]
     config = os.path.join(work, "screens.json")
     with open(config, "w") as out:
@@ -510,7 +515,6 @@ def child(name, work):
     os.environ["QT_QUICK_BACKEND"] = "software"
     os.environ["QT_SCALE_FACTOR"] = str(dpr)
     from PySide6.QtCore import QtMsgType, qInstallMessageHandler
-    from PySide6.QtGui import QGuiApplication
     # QQmlPropertyMap's constructors.
     warnings.simplefilter("ignore", DeprecationWarning)
     problems = []
@@ -521,8 +525,7 @@ def child(name, work):
         print("    " + message, file=sys.stderr)
 
     qInstallMessageHandler(handler)
-    app = QGuiApplication([sys.argv[0]])
-    d = Desktop(app, work)
+    d = desktop(desktop.application(), work)
     code = 0
     try:
         f(d)
@@ -536,13 +539,13 @@ def child(name, work):
     os._exit(code)  # without taking the engine down in some random order
 
 
-def main():
+def main(desktop=Desktop):
     if len(sys.argv) == 4 and sys.argv[1] == "--child":
-        child(sys.argv[2], sys.argv[3])
+        child(sys.argv[2], sys.argv[3], desktop)
     failed = 0
     for name in sys.argv[1:] or TESTS:
         with tempfile.TemporaryDirectory(prefix="mms-wallpaper-") as work:
-            r = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", name, work],
+            r = subprocess.run([sys.executable, os.path.abspath(sys.argv[0]), "--child", name, work],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
         failed += r.returncode != 0
         print(("ok    " if r.returncode == 0 else "FAIL  ") + name.replace("_", " "), flush=True)

@@ -186,7 +186,11 @@ Kirigami and checking lessons that aren't about this plugin.
   a separate `SpanState` (a different `baseSeed`), not the wallpapers'
   one. What the page needs to know about the running wallpapers it asks
   the shell for over D-Bus (`evaluateScript` through `dbus-send` and the
-  executable engine), as the **Monitors** ticks do.
+  executable engine), as the **Monitors** ticks and the settings in use do.
+- **The `cfg_` values Plasma gives the page aren't always the settings in
+  use**: a monitor that is only now getting the wallpaper has none, or old
+  ones. `takeSettings()` puts that right; anything that stamps before it
+  has run, other than `stamp()`, erases every monitor's folders.
 - **`property var` arrays** don't reliably notify on in-place mutation
   (`.push()`, `.shift()`, index assignment). Always assign a new array
   (`.slice()` and modify the copy).
@@ -301,6 +305,12 @@ every push to `main` and every pull request. Run them before a commit:
   so a grab says what a monitor shows. `d.js(code, i)` evaluates code
   inside monitor `i`'s `main.qml`, its ids included. Needs the same
   PySide6 as the settings layout; CI runs it on Fedora.
+- **Settings page**: `tests/settings-page.py`, a few seconds per test. It
+  loads `config.qml` as the dialog does, next to the real wallpapers of
+  `wallpaper.py`, types and clicks in it, applies it, and checks what the
+  monitors then use and show. A stand-in for `dbus-send` runs the page's
+  scripts on stand-ins for Plasma's desktops. A new way to enter a value,
+  and anything about whose settings win, gets a test here.
 - **Settings layout**: `tests/settings-layout.py`, described below. It
   runs in full on Fedora (the newest Plasma) and with `--quick` on Debian
   stable (an older one, 6.3 in Debian 13).

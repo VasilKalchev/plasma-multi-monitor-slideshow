@@ -191,6 +191,16 @@ settings to `SpanState` at startup, at every image change, and when
 its stamp changes (Apply in its dialog); `SpanState` keeps the newest,
 and screens with older settings copy them into their own at once.
 
+The dialog gives the page the settings stored for its screen. On a screen
+that is only now getting the wallpaper those are empty, or old, and
+stamping an edit of them would replace everyone's. So the page asks the
+shell for the newest settings of the screens that run the plugin, when it
+opens and every 3 seconds, and takes them over (`takeSettings()` in
+`config.qml`). A setting that was edited in the page since it opened, or
+since the last Apply, stays as it is there. If the shell doesn't answer,
+edits of settings without a stamp get a stamp older than any real one: the
+other screens' settings win.
+
 Applying also scans the folders again. Images added to or deleted from
 them later are noticed at the next image change.
 
@@ -207,11 +217,11 @@ another wallpaper drops out within the geometry refresh's 1.5 seconds.
 The settings page draws the connected monitors under **Monitors**, as
 they are arranged; a click puts a monitor in or takes it out (in is
 tinted with the highlight color), and the dialog's own is drawn
-strongest. While it is open in the desktop's
-dialog, it asks the shell every 3 seconds,
+strongest. In the desktop's dialog, the shell's answer every 3 seconds
+also says which of the current activity's connected monitors
+use the plugin, as `[desktop id, uses it, "x,y"]` for each. The page asks
 through Plasma's scripting interface (`evaluateScript` over D-Bus, run
-with `dbus-send`), which of the current activity's connected monitors
-use the plugin, as `[desktop id, uses it, "x,y"]` for each. Monitors are
+with `dbus-send`). Monitors are
 matched to screens by position. The dialog's own desktop
 (`Plasmoid.id`) is always in and can't be taken out: the dialog sets
 the plugin there on Apply anyway. Clicks wait for Apply: Plasma calls the
