@@ -201,6 +201,14 @@ Kirigami and checking lessons that aren't about this plugin.
   instead (this also notices a drive with the folders mounted after
   login). A screen still scanning for the same settings doesn't restart
   its scan on a tick, so a slow folder can finish.
+- **Saved state** (`state.conf`, "After a restart" in how-it-works.md):
+  whatever changes what is on show has to end in
+  `Qt.callLater(_save)`, and whatever restarts the timer goes through
+  `_restartTimer()`, which also notes the time. A new property that
+  decides which images come next has to be saved and restored
+  (`_savedSequence()`, `_resumeSequence()`), and if the old files don't
+  fit any more, `stateVersion` goes up. Don't save when a screen leaves:
+  they all do when Plasma quits.
 - **The settings dialog has its own QML engine**, so `config.qml` sees
   a separate `SpanState` (a different `baseSeed`), not the wallpapers'
   one. What the page needs to know about the running wallpapers it asks
@@ -312,7 +320,8 @@ every push to `main` and every pull request. Run them before a commit:
 - **Logic**: `node --test tests/*.test.js`, about a second, needs only
   Node. `placement.test.js` covers where spanned images go,
   `slideshow.test.js` which image each monitor shows (orders, the deck,
-  Next, Similar colors, `next.sh color`, scans), `settings.test.js` the
+  Next, Similar colors, `next.sh color`, scans), `resume.test.js` what is
+  saved and what comes back after a restart, `settings.test.js` the
   typed times and that `main.xml`, `config.qml` and the changelog agree,
   and `next-sh.test.js` the script. `plugin.js` loads the `.js` files and
   cuts the functions out of the QML files by name, so it relies on their
@@ -325,7 +334,8 @@ every push to `main` and every pull request. Run them before a commit:
   once per monitor in one engine, on the offscreen platform's screens,
   with the stand-ins for Plasma's modules in `tests/stubs`. Bindings,
   scans, loading and crossfading all run; the pictures are solid colors,
-  so a grab says what a monitor shows. `d.js(code, i)` evaluates code
+  so a grab says what a monitor shows. `Restarts` starts Plasma's desktop
+  again, with the saved state in the test's folder. `d.js(code, i)` evaluates code
   inside monitor `i`'s `main.qml`, its ids included. Needs the same
   PySide6 as the settings layout; CI runs it on Fedora.
 - **Settings page**: `tests/settings-page.py`, a few seconds per test. It

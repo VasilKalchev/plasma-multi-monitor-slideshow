@@ -5,6 +5,7 @@
     name. Nothing is drawn and no binding runs by itself; a QML property
     that is computed from others is computed again whenever it's read.
 */
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -83,6 +84,9 @@ function spanState(screens, seed = 1) {
         Qt: {
             application: { screens },
             size: (width, height) => ({ width, height }),
+            md5: (text) => crypto.createHash("md5").update(text).digest("hex"),
+            // Run by settle(), once each.
+            callLater: (f) => state.later.add(f),
             color: (text) => {
                 const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(text);
                 if (!hex) {
@@ -92,6 +96,8 @@ function spanState(screens, seed = 1) {
                 return { valid: true, r, g, b };
             },
         },
+        StandardPaths: { GenericStateLocation: 1 },
+        later: new Set(),
         probes: [],
         probeFinished: (key, size) => state.probes.push([key, size]),
         configured: () => {},
@@ -107,6 +113,8 @@ function spanState(screens, seed = 1) {
         const [, readonly, type, name, value] = m;
         if (type === "Timer") {
             state[name] = timer();
+        } else if (type === "Component") {
+            state[name] = null;
         } else if (name === "baseSeed") {
             state[name] = seed;
         } else if (readonly) {
@@ -120,6 +128,20 @@ function spanState(screens, seed = 1) {
         }
     }
     addFunctions(state, source, [...source.matchAll(/^    function (\w+)\(/gm)].map((m) => m[1]));
+
+    // The saved state's file.
+    state.file = "";
+    state.writes = 0;
+    state._stateText = () => state.file;
+    state._writeState = (text) => {
+        state.file = text;
+        state.writes++;
+    };
+    state.settle = () => {
+        const later = [...state.later];
+        state.later.clear();
+        later.forEach((f) => f());
+    };
 
     const screensChanged = evaluate(state, "function () "
         + block(source, "    onScreensChanged: {", "onScreensChanged").replace("    onScreensChanged: ", ""));

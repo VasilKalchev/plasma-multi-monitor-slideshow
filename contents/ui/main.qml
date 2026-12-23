@@ -263,6 +263,9 @@ WallpaperItem {
     // into itself; just drop another picture that may still be loading,
     // which would otherwise replace it when ready.
     function showCurrent() {
+        if (SpanState.picking) {
+            return;
+        }
         if (currentSource === "") {
             showNothing();
             return;

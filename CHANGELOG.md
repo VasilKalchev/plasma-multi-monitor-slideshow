@@ -9,6 +9,10 @@
   monitor goes back. **Next** then goes on to new images. It's off by
   default: turn it on under **Desktop menu**. For a keyboard shortcut there
   is `contents/next.sh previous`.
+- The slideshow goes on after Plasma restarts: the monitors show the images
+  they had, for the rest of their time, and the order continues instead of
+  starting over. If their time ran out while the computer was off, the next
+  images come up. Suggested and first built by petersulyok (#2).
 
 ## 1.2.2 (2026-12-23)
 

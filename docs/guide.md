@@ -43,6 +43,18 @@ With **Advanced** ticked, the installed version is shown next to the
 checkbox. The refresh button after it asks the KDE Store for the latest
 one. Install a newer one with **Get New Plugins…**.
 
+### After a restart
+
+When Plasma starts, the slideshow goes on where it was: each monitor shows
+the image it had, for the rest of its time, and the order continues. Time
+the computer was off counts, so with **Change every** at a day and a
+computer started every morning, there's a new wallpaper every morning.
+After a longer break it goes on by one turn, not by all that were missed.
+With **Never** the images stay until you pick **Next**.
+
+Images added or deleted meanwhile don't change that. In random order the
+shuffle then starts over, after the images on show.
+
 ### Folders and images
 
 The folder lists are on the left: **Individual folders** for ordinary

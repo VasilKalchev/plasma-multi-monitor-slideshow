@@ -541,6 +541,152 @@ def previous(d):
     assert d.colors()[0] not in (seen[0][0], seen[0][1], "#000000"), d.colors()
 
 
+class Restarts:
+    """Plasma's desktop, started and stopped: each time a new engine, and
+    with it a new SpanState."""
+
+    def __init__(self, d):
+        self.last = d
+        self.app = d.app
+        self.app.setApplicationName("plasmashell")
+
+    def start(self, wait=True, **values):
+        d = self.last
+        if d.monitors:
+            for i in list(d.monitors):
+                d.unplug(i)
+            new = Desktop(self.app, d.work)
+            new.deleted = d.deleted
+            self.last = d = new
+        # What each monitor starts to load, in order.
+        self.loads = []
+        values.setdefault("SlideInterval", 0)
+        for i in range(len(self.app.screens())):
+            d.plug(i, **values)
+            d.js("""(function () {
+                SpanState._probing._loads = SpanState._probing._loads || [];
+                [layerA, layerB].forEach(function (layer) {
+                    layer.pictureChanged.connect(function () {
+                        if (layer.picture !== "") { SpanState._probing._loads.push(layer.picture); }
+                    });
+                });
+            })()""", i)
+        d.until(lambda: d.js("SpanState.scanCompleted !== ''"), "the first scan")
+        if wait:
+            d.settle()
+        return d
+
+    def loaded(self):
+        return self.last.js("SpanState._probing._loads")
+
+    def file(self):
+        return os.path.join(self.last.work, "state/com.github.vasilkalchev.multimonitorslideshow/state.conf")
+
+    def age(self, seconds):
+        """As if the file had been written earlier."""
+        with open(self.file()) as f:
+            text = f.read()
+        import re
+        with open(self.file(), "w") as f:
+            f.write(re.sub(r'(time\\":)(\d+)', lambda m: m[1] + str(int(m[2]) - seconds * 1000), text))
+
+
+@test()
+def the_same_pictures_after_a_restart(d):
+    for i in range(8):
+        d.picture("one/%d é.png" % i, "#%02x0000" % (15 * i + 60))
+    for i in range(3):
+        d.picture("wide/%d.png" % i, "#0000%02x" % (30 * i + 120), "640x180")
+    plasma = Restarts(d)
+    for order in (0, 1):
+        folders = dict(SinglePaths=[d.folder("one")], SpanPaths=[d.folder("wide")], SlideshowOrder=order)
+        d = plasma.start(**folders)
+        kinds = set()
+        for step in ("next", "individual", "spanned", "previous", "next"):
+            d.js("SpanState.step('%s')" % step)
+            d.settle()
+            was = d.colors()
+            sources = [d.js("currentSource", i) for i in d.monitors]
+            kinds.add(d.js("isSpanTurn"))
+            written = os.stat(plasma.file()).st_ino
+            d = plasma.start(**folders)
+            equal(d.colors(), was, "after %s, order %d" % (step, order))
+            # Nothing else was loaded on the way, and nothing written.
+            equal(sorted(plasma.loaded()), sorted(sources))
+            equal(os.stat(plasma.file()).st_ino, written, "the file")
+            equal(d.js("SpanState.scanCompleted === SpanState.scanClaim"), True)
+        equal(kinds, {True, False})
+
+
+@test()
+def the_rest_of_their_time_after_a_restart(d):
+    for i in range(8):
+        d.picture("one/%d.png" % i, "#%02x0000" % (15 * i + 60))
+    plasma = Restarts(d)
+    values = dict(SinglePaths=[d.folder("one")], SlideInterval=60)
+    d = plasma.start(**values)
+    was = d.colors()
+    plasma.age(56)
+    d = plasma.start(**values)
+    equal(d.colors(), was)
+    left = d.js("SpanState._timer.interval")
+    assert 1000 <= left <= 4000, left
+    tick = d.js("SpanState.tickCount")
+    d.until(lambda: d.js("SpanState.tickCount") == tick + 1, "the change")
+    equal(d.js("SpanState._timer.interval"), 60000, "a whole interval after that")
+    equal(d.js("SpanState._timer.running"), True)
+    d.settle()
+    was = d.colors()
+    # Over: straight to the next ones.
+    plasma.age(61)
+    d = plasma.start(**values)
+    assert not set(d.colors()) & set(was), d.colors()
+    equal(len(plasma.loaded()), 2, "pictures loaded")
+    equal(d.js("SpanState._timer.interval"), 60000)
+
+
+@test()
+def folders_that_come_back_after_a_restart(d):
+    for i in range(6):
+        d.picture("drive/one/%d.png" % i, "#%02x0000" % (15 * i + 60))
+    plasma = Restarts(d)
+    values = dict(SinglePaths=[d.url("drive/one")])
+    d = plasma.start(**values)
+    was = d.colors()
+    drive = os.path.join(d.work, "drive")
+    d.deleted.append("drive")
+    os.rename(drive, drive + "-away")
+    d = plasma.start(**values)
+    equal(d.colors(), ["#000000", "#000000"])
+    os.rename(drive + "-away", drive)
+    d.js("SpanState._emptyRetry.triggered()")
+    d.settle()
+    equal(d.colors(), was)
+
+
+@test()
+def a_broken_saved_state(d):
+    for i in range(6):
+        d.picture("one/%d.png" % i, "#%02x0000" % (15 * i + 60))
+    d.deleted.append("the saved state can't be used")
+    plasma = Restarts(d)
+    values = dict(SinglePaths=[d.folder("one")])
+    d = plasma.start(**values)
+    for text in (b"", b"\0\xff\x80" * 50, b"[General]\nstate=\"{", b"[General]\nstate=@Invalid()\n"):
+        with open(plasma.file(), "wb") as f:
+            f.write(text)
+        d = plasma.start(**values)
+        assert "#000000" not in d.colors(), d.colors()
+        with open(plasma.file()) as f:
+            assert "singles" in f.read(), "saved again"
+    # One that can't be opened, in a folder that can't be written to.
+    os.chmod(plasma.file(), 0)
+    os.chmod(os.path.dirname(plasma.file()), 0o500)
+    d = plasma.start(**values)
+    assert "#000000" not in d.colors(), d.colors()
+    os.chmod(os.path.dirname(plasma.file()), 0o700)
+
+
 # -- running --
 
 def child(name, work, desktop):
@@ -553,6 +699,7 @@ def child(name, work, desktop):
     os.environ["QT_QPA_PLATFORM"] = "offscreen:configfile=" + config
     os.environ["QT_QUICK_BACKEND"] = "software"
     os.environ["QT_SCALE_FACTOR"] = str(dpr)
+    os.environ["XDG_STATE_HOME"] = os.path.join(work, "state")
     from PySide6.QtCore import QtMsgType, qInstallMessageHandler
     # QQmlPropertyMap's constructors.
     warnings.simplefilter("ignore", DeprecationWarning)

@@ -54,8 +54,8 @@ messaging between screens, so they can't drift apart.
 Spanned and individual images take turns in one sequence.
 
 **Random:** both lists together form one lap, shuffled with a seeded random
-generator. The seed changes at every Plasma start, and each lap is
-reshuffled. When the lap lands on an individual image, every screen shows an
+generator. Each lap is reshuffled, and a new slideshow gets a new seed (one
+that [goes on after a restart](#after-a-restart) keeps its own). When the lap lands on an individual image, every screen shows an
 individual image, dealt like cards from one shuffled deck of the individual
 list: one card per screen, in the order of the screens' connector names
 (`DP-1`, `HDMI-A-1`, ...), and mirrored screens share theirs. Each image is
@@ -193,6 +193,39 @@ the same layout and then draws only its own part:
 
 Each screen recomputes its layout shortly after any monitor is added,
 removed, moved or resized.
+
+## After a restart
+
+`SpanState` saves its place each time what is on show changes, and at no
+other time, in
+`~/.local/state/com.github.vasilkalchev.multimonitorslideshow/state.conf`.
+It's written and read with QtCore's `Settings`, which runs no process,
+reads at once (so the old images are known before the first ones are
+picked) and replaces the file in one step. It holds one line of JSON:
+
+- what is on show, as Previous notes it: the spanned image, or each
+  monitor's image by connector name;
+- when its time began, by the clock. **Next** starts a new interval, so it
+  sets this too;
+- where the sequence is. In Random order that's the seed, the tick, the
+  slots of the lap that are spanned images' and the cards left in the deck
+  (as places in the list of individual images), with a hash of the image
+  lists, as all of it only fits the same lists. In a sorted order it's
+  the turn's first image and the last one shown in line, found again by
+  name or date, so they fit other lists too.
+
+The first scan that finds images uses it (`_resume()`, called by
+`configure()`). The images come back for what is left of their time
+(`_timeLeft`), a monitor that comes up later finds its own, and if the time
+is over, or the images are gone, the slideshow goes on by one turn. The
+screens load nothing until that is decided (`picking`). If the lists don't
+fit, the images still come back, but Random starts a new shuffle after
+them. Until then, and while there are no images, nothing is saved: a drive
+that is mounted late doesn't lose the place. A file that can't be read
+gives a new slideshow.
+
+Only plasmashell does this (`Qt.application.name`); System Settings and
+the lock screen load the same code.
 
 ## One set of settings
 

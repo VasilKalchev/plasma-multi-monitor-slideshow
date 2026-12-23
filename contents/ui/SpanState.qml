@@ -10,6 +10,7 @@
 */
 pragma Singleton
 import QtQuick
+import QtCore
 import "colors.js" as Colors
 import "desk.js" as Desk
 import "images.js" as Images
@@ -17,12 +18,11 @@ import "images.js" as Images
 QtObject {
     id: root
 
-    // Randomized once per plasmashell startup, not a fixed constant: all
-    // screens still share this single value (it's a QML singleton), so
-    // cross-screen sync doesn't need it to be stable across restarts, and
-    // leaving it fixed made every reboot replay the exact same shuffle
-    // order starting from the same first image.
-    readonly property int baseSeed: Date.now() % 2147483647
+    // The seed of every shuffle. A new one for each slideshow, not a fixed
+    // constant, which made every start replay the same order from the same
+    // first image. A slideshow that goes on after a restart keeps its own
+    // (see _resume()).
+    property int baseSeed: Date.now() % 2147483647
 
     property var spanImages: []
     property var singleImages: []
@@ -120,6 +120,7 @@ QtObject {
     // screen's old wallpaper can outlive the new one for a moment. All
     // screens until one has.
     property var _shownOn: ({})
+    property bool _unused: false     // the last wallpaper has gone, this object hasn't
     function shownOn(name, shown) {
         if (!name) {
             return;
@@ -130,6 +131,11 @@ QtObject {
             delete counts[name];
         }
         _shownOn = counts;
+        _unused = Object.keys(counts).length === 0;
+        // Not when one leaves: they all do when Plasma quits.
+        if (shown) {
+            Qt.callLater(_save);
+        }
     }
     readonly property var screens: {
         var all = Qt.application.screens;
@@ -229,22 +235,27 @@ QtObject {
     // Fits a new lap of turns to what is on show, so the slideshow goes on
     // from there: other images or screens move every turn after them. The
     // turn on show keeps its place if it's still there, and the individual
-    // images go on after the last one shown (_lineEnd).
-    function _anchorTurns() {
+    // images go on after the last one shown (_lineEnd). `first`: the index
+    // of the turn's first image, if the caller knows it.
+    function _anchorTurns(first) {
         if (_pickedTick === -1) {
             return;
         }
         // An individual turn's place is that of its first image: spanned
         // images before it have had their turn.
         var n = singleImages.length;
-        var first = Math.max(0, _lineEnd - screenCount + 1);
+        if (first === undefined) {
+            first = Math.max(0, _lineEnd - screenCount + 1);
+        }
         var span = _ownSpan();
         // None of the individual images before are left: from the start.
         var anew = span === "" && _lineEnd === -1;
         var at = anew ? 0 : -1;
         for (var i = 0; i < _turns.length && !anew; i++) {
             var turn = _turns[i];
-            if (span !== "" ? turn.span === span
+            // The last turn that isn't after it: a saved one can be gone.
+            if (span !== "" ? turn.span !== undefined ? compareImages(turn.span, span) <= 0
+                                                      : compareImages(singleImages[turn.single], span) < 0
                            : turn.span !== undefined ? n > 0 && compareImages(turn.span, singleImages[first]) <= 0
                                                      : turn.single <= first) {
                 at = i;
@@ -363,6 +374,7 @@ QtObject {
         if (tickCount !== _screenNextTick && Object.keys(screenNext).length > 0) {
             screenNext = {};
         }
+        Qt.callLater(_save);
     }
     function _pickTurn() {
         var total = spanImages.length + singleImages.length;
@@ -850,6 +862,7 @@ QtObject {
         if (_claimSettings(claim) !== _claimSettings(scanClaim)) {
             return;
         }
+        picking = true;
         // Values the settings page can't produce (a config file edited by
         // hand): an unknown order is Random, as the page shows it, and an
         // interval that isn't 0 or a positive number is the default. 0
@@ -918,26 +931,45 @@ QtObject {
             end = singleList.indexOf(singleImages[(_lineEnd - j + singleImages.length) % singleImages.length]);
         }
         _lineEnd = end;
+        var wasEmpty = spanImages.length + singleImages.length === 0;
         spanImages = spanList;
         singleImages = singleList;
         if (changed) {
+            _listsHash = "";
             _turnsScreens = -1;
             _history = _history.filter(_isThere);
             if (keep) {
                 _keepTurn(isThere);
             }
         }
-        slideInterval = interval === 0 ? 0 : interval >= 1 ? Math.min(Math.floor(interval), 86400) : 900;
+        var newInterval = interval === 0 ? 0 : interval >= 1 ? Math.min(Math.floor(interval), 86400) : 900;
+        if (newInterval !== slideInterval || wasEmpty) {
+            // The timer starts over by itself, with a whole interval.
+            slideInterval = newInterval;
+            _timeLeft = 0;
+            _shownAt = Date.now();
+        }
+        var resumed = _resume();
+        if (resumed) {
+            // The tick is another one now, and this was its scan.
+            scanClaim = _claimSettings(scanClaim) + "|" + scanRound;
+        }
         scanCompleted = scanClaim;
         // What Previous shows is gone: further back.
-        if (!keep && !(wentBack && _goBack())) {
+        if (!keep && !resumed && !(wentBack && _goBack())) {
             pickCurrent();
             if (before !== null && _isThere(before)) {
                 _remember(before);
             }
         }
+        picking = false;
         configured();
+        Qt.callLater(_save);
     }
+    // While configure() works out what to show from new lists: the screens
+    // wait for configured(), or they would load what is only passed through.
+    property bool picking: false
+
     // The turn on show goes on with other lists of images.
     function _keepTurn(isThere) {
         if (!isSpanTurn) {
@@ -1023,8 +1055,14 @@ QtObject {
             return false;
         }
         _backTick = tickCount;
-        // As in pickCurrent(), what a screen turns to is set before
-        // isSpanTurn turns it there.
+        _show(shown);
+        return true;
+    }
+
+    // Puts an entry of _history on show, in place of the turn's own images.
+    // As in pickCurrent(), what a screen turns to is set before isSpanTurn
+    // turns it there.
+    function _show(shown) {
         if (shown.span !== undefined) {
             currentSpanImage = shown.span;
             isSpanTurn = true;
@@ -1038,7 +1076,6 @@ QtObject {
             isSpanTurn = false;
             currentSpanImage = "";
         }
-        return true;
     }
 
     // Individual images of an earlier turn on the monitors there are now,
@@ -1057,7 +1094,7 @@ QtObject {
         if (groups.length === 0 || (left.length === 0 && !row.some(there))) {
             return null;
         }
-        var now = isSpanTurn ? [] : _shownSingles(groups);
+        var now = isSpanTurn || _pickedTick === -1 ? [] : _shownSingles(groups);
         var map = {};
         for (var g = 0; g < groups.length; g++) {
             if (row[g] === undefined && left.length > 0) {
@@ -1120,9 +1157,7 @@ QtObject {
         } else {
             advance();
         }
-        if (_timer.running) {
-            _timer.restart();
-        }
+        _restartTimer();
     }
 
     // The images on the monitors on an individual turn, Next on one
@@ -1200,9 +1235,7 @@ QtObject {
             map[group[n]] = card;
         }
         screenNext = map;
-        if (_timer.running) {
-            _timer.restart();
-        }
+        _restartTimer();
     }
 
     // Similar colors: of the cards whose colors have been read for the
@@ -1389,9 +1422,7 @@ QtObject {
                     _remember(_onShow());
                     tickCount = tickCount + t;
                     pickCurrent();
-                    if (_timer.running) {
-                        _timer.restart();
-                    }
+                    _restartTimer();
                     return;
                 }
             }
@@ -1415,6 +1446,241 @@ QtObject {
         if (order === 0) {
             _askMovedColors(groups.length);
         }
+    }
+
+    // -- going on after a restart --
+    // Plasma's desktop saves what is on show and where the sequence is,
+    // each time that changes and at no other time, and goes on from there
+    // when it starts again. Other programs that load this file (System
+    // Settings, the lock screen) don't write it. JSON in a QtCore Settings
+    // file: read at once, before the first images are picked, and written
+    // to a temporary file that then replaces the old one, a few ms after
+    // the change.
+    readonly property int stateVersion: 1
+    // More cards than this aren't saved (a few bytes each, at every change
+    // of images); the deck is shuffled anew then.
+    readonly property int savedCards: 20000
+    // GenericStateLocation came with Qt 6.7.
+    readonly property bool _saves: Qt.application.name === "plasmashell" && StandardPaths.GenericStateLocation !== undefined
+    property bool _resumed: false    // the saved state was used, or can't be
+    property string _listsHash: ""   // of the lists, "" until it is needed
+    property Component _stateFile: Component {
+        Settings {
+            location: StandardPaths.writableLocation(StandardPaths.GenericStateLocation)
+                      + "/com.github.vasilkalchev.multimonitorslideshow/state.conf"
+        }
+    }
+    property var _openState: null
+    function _stateText() {
+        if (_openState === null) {
+            _openState = _stateFile.createObject(root);
+        }
+        return String(_openState.value("state", ""));
+    }
+    function _writeState(text) {
+        _openState.setValue("state", text);
+    }
+
+    function _hashOfLists() {
+        if (_listsHash === "") {
+            _listsHash = String(Qt.md5(spanImages.join("\n") + "\n\n" + singleImages.join("\n")));
+        }
+        return _listsHash;
+    }
+
+    // Called through Qt.callLater(), so a burst of changes is one write.
+    // Nothing is saved before the old state was used, nor without images: a
+    // drive that isn't mounted yet doesn't lose the place.
+    function _save() {
+        if (!_saves || !_resumed || _unused || _pickedTick === -1) {
+            return;
+        }
+        var text = JSON.stringify({ version: stateVersion, time: _shownAt, show: _savedShow(), sequence: _savedSequence() });
+        if (text !== _stateText()) {
+            _writeState(text);
+        }
+    }
+    // What is on show, with the images kept for monitors that are off.
+    function _savedShow() {
+        if (isSpanTurn) {
+            return _onShow();
+        }
+        var all = Object.assign({}, order === 0 ? turnSingles : {}, screenNext, _shownMap());
+        var singles = {};
+        Object.keys(all).sort().forEach(function (name) { singles[name] = all[name]; });
+        return { singles: singles };
+    }
+    // Random: the seed, the tick, which slots of the lap are spanned
+    // images', and the cards, as places in singleImages. A sorted order goes
+    // on from the images themselves, so it finds its place in other lists.
+    function _savedSequence() {
+        var key = function (url) { return url ? _sortKeys[url] || null : null; };
+        var saved = { order: order, turn: _turnSpan };
+        if (order !== 0) {
+            saved.turnKey = key(_turnSpan || singleImages[_turnAt(tickCount).single]);
+            saved.lineKey = key(singleImages[_lineEnd]);
+            return saved;
+        }
+        saved.lists = _hashOfLists();
+        saved.seed = baseSeed;
+        saved.tick = tickCount;
+        saved.lap = [];
+        for (var i = 0; i < _shuffledIndices.length; i++) {
+            if (_shuffledIndices[i] < spanImages.length) {
+                saved.lap[_shuffledIndices[i]] = i;
+            }
+        }
+        var at = {};
+        for (var j = 0; j < singleImages.length; j++) {
+            at[singleImages[j]] = j;
+        }
+        var places = function (urls) {
+            return urls.map(function (url) { return at[url]; }).filter(function (n) { return n !== undefined; });
+        };
+        saved.deck = _deckLap;
+        saved.recent = places(_recent);
+        // The turns of Similar colors that were grouped but not dealt.
+        var cards = [].concat.apply([], _chunk).concat(_stream);
+        saved.cards = cards.length <= savedCards ? places(cards) : [];
+        return saved;
+    }
+
+    // The saved state, or null if there is none or it can't be used.
+    function _readState() {
+        var text = _stateText();
+        if (text === "") {
+            return null;
+        }
+        try {
+            var s = JSON.parse(text);
+            var urls = s.show.span !== undefined ? [s.show.span] : _urls(s.show.singles);
+            if (s.version === stateVersion && isFinite(s.time) && urls.length > 0 && typeof s.sequence.turn === "string"
+                    && urls.every(function (url) { return typeof url === "string"; })) {
+                return s;
+            }
+        } catch (e) {
+        }
+        console.warn(logPrefix + "the saved state can't be used, starting a new slideshow");
+        return null;
+    }
+
+    // Once, with the first lists that have images: puts what was on show
+    // back, for the rest of its time by the clock. If that is over, or the
+    // images are gone, the slideshow goes on to the next turn. False if
+    // nothing was saved.
+    function _resume() {
+        if (!_saves || _resumed || spanImages.length + singleImages.length === 0) {
+            return false;
+        }
+        _resumed = true;
+        var s = _readState();
+        if (s === null) {
+            return false;
+        }
+        var now = Date.now();
+        // A time to come: the clock was changed.
+        var since = s.time > now ? now : s.time;
+        var left = slideInterval - (now - since) / 1000;
+        var wasThere = _isThere(s.show);
+        var stays = wasThere && (slideInterval === 0 || left > 0);
+        var same = _resumeSequence(s.sequence, _urls(s.show.singles || {}));
+        var shown = s.show;
+        if (stays && shown.span === undefined) {
+            // A monitor that isn't up yet keeps its image for when it is.
+            shown = _singlesNow(s.show.singles) || shown;
+            var taken = _urls(shown.singles);
+            for (var name in s.show.singles) {
+                var url = s.show.singles[name];
+                if (shown.singles[name] === undefined && taken.indexOf(url) === -1 && singleImages.indexOf(url) !== -1) {
+                    shown.singles[name] = url;
+                }
+            }
+        }
+        _pickedTick = tickCount;
+        _show(shown);
+        _turnSpan = s.sequence.turn;
+        if (order !== 0) {
+            singleStart = Math.max(0, _lineEnd - screenCount + 1);
+            _turns = buildTurns();
+            _turnsScreens = screenCount;
+            _anchorTurns(same && _turnSpan === "" && s.sequence.turnKey ? _placeInLine(s.sequence.turnKey) : undefined);
+        } else {
+            _dealtTick = shown.span === undefined ? tickCount : -1;
+            if (!same) {
+                _anchorLap();
+            }
+        }
+        if (stays) {
+            _shownAt = since;
+            _timeLeft = slideInterval === 0 ? 0 : left;
+        } else {
+            tickCount = tickCount + 1;
+            pickCurrent();
+            if (wasThere) {
+                _remember(s.show);
+            }
+        }
+        console.info(logPrefix + "going on after a restart, "
+                     + (stays ? "with the images shown before" : wasThere ? "their time is over" : "the images shown before are gone")
+                     + (same ? "" : "; other images or another order, so a new sequence"));
+        return true;
+    }
+
+    // Takes over the saved place in the sequence. False if it doesn't fit
+    // the images and the order there are now: a new sequence then, that
+    // doesn't begin with the images shown before.
+    function _resumeSequence(q, shown) {
+        if (order !== 0) {
+            var line = -1;
+            if (q.order === order && q.lineKey) {
+                line = _placeInLine(q.lineKey);
+            } else if (singleImages.length > 0) {
+                shown.forEach(function (url) { line = Math.max(line, singleImages.indexOf(url)); });
+            }
+            _lineEnd = line;
+            if (q.order === order && q.turnKey) {
+                _sortKeys[q.turnKey.url] = _sortKeys[q.turnKey.url] || q.turnKey;
+            }
+            return q.order === order;
+        }
+        var total = spanImages.length + singleImages.length;
+        var lap = [];
+        var fits = q.order === 0 && q.lists === _hashOfLists() && q.seed >= 0 && q.tick >= 0 && q.deck >= 0
+            && [q.lap, q.recent, q.cards].every(Array.isArray);
+        var slots = fits ? q.lap : [];
+        for (var i = 0; i < slots.length; i++) {
+            if (slots[i] >= 0 && slots[i] < total && lap[slots[i]] === undefined) {
+                lap[slots[i]] = i;
+            }
+        }
+        var spans = Object.keys(lap).length;
+        if (!fits || spans !== spanImages.length) {
+            _recent = shown.filter(function (url) { return singleImages.indexOf(url) !== -1; });
+            return false;
+        }
+        for (var slot = 0, single = spans; slot < total; slot++) {
+            if (lap[slot] === undefined) {
+                lap[slot] = single++;
+            }
+        }
+        var cards = function (places) {
+            return places.map(function (n) { return singleImages[n]; }).filter(function (url) { return url !== undefined; });
+        };
+        baseSeed = q.seed;
+        tickCount = q.tick;
+        _shuffledLap = Math.floor(tickCount / total);
+        _shuffledIndices = lap;
+        _deckLap = q.deck;
+        _recent = cards(q.recent);
+        _stream = cards(q.cards);
+        return true;
+    }
+    // Where an image is in line in a sorted order, or, if it's gone, the
+    // one before it.
+    function _placeInLine(key) {
+        _sortKeys[key.url] = _sortKeys[key.url] || key;
+        var before = singleImages.filter(function (url) { return compareImages(url, key.url) <= 0; }).length;
+        return before > 0 ? before - 1 : singleImages.length - 1;
     }
 
     // The time of the last command from next.sh that was carried out. The
@@ -1465,12 +1731,26 @@ QtObject {
     // QtObject has no default property to hold a bare child element, so
     // the Timer must be assigned to an explicit property instead.
     property Timer _timer: Timer {
-        interval: Math.max(1, root.slideInterval) * 1000
+        interval: Math.max(1, root._timeLeft || root.slideInterval) * 1000
         running: root.slideInterval > 0
                  && (root.spanImages.length + root.singleImages.length) > 0
         repeat: true
-        onTriggered: root.advance()
+        onTriggered: {
+            root.advance();
+            root._restartTimer();
+        }
     }
+    // The images on show now get a whole interval.
+    function _restartTimer() {
+        _timeLeft = 0;
+        _shownAt = Date.now();
+        if (_timer.running) {
+            _timer.restart();
+        }
+        Qt.callLater(_save);
+    }
+    property real _shownAt: 0        // when their time began, ms since the epoch
+    property real _timeLeft: 0       // s, for images shown before a restart; 0: a whole interval
 
     // The timer above stops while there are no images, and folders are
     // only scanned on a tick, so with empty lists nothing would ever look
