@@ -2,7 +2,8 @@
     Which files are images and how the sorted orders arrange them, shared
     by the slideshow (main.qml, SpanState.qml) and the settings page's
     thumbnail grid (FolderImages.qml), so the grid lists the files the
-    slideshow shows, in the slideshow's order.
+    slideshow shows, in the slideshow's order. And how to name a folder to
+    FolderListModel.
 */
 .pragma library
 
@@ -10,6 +11,22 @@
 // each extension twice: the doubled list still missed mixed-case spellings
 // like ".JpEg" that come out of some cameras and editors.
 var nameFilters = ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp"];
+
+// A folder's URL with its path encoded twice, for FolderListModel, which
+// decodes it twice (see FolderModel.qml). "" when that makes no difference,
+// and for a URL that isn't a local file.
+function encodedTwice(url) {
+    var local = /^file:\/\/(\/[^]*)$/.exec(url);
+    try {
+        var path = local ? decodeURIComponent(local[1]) : "";
+        if (!/[#?%]/.test(path)) {
+            return "";
+        }
+        return "file://" + encodeURI(encodeURI(path).replace(/#/g, "%23").replace(/\?/g, "%3F"));
+    } catch (e) {
+        return "";
+    }
+}
 
 // Sort comparator for SlideshowOrder 1 = A to Z, 2 = Z to A, 3 = date
 // modified (newest first), 4 = date modified (oldest first). a and b are

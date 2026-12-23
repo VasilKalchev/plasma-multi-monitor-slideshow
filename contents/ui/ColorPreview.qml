@@ -14,7 +14,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Window
-import Qt.labs.folderlistmodel
 import org.kde.kirigami as Kirigami
 import "colors.js" as Colors
 import "images.js" as Images
@@ -84,15 +83,10 @@ Window {
     Instantiator {
         id: folderModels
         model: root.active ? root.folders : []
-        delegate: FolderListModel {
+        delegate: FolderModel {
             required property string modelData
-            readonly property url wanted: modelData
-            folder: modelData
-            showDirs: false
-            sortField: FolderListModel.Unsorted
-            showFiles: true
-            caseSensitive: false
-            nameFilters: Images.nameFilters
+            wanted: modelData
+            onSettledChanged: collect.restart()
             onStatusChanged: collect.restart()
             onCountChanged: collect.restart()
         }
@@ -110,9 +104,7 @@ Window {
         const urls = [];
         for (let m = 0; m < folderModels.count; m++) {
             const model = folderModels.objectAt(m);
-            // A model whose folder isn't the one asked for lists another
-            // folder.
-            if (!model || String(model.folder) !== String(model.wanted)) {
+            if (!model || !model.settled || model.missing) {
                 continue;
             }
             for (let i = 0; i < model.count; i++) {

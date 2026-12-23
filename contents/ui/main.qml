@@ -22,7 +22,6 @@
 import QtQuick
 import QtQuick.Window
 import QtQml.Models
-import Qt.labs.folderlistmodel
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import "colors.js" as Colors
@@ -541,15 +540,15 @@ WallpaperItem {
     }
 
     // -- folder scanning: flat, one level deep --
-    // One FolderListModel per folder, created by the Instantiator below with
-    // its `folder` bound at construction, and torn down once every folder
+    // One FolderModel (a FolderListModel) per folder, created by the
+    // Instantiator below for that folder, and torn down once every folder
     // has reported. FolderListModel is built to be configured declaratively
     // once: a single shared model driven imperatively (reassigning `folder`
     // in a loop) races its own initial scan of the default folder, which
     // delivers a Ready carrying the previous folder's rows and throws every
-    // later Ready off by one. With the folder fixed at construction there is
-    // no earlier scan to race, each model reports exactly the folder it
-    // owns, and results are kept per job rather than by arrival order.
+    // later Ready off by one. With a model per folder, each reports exactly
+    // the folder it owns, and results are kept per job rather than by
+    // arrival order.
     // Scanning also runs concurrently, one model (and thread) per folder,
     // only while a scan is in flight.
     property var _scanJobs: []        // [{ kind: "span" | "single", folder: url, gen: int }]
@@ -561,33 +560,15 @@ WallpaperItem {
 
     Instantiator {
         model: root._scanJobs
-        delegate: FolderListModel {
+        delegate: FolderModel {
             required property var modelData
             required property int index
-            property bool reported: false
-            // What was asked for. A folder that doesn't exist (an unplugged
-            // drive, an unmounted share) makes FolderListModel switch to
-            // the process's working directory - the home folder - when it
-            // is created, so `folder` no longer matches and its rows are
-            // ignored.
-            readonly property url wanted: modelData.folder
 
-            folder: modelData.folder
-            showDirs: false
-            // SpanState sorts the lists itself.
-            sortField: FolderListModel.Unsorted
-            showFiles: true
-            caseSensitive: false
-            nameFilters: Images.nameFilters
-
-            function report() {
-                if (reported || status !== FolderListModel.Ready) {
-                    return;
-                }
-                reported = true;
-                SpanState.logFolder(String(wanted), String(folder) !== String(wanted));
+            wanted: modelData.folder
+            onSettledChanged: {
+                SpanState.logFolder(String(wanted), missing);
                 var files = [];
-                for (var i = 0; String(folder) === String(wanted) && i < count; i++) {
+                for (var i = 0; !missing && i < count; i++) {
                     var modified = get(i, "fileModified");
                     files.push({
                         url: get(i, "fileUrl").toString(),
@@ -597,8 +578,6 @@ WallpaperItem {
                 }
                 root._scanReport(modelData.gen, index, files);
             }
-            onStatusChanged: report()
-            Component.onCompleted: report()
         }
     }
 

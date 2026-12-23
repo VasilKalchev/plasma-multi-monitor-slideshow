@@ -157,7 +157,8 @@ Kirigami and checking lessons that aren't about this plugin.
   passes `td`, a property on the root of each file that holds
   `"plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"`. A
   new file that translates needs its own.
-- **FolderListModel** must get its `folder` at construction (an
+- **FolderListModel** is only used through `FolderModel.qml` for folders
+  of images. It must get its `folder` at construction (an
   `Instantiator` with the folder as its model) and never be reassigned. A
   new model starts scanning its default folder at once; reassigning
   `folder` before that finishes delivers a `Ready` carrying the old
@@ -166,7 +167,12 @@ Kirigami and checking lessons that aren't about this plugin.
   URL that isn't a local file) makes the model switch to the process's
   working directory when it is created: plasmashell's is the home
   folder. So every model keeps the folder it was asked for (`wanted`),
-  and rows from a model whose `folder` differs from it are ignored.
+  and one whose `folder` differs from it is `missing`. It also decodes the
+  path twice (Qt 6.12 still does), so `#`, `?` and `%41` in a folder's name
+  gave another folder's images or none, with no `Ready` and a scan that
+  never ended. Such a path goes in encoded twice, after the model has
+  listed the root folder: `FolderModel.qml` says why. Four slashes
+  (`file:////…`) look like a shorter way, but only work since Qt 6.11.
 - **Scan claims** (`SpanState.claimScan()`): one screen scans per config
   and tick. A claim that hasn't finished within 30 s is taken over,
   because Plasma destroys and rebuilds wallpaper items when displays

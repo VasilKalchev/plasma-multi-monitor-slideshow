@@ -16,6 +16,7 @@ together. [cropping.md](cropping.md) covers the placement math in detail.
 | `contents/ui/ImageLayer.qml` | One of the two crossfading image layers on a screen. |
 | `contents/ui/desk.js` | The desk that spanned images are laid out on (see below), used by `main.qml` and `config.qml`. |
 | `contents/ui/images.js` | Which files count as images and how the sorted orders compare them, used by the slideshow and by the settings page's thumbnail grid. |
+| `contents/ui/FolderModel.qml` | The images of one folder, used by the scan, the thumbnail grid and the Similar Colors Preview. |
 | `contents/ui/config.qml` | The settings page. |
 | `contents/ui/FolderListSection.qml` | One folder list on the settings page. |
 | `contents/ui/FolderImages.qml` | The thumbnail grid on the settings page. |
@@ -100,8 +101,9 @@ Random order it takes the current slot of the new shuffle, in the sorted
 orders the lap goes on after the last image shown. An individual image
 that was deleted is replaced on its monitor alone.
 Only one screen scans; the others read the result from `SpanState`. Each
-folder gets its own `FolderListModel` (Qt's folder listing), created for
-that one folder; they are all removed once every folder has reported.
+folder gets its own `FolderModel` (Qt's folder listing, with ways around
+two of its bugs), created for that one folder; they are all removed once
+every folder has reported.
 Folders are read one level deep, and unticked folders are skipped.
 
 ## Showing an image

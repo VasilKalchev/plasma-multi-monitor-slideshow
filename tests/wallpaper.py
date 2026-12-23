@@ -79,6 +79,7 @@ class Desktop:
         self.monitors = {}
         self.components = []
         self.stamp = 1000
+        self.deleted = []  # pictures and folders that warnings may be about
 
     def plug(self, i, **values):
         """Puts the wallpaper on monitor i."""
@@ -183,17 +184,29 @@ class Desktop:
     def colors(self):
         return [self.color(i) for i in self.monitors]
 
+    def url(self, name):
+        """The URL of work/<name>, as the folder dialog gives it."""
+        from PySide6.QtCore import QUrl
+        return QUrl.fromLocalFile(os.path.join(self.work, name)).toString(QUrl.ComponentFormattingOption.FullyEncoded)
+
     def folder(self, name):
-        path = os.path.join(self.work, name)
-        os.makedirs(path, exist_ok=True)
-        return "file://" + path
+        os.makedirs(os.path.join(self.work, name), exist_ok=True)
+        return self.url(name)
 
     def picture(self, name, color, size="320x180", *args):
         """Makes work/<name>, and returns its URL."""
         path = os.path.join(self.work, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        subprocess.run(["magick", "-size", size, "xc:" + color, *args, path], check=True)
-        return "file://" + path
+        # magick reads more into a name like "100%d?.png".
+        made = os.path.join(self.work, "made" + os.path.splitext(name)[1])
+        subprocess.run(["magick", "-size", size, "xc:" + color, *args, made], check=True)
+        os.replace(made, path)
+        return self.url(name)
+
+    def images(self):
+        """The individual images the slideshow has found, as names in work/."""
+        from PySide6.QtCore import QUrl
+        return sorted(os.path.relpath(QUrl(u).toLocalFile(), self.work) for u in self.js("SpanState.singleImages"))
 
 
 def on_its_side(path):
@@ -223,6 +236,49 @@ def a_picture_on_each_monitor_then_one_across_both(d):
     equal([d.js("loading", i) for i in d.monitors], [False, False])
     d.next()
     equal(d.colors(), [BLUE, "#ffffff"])
+
+
+@test()
+def folders_named_with_characters_of_a_url(d):
+    # What FolderListModel lists instead of them: what's before the #, and
+    # the folder around "#best".
+    d.picture("pics/C/other.png", GREEN)
+    d.picture("pics/around.png", GREEN)
+    names = ["#best", "100%41", "C# art", "plain", "what?"]
+    for name in names:
+        d.picture("pics/%s/50%%25 #1?.png" % name, RED)
+    d.start(SinglePaths=[d.folder("pics/" + name) for name in names])
+    equal(d.images(), ["pics/%s/50%%25 #1?.png" % name for name in names])
+    equal(d.colors(), [RED, RED])
+
+
+@test()
+def folders_that_are_missing(d):
+    # FolderListModel lists the working directory instead of them, which is
+    # the home folder in Plasma.
+    d.picture("home/private.png", GREEN)
+    os.chdir(os.path.join(d.work, "home"))
+    d.picture("one/a.png", RED)
+    d.deleted += ["gone"]
+    started = time.monotonic()
+    d.start(SinglePaths=[d.url("gone"), d.folder("one"), d.url("gone #2")])
+    assert time.monotonic() - started < 4, "they held up the others"
+    equal(d.images(), ["one/a.png"])
+    equal(d.colors(), [RED, RED])
+    d.picture("gone #2/b.png", RED)
+    d.next()
+    equal(d.images(), ["gone #2/b.png", "one/a.png"])
+
+
+@test(ONE)
+def a_folder_that_never_answers(d):
+    # One whose name FolderModel doesn't see through.
+    d.picture("one/a.png", RED)
+    d.folder("C#")
+    os.chdir(d.work)
+    d.deleted += ["C%23"]
+    d.start(SinglePaths=[d.folder("one"), "file:C%23"])
+    equal(d.colors(), [RED])
 
 
 @test()
@@ -470,6 +526,7 @@ def child(name, work):
     code = 0
     try:
         f(d)
+        problems = [p for p in problems if not any(name in p for name in d.deleted)]
         assert not problems, "warnings: " + "; ".join(problems)
     except Exception:
         traceback.print_exc()
