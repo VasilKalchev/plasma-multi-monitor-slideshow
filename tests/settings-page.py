@@ -309,6 +309,60 @@ def two_dialogs_open_at_once(d):
     equal(d.folders(), [["two"], ["two"]])
 
 
+# -- what is typed --
+
+@test()
+def times_typed_in_change_every(d):
+    two_monitors_one_with_the_wallpaper(d)
+    page = d.dialog(0, wait=False)
+    # A plain number is minutes, whatever the list completes it to.
+    wanted = {"1": 60, "2": 120, "3": 180, "4": 240, "6": 360, "12": 720, "15": 900, "24": 1440, "45": 2700,
+              "15 s": 15, "2h": 7200, "1h 30m": 5400, "ne": 0}
+    for end in "\t\n":
+        for text, seconds in wanted.items():
+            page.js("cfg_SlideInterval = 77")
+            page.click("intervalCombo.contentItem")
+            page.select_all()
+            page.type(text + end)
+            d.wait(0.02)
+            equal(page.js("cfg_SlideInterval"), seconds, "%r and %r" % (text, end))
+            equal(page.js("intervalCombo.editText"), page.js("intervalText(%d)" % seconds))
+            equal(page.js("intervalCombo.currentIndex"), page.js("intervalPresets.indexOf(%d)" % seconds))
+    # Something else than a time changes nothing.
+    page.click("intervalCombo.contentItem")
+    page.select_all()
+    page.type("soon\n")
+    equal([page.js("cfg_SlideInterval"), page.js("intervalCombo.editText")], [0, "Never"])
+
+
+@test()
+def a_time_picked_from_the_list(d):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    two_monitors_one_with_the_wallpaper(d)
+    page = d.dialog(0, wait=False)
+    # After typing something, too.
+    for typed in ("", "15"):
+        page.js("cfg_SlideInterval = 900")
+        page.click("intervalCombo.contentItem")
+        page.select_all()
+        page.type(typed)
+        page.js("intervalCombo.popup.open()")
+        d.wait(0.3)
+        page.js("intervalCombo.incrementCurrentIndex()")
+        picked = page.js("intervalCombo.highlightedIndex")
+        QTest.keyClick(page.window, Qt.Key.Key_Return)
+        d.wait(0.3)
+        equal(page.js("cfg_SlideInterval"), page.js("intervalPresets[%d]" % picked), "after typing %r" % typed)
+
+
+SIZE_BUTTON = """(function find(i) {
+    if (i.toString().startsWith("SizeButton") && i.visible && i.index === %d) return i;
+    for (let k = 0; k < i.children.length; k++) { const f = find(i.children[k]); if (f) return f; }
+    return null;
+})(root)"""
+
+
 # -- the images --
 
 @test()

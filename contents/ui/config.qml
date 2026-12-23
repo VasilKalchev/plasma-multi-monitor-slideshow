@@ -961,18 +961,41 @@ ColumnLayout {
                         }).concat([{ value: -1, text: i18nd(td, "Custom…") }])
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 9
 
+                        // What was typed. The ComboBox completes it to an entry of
+                        // the list, with the added part selected, so "15", which is
+                        // minutes, reads "15 s". Once nothing is selected, the
+                        // completion was accepted, and it counts.
+                        property string typed: ""
+                        // `typed` when the field was left, or at Return, which
+                        // drops the selection too.
+                        property string entered: ""
+
                         // Shows cfg_SlideInterval: its preset, or its own text.
                         function show() {
+                            typed = entered = "";
                             currentIndex = indexOfValue(root.cfg_SlideInterval);
                             editText = root.intervalText(root.cfg_SlideInterval);
                         }
                         function commit() {
-                            var s = root.parseInterval(editText);
+                            var s = root.parseInterval(entered);
+                            if (s < 0) {
+                                s = root.parseInterval(editText);
+                            }
                             if (s >= 0 && s !== root.cfg_SlideInterval) {
                                 root.cfg_SlideInterval = s;
                                 root.stamp();
                             }
                             show();
+                        }
+                        function finish() {
+                            entered = entered || typed;
+                            // After the ComboBox's own handling of the text.
+                            Qt.callLater(commit);
+                        }
+                        function acceptCompletion() {
+                            if (contentItem.activeFocus && contentItem.selectedText === "" && typed !== "") {
+                                typed = contentItem.text;
+                            }
                         }
                         // Custom…: the current time, selected, so typing replaces it.
                         function beginCustom() {
@@ -986,6 +1009,12 @@ ColumnLayout {
                             function onCfg_SlideIntervalChanged() { intervalCombo.show(); }
                         }
                         onActivated: (index) => {
+                            // Not picked: the field was left with a typed text,
+                            // completed to this entry.
+                            if (typed !== "" && !popup.visible && !contentItem.activeFocus) {
+                                finish();
+                                return;
+                            }
                             if (index >= root.intervalPresets.length) {
                                 Qt.callLater(beginCustom);
                                 return;
@@ -993,12 +1022,18 @@ ColumnLayout {
                             root.cfg_SlideInterval = root.intervalPresets[index];
                             root.stamp();
                         }
-                        // After the ComboBox's own handling of the typed text.
-                        onAccepted: Qt.callLater(commit)
+                        onAccepted: finish()
                         Connections {
                             target: intervalCombo.contentItem
                             ignoreUnknownSignals: true
-                            function onEditingFinished() { Qt.callLater(intervalCombo.commit); }
+                            function onEditingFinished() { intervalCombo.finish(); }
+                            function onTextEdited() {
+                                const field = intervalCombo.contentItem;
+                                intervalCombo.typed = field.selectionEnd === field.length
+                                    ? field.text.slice(0, field.selectionStart) : field.text;
+                            }
+                            // Later: typing on replaces the selection by the next one.
+                            function onSelectedTextChanged() { Qt.callLater(intervalCombo.acceptCompletion); }
                         }
 
                         QQC2.ToolTip.visible: hovered && !popup.visible
