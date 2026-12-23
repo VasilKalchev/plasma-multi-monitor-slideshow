@@ -1240,8 +1240,11 @@ ColumnLayout {
 
                     component SizeButton: QQC2.ToolButton {
                         id: sizeButton
-                        required property var modelData
                         required property int index
+                        // Not the Repeater's model: that would make new buttons at
+                        // every correction, and the popup would close with its own.
+                        readonly property var modelData: root.monitors[index]
+                            || { key: "", name: "", connector: "", x: 0, w: 0, inches: 0, reported: 0, corrected: false }
                         property int side: 1
                         readonly property var place: monitorsColumn.sizePlaces[index] || { side: 1, row: 0 }
                         visible: place.side === side && settingsGrid.advanced
@@ -1271,7 +1274,7 @@ ColumnLayout {
                         implicitHeight: monitorsColumn.sizeRows(-1) * sizeMetrics.implicitHeight
 
                         Repeater {
-                            model: root.monitors
+                            model: root.monitors.length
                             SizeButton {
                                 side: -1
                             }
@@ -1379,7 +1382,7 @@ ColumnLayout {
                         implicitHeight: monitorsColumn.sizeRows(1) * sizeMetrics.implicitHeight
 
                         Repeater {
-                            model: root.monitors
+                            model: root.monitors.length
                             SizeButton {}
                         }
 
@@ -1391,6 +1394,13 @@ ColumnLayout {
                             // Kept inside the dialog, as the style's menus are: a
                             // popup near its right edge is cut off otherwise.
                             margins: 0
+                            focus: true
+                            onAboutToShow: sizeField.show()
+                            onOpened: {
+                                sizeField.forceActiveFocus();
+                                sizeField.selectAll();
+                            }
+                            onAboutToHide: sizeField.save()
 
                             contentItem: ColumnLayout {
                                 spacing: Kirigami.Units.smallSpacing
@@ -1404,29 +1414,44 @@ ColumnLayout {
                                 RowLayout {
                                     spacing: Kirigami.Units.smallSpacing
 
-                                    // In tenths of an inch. 0 is a monitor that
-                                    // reports no size and has no correction: it
-                                    // reads "unknown", not the smallest size.
-                                    // Entering 0 drops a correction; anything
-                                    // else is at least 5″.
-                                    QQC2.SpinBox {
-                                        from: 0
-                                        to: 1500
-                                        editable: true
-                                        value: sizePopup.monitor ? Math.round(sizePopup.monitor.inches * 10) : 0
-                                        textFromValue: (value, locale) => root.inchesText(value / 10)
-                                        valueFromText: (text, locale) => Math.round(parseFloat(text.replace(",", ".")) * 10) || 0
+                                    // Not a SpinBox: KDE's takes over what is typed,
+                                    // and rewrites it, at every key, but the "2" of
+                                    // "27" isn't a size. A monitor that reports none
+                                    // and has no correction reads "unknown". Entering
+                                    // 0 drops a correction; anything else is 5″ to
+                                    // 150″.
+                                    QQC2.TextField {
+                                        id: sizeField
+                                        Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+                                        inputMethodHints: Qt.ImhFormattedNumbersOnly
                                         validator: RegularExpressionValidator {
                                             regularExpression: /\d{0,3}([.,]\d?)?\s*[″"]?/
                                         }
-                                        onValueModified: root.setMonitorSize(sizePopup.monitor, value > 0 ? Math.max(50, value) / 10 : 0)
+                                        function show() {
+                                            text = sizePopup.monitor ? root.inchesText(sizePopup.monitor.inches) : "";
+                                        }
+                                        // On Return, and when the field or the popup is
+                                        // left. An empty field changes nothing.
+                                        function save() {
+                                            const monitor = sizePopup.monitor;
+                                            const size = Math.min(150, parseFloat(text.replace(",", ".")) || 0);
+                                            if (monitor && text !== "" && size.toFixed(1) !== monitor.inches.toFixed(1)) {
+                                                root.setMonitorSize(monitor, size > 0 ? Math.max(5, size) : 0);
+                                            }
+                                            show();
+                                        }
+                                        onEditingFinished: save()
                                     }
 
                                     QQC2.ToolButton {
+                                        id: sizeReset
                                         icon.name: "edit-undo"
                                         opacity: sizePopup.monitor && sizePopup.monitor.corrected ? 1 : 0
                                         enabled: !!sizePopup.monitor && sizePopup.monitor.corrected
-                                        onClicked: root.setMonitorSize(sizePopup.monitor, 0)
+                                        onClicked: {
+                                            root.setMonitorSize(sizePopup.monitor, 0);
+                                            sizeField.show();
+                                        }
 
                                         QQC2.ToolTip.visible: hovered
                                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay

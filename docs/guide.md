@@ -185,7 +185,7 @@ size under the monitor in **Monitors** and enter its real diagonal. A
 corrected size is shown in italics, and the arrow next to it goes back to
 the reported one.
 
-![The size popup open under a monitor in the settings: a sentence about the monitor's reported diagonal and a spin box with the size in inches](images/monitor-size.png)
+![The size popup open under a monitor in the settings: a sentence about the monitor's reported diagonal and a field with the size in inches](images/monitor-size.png)
 
 ### Checking the alignment
 

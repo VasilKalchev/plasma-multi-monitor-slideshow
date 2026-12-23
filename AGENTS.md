@@ -191,8 +191,10 @@ Kirigami and checking lessons that aren't about this plugin.
   use**: a monitor that is only now getting the wallpaper has none, or old
   ones. `takeSettings()` puts that right; anything that stamps before it
   has run, other than `stamp()`, erases every monitor's folders.
-- **An editable ComboBox** completes what is typed ("15" reads "15 s"):
-  keep track of what was typed, as `intervalCombo` does.
+- **KDE's SpinBox** takes over and rewrites the text at every key typed,
+  and an editable **ComboBox** completes it ("15" reads "15 s"). For typed
+  values use a `TextField`, or keep track of what was typed as
+  `intervalCombo` does.
 - **`property var` arrays** don't reliably notify on in-place mutation
   (`.push()`, `.shift()`, index assignment). Always assign a new array
   (`.slice()` and modify the copy).

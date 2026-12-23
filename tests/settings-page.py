@@ -363,6 +363,46 @@ SIZE_BUTTON = """(function find(i) {
 })(root)"""
 
 
+@test()
+def a_monitor_size_that_is_typed(d):
+    two_monitors_one_with_the_wallpaper(d, ShowAdvancedSettings=True)
+    page = d.dialog(0, wait=False)
+    ends = [("\n", "27", 27), ("\t", "31,5", 31.5), ("", "24.5\"", 24.5), ("\n", "2", 5), ("\n", "999", 150)]
+    for end, text, size in ends:
+        page.click(SIZE_BUTTON % 1)
+        d.until(lambda: page.js("sizePopup.opened"), "the popup")
+        d.wait(0.05)
+        # What's there is selected.
+        before = page.js("cfg_MonitorSizes.join()")
+        page.type(text)
+        equal([page.js("sizePopup.opened"), page.js("sizeField.text"), page.js("cfg_MonitorSizes.join()")],
+              [True, text, before], "typing")
+        page.type(end)
+        if end:
+            equal([page.js("sizePopup.opened"), page.js("sizeField.text")], [True, "%.1f″" % size])
+        page.js("sizePopup.close()")
+        d.until(lambda: not page.js("sizePopup.visible"), "the popup to close")
+        equal(page.js("cfg_MonitorSizes.join()"), "DP-2=%.1f" % size, "typed %r" % text)
+    # The other monitor's own size is there. Leaving it, or an empty field,
+    # changes nothing.
+    stamp = page.js("cfg_ConfigStamp")
+    page.click(SIZE_BUTTON % 0)
+    d.until(lambda: page.js("sizePopup.opened"), "the popup")
+    equal(page.js("sizeField.text"), page.js("inchesText(monitors[0].reported)"))
+    page.js("sizeField.clear()")
+    page.js("sizePopup.close()")
+    d.until(lambda: not page.js("sizePopup.visible"), "the popup to close")
+    equal([page.js("cfg_ConfigStamp"), page.js("cfg_MonitorSizes.join()")], [stamp, "DP-2=150.0"])
+    # Back to the reported size.
+    page.click(SIZE_BUTTON % 1)
+    d.until(lambda: page.js("sizePopup.opened"), "the popup")
+    page.click("sizeReset")
+    equal([page.js("sizePopup.opened"), page.js("cfg_MonitorSizes.join()")], [True, ""])
+    equal(page.js("sizeField.text"), page.js("inchesText(monitors[1].reported)"))
+    if os.environ.get("MMS_GRAB"):
+        page.window.grabWindow().save(os.environ["MMS_GRAB"])
+
+
 # -- the images --
 
 @test()
