@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.2 (2026-12-23)
+
+### Fixed
+
+- Setting the wallpaper type on another monitor and changing something in
+  its settings before OK no longer empties the folders and resets the
+  settings on every monitor. That monitor gets the others' settings.
+- Folders with `#`, `?` or `%` in their name work. A single one could leave
+  every monitor black after Plasma starts, whatever the other folders held.
+- **Change every**: a typed `15` is 15 minutes, not 15 seconds, and `3`
+  isn't 30 minutes.
+- A monitor's size can be typed. The first digit was saved as 5 inches and
+  closed the popup.
+
 ## 1.2.1 (2026-12-22)
 
 ### Fixed
