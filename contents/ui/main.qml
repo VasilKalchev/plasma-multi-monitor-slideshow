@@ -35,6 +35,9 @@ WallpaperItem {
     readonly property string td: "plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"
 
     readonly property var cfg: root.configuration
+    // How the images are drawn: the desktop's settings while the lock screen
+    // shows its slideshow (SpanState.following).
+    readonly property var look: SpanState.following ? SpanState.look : cfg
 
     // SpanFit: where a panorama (a spanned image that isn't full-width, see
     // computeGeomFor()) is centered: 0 = on the box around all monitors,
@@ -48,9 +51,9 @@ WallpaperItem {
     // Recompute both layers right away when any of them changes, in case
     // the config change does reach this instance (otherwise it applies on
     // the next tick, like the folder lists).
-    readonly property int spanFit: cfg.SpanFit === 1 ? 1 : 0
-    readonly property bool matchPhysicalSize: cfg.MatchPhysicalSize !== false
-    readonly property var monitorSizes: Desk.parseSizes(cfg.MonitorSizes)
+    readonly property int spanFit: look.SpanFit === 1 ? 1 : 0
+    readonly property bool matchPhysicalSize: look.MatchPhysicalSize !== false
+    readonly property var monitorSizes: Desk.parseSizes(look.MonitorSizes)
     onSpanFitChanged: refreshGeometry()
     onMatchPhysicalSizeChanged: refreshGeometry()
     onMonitorSizesChanged: refreshGeometry()
@@ -61,10 +64,10 @@ WallpaperItem {
     // leaves the monitor free. The layers are bound to these, so a change
     // needs no refresh.
     readonly property int singleFillMode: [Image.PreserveAspectCrop, Image.Stretch, Image.PreserveAspectFit,
-                                           Image.Pad, Image.Tile].indexOf(cfg.SingleFillMode) !== -1
-                                          ? cfg.SingleFillMode : Image.PreserveAspectCrop
-    readonly property bool singleBlur: cfg.SingleBlur !== false
-    readonly property color singleColor: cfg.SingleColor !== undefined ? cfg.SingleColor : "black"
+                                           Image.Pad, Image.Tile].indexOf(look.SingleFillMode) !== -1
+                                          ? look.SingleFillMode : Image.PreserveAspectCrop
+    readonly property bool singleBlur: look.SingleBlur !== false
+    readonly property color singleColor: look.SingleColor !== undefined ? look.SingleColor : "black"
 
     readonly property bool isSpanTurn: SpanState.isSpanTurn
     property string currentSource: isSpanTurn ? SpanState.currentSpanImage : computeMySingleSource()
@@ -128,8 +131,10 @@ WallpaperItem {
 
     function loadSource(src, isSpan) {
         // First-ever load: straight onto the front layer, no fade -
-        // there's nothing on screen yet to fade from.
-        var layer = front.picture === "" ? front : back;
+        // there's nothing on screen yet to fade from. Also in place of a
+        // first load that isn't done: on the lock screen a monitor can have
+        // another one's name for a moment.
+        var layer = front.picture === "" || pending === front ? front : back;
         pending = layer;
         if (layer === back && front.fadingIn) {
             // The picture under it is let go now.
@@ -182,6 +187,7 @@ WallpaperItem {
             pending = null;
             console.warn(SpanState.logPrefix + root.myScreenName + " can't load " + layer.picture);
             tellAccentColor();
+            SpanState.cantLoad(layer.picture);
         } else if (layer.status === Image.Ready && layer.placed && layer.backdropReady) {
             pending = null;
             if (layer !== front) {
@@ -263,7 +269,7 @@ WallpaperItem {
     // into itself; just drop another picture that may still be loading,
     // which would otherwise replace it when ready.
     function showCurrent() {
-        if (SpanState.picking) {
+        if (SpanState.picking || !hasSize) {
             return;
         }
         if (currentSource === "") {
@@ -285,6 +291,12 @@ WallpaperItem {
         }
         loadSource(currentSource, isSpanTurn);
     }
+
+    // The lock screen knows its first images before Plasma has sized the
+    // wallpaper: loaded then, they were placed on a monitor of no size, and
+    // stayed black until the next refreshGeometry().
+    readonly property bool hasSize: root.width > 0 && root.height > 0
+    onHasSizeChanged: showCurrent()
 
     // Without a folder in the settings the last picture fades out. It stays
     // when the folders are there but have no images: a drive that isn't
@@ -325,6 +337,9 @@ WallpaperItem {
     // list: each turn every screen, left to right, takes the next image
     // after SpanState.singleStart (see SpanState.buildTurns()).
     function computeMySingleSource() {
+        if (SpanState.following) {
+            return SpanState.followedSingle(root.myScreenName);
+        }
         var images = SpanState.singleImages;
         if (images.length === 0) {
             return "";
@@ -647,6 +662,9 @@ WallpaperItem {
     // retry, see SpanState._emptyRetry) would never let a slow folder
     // finish.
     function rescan() {
+        if (SpanState.following) {
+            return;
+        }
         var config = _configSignature();
         if (_scanPending > 0 && _scanConfig === config) {
             return;
@@ -710,6 +728,16 @@ WallpaperItem {
         SpanState.logDesk(desk);
         layerA.geom = computeGeomFor(layerA.span, layerA.probeSize, desk);
         layerB.geom = computeGeomFor(layerB.span, layerB.probeSize, desk);
+    }
+
+    // The lock screen no longer shows the desktop's slideshow.
+    Connections {
+        target: SpanState
+        function onFollowingChanged() {
+            if (!SpanState.following) {
+                Qt.callLater(function () { if (root) { root.rescan(); } });
+            }
+        }
     }
 
     // -- one set of settings for every screen --

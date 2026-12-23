@@ -244,7 +244,11 @@ Kirigami and checking lessons that aren't about this plugin.
   decides which images come next has to be saved and restored
   (`_savedSequence()`, `_resumeSequence()`), and if the old files don't
   fit any more, `stateVersion` goes up. Don't save when a screen leaves:
-  they all do when Plasma quits.
+  they all do when Plasma quits. The lock screen reads the same file, so
+  a setting that changes how images are drawn goes into `_savedLook()`,
+  and `main.qml` reads it from `look`, not `cfg`.
+- **`StateFile.qml` is a `Settings`**, which saves every property it has:
+  give it none.
 - **The settings dialog has its own QML engine**, so `config.qml` sees
   a separate `SpanState` (a different `baseSeed`), not the wallpapers'
   one. What the page needs to know about the running wallpapers it asks
@@ -371,7 +375,8 @@ every push to `main` and every pull request. Run them before a commit:
   with the stand-ins for Plasma's modules in `tests/stubs`. Bindings,
   scans, loading and crossfading all run; the pictures are solid colors,
   so a grab says what a monitor shows. `Restarts` starts Plasma's desktop
-  again, with the saved state in the test's folder. `d.js(code, i)` evaluates code
+  again, with the saved state in the test's folder; with another
+  application name the same `main.qml` is the lock screen's. `d.js(code, i)` evaluates code
   inside monitor `i`'s `main.qml`, its ids included. Needs the same
   PySide6 as the settings layout; CI runs it on Fedora.
 - **Settings page**: `tests/settings-page.py`, a few seconds per test. It
@@ -465,6 +470,12 @@ None of this needs clicking or a screenshot of the screen.
   Plasma's rows above the page, are `DIALOG_FRAME` and `PLASMA_ROWS`, as
   measured in Plasma 6.8. Settings can be set freely there: nothing is
   saved.
+- **Lock screen**: `/usr/libexec/kscreenlocker_greet --testing` (on some
+  systems in `/usr/lib`) is the real one, without locking. Run it in a
+  Plasma of its own (above), next to a `plasmashell` there, with
+  `XDG_STATE_HOME` in the scratch folder too and in
+  `kscreenlockerrc` `[Greeter]` / `WallpaperPlugin=<id>`. Its lines go to
+  stderr with `QT_FORCE_STDERR_LOGGING=1`. A real lock needs the user.
 - **Settings page**: `timeout 10 kcmshell6 kcm_wallpaper 2>err.log` loads
   the installed `config.qml` in its own process; its messages are on
   stderr. A missing folder is listed as that process's working

@@ -13,6 +13,7 @@ together. [cropping.md](cropping.md) covers the placement math in detail.
 | `contents/ui/main.qml` | The wallpaper on one screen: scanning folders, placing and showing images, the right-click menu. |
 | `contents/ui/SpanState.qml` | State shared by every screen: the image lists, the timer and the current turn. |
 | `contents/ui/qmldir` | Registers `SpanState` as a singleton, which is what makes it one object for every screen. |
+| `contents/ui/StateFile.qml` | The file with the slideshow's place, for restarts and the lock screen. |
 | `contents/ui/ImageLayer.qml` | One of the two crossfading image layers on a screen. |
 | `contents/ui/desk.js` | The desk that spanned images are laid out on (see below), used by `main.qml` and `config.qml`. |
 | `contents/ui/images.js` | Which files count as images and how the sorted orders compare them, used by the slideshow and by the settings page's thumbnail grid. |
@@ -225,8 +226,32 @@ them. Until then, and while there are no images, nothing is saved: a drive
 that is mounted late doesn't lose the place. A file that can't be read
 gives a new slideshow.
 
-Only plasmashell does this (`Qt.application.name`); System Settings and
-the lock screen load the same code.
+Only plasmashell writes the file (`Qt.application.name`).
+
+## The lock screen
+
+The lock screen (`kscreenlocker_greet`) is a process of its own, with its
+own `SpanState`. While the desktop uses the plugin, it shows what the
+state file says (`following`): the images, and the desktop's settings for
+drawing them (`look` in the file and in `main.qml`). It has no lists,
+scans nothing and runs no timer.
+
+It hears of a change from a `FolderListModel` on the file's folder, which
+reports it within a few ms of the desktop's write, without polling.
+`_follow()` reads the file then, and does nothing if its text is the same.
+
+The file also says whether the desktop still uses the plugin (`used`).
+When the last wallpaper goes, `SpanState` lives on and marks the file from
+`Qt.callLater()`. When Plasma quits the wallpapers go too, but the event
+loop has ended by then, so the mark stays and the lock screen goes on
+following a desktop that is only restarting. A wallpaper type changed
+while Plasma isn't running goes unnoticed.
+
+Without a file, with one that isn't in use, or if none of its images can be
+loaded, the lock screen runs its own slideshow from its own settings. The
+settings page in Screen Locking reads the same mark, and shows one line
+instead of the settings while they'd do nothing. It tells that it's that
+page by a property only that dialog has (`shellConfigFile`).
 
 ## One set of settings
 

@@ -11,6 +11,7 @@
 pragma Singleton
 import QtQuick
 import QtCore
+import Qt.labs.folderlistmodel
 import "colors.js" as Colors
 import "desk.js" as Desk
 import "images.js" as Images
@@ -132,8 +133,10 @@ QtObject {
         }
         _shownOn = counts;
         _unused = Object.keys(counts).length === 0;
-        // Not when one leaves: they all do when Plasma quits.
-        if (shown) {
+        // Not when one leaves and others stay. When the last one does, the
+        // desktop got another wallpaper type, or Plasma quits: then this
+        // never runs.
+        if (shown || _unused) {
             Qt.callLater(_save);
         }
     }
@@ -785,6 +788,7 @@ QtObject {
         if (sharedConfig === null || stamp > configStamp) {
             sharedConfig = values;
             configStamp = stamp;
+            Qt.callLater(_save);
         }
     }
 
@@ -859,7 +863,7 @@ QtObject {
     // the new lists changed them a second time. An individual image that
     // was deleted is replaced on its monitor alone.
     function configure(claim, spanList, singleList, interval, sortOrder, sortKeys) {
-        if (_claimSettings(claim) !== _claimSettings(scanClaim)) {
+        if (following || _claimSettings(claim) !== _claimSettings(scanClaim)) {
             return;
         }
         picking = true;
@@ -1451,8 +1455,8 @@ QtObject {
     // -- going on after a restart --
     // Plasma's desktop saves what is on show and where the sequence is,
     // each time that changes and at no other time, and goes on from there
-    // when it starts again. Other programs that load this file (System
-    // Settings, the lock screen) don't write it. JSON in a QtCore Settings
+    // when it starts again. The lock screen shows what it says (see below).
+    // Nothing else reads or writes it. JSON in a QtCore Settings
     // file: read at once, before the first images are picked, and written
     // to a temporary file that then replaces the old one, a few ms after
     // the change.
@@ -1464,12 +1468,7 @@ QtObject {
     readonly property bool _saves: Qt.application.name === "plasmashell" && StandardPaths.GenericStateLocation !== undefined
     property bool _resumed: false    // the saved state was used, or can't be
     property string _listsHash: ""   // of the lists, "" until it is needed
-    property Component _stateFile: Component {
-        Settings {
-            location: StandardPaths.writableLocation(StandardPaths.GenericStateLocation)
-                      + "/com.github.vasilkalchev.multimonitorslideshow/state.conf"
-        }
-    }
+    property Component _stateFile: Component { StateFile {} }
     property var _openState: null
     function _stateText() {
         if (_openState === null) {
@@ -1492,10 +1491,23 @@ QtObject {
     // Nothing is saved before the old state was used, nor without images: a
     // drive that isn't mounted yet doesn't lose the place.
     function _save() {
-        if (!_saves || !_resumed || _unused || _pickedTick === -1) {
+        if (!_saves) {
             return;
         }
-        var text = JSON.stringify({ version: stateVersion, time: _shownAt, show: _savedShow(), sequence: _savedSequence() });
+        if (_unused) {
+            // The lock screen isn't to follow it any more.
+            var old = _readState();
+            if (old !== null && old.used) {
+                old.used = false;
+                _writeState(JSON.stringify(old));
+            }
+            return;
+        }
+        if (!_resumed || _pickedTick === -1) {
+            return;
+        }
+        var text = JSON.stringify({ version: stateVersion, used: true, time: _shownAt, show: _savedShow(), look: _savedLook(),
+                                    sequence: _savedSequence() });
         if (text !== _stateText()) {
             _writeState(text);
         }
@@ -1509,6 +1521,18 @@ QtObject {
         var singles = {};
         Object.keys(all).sort().forEach(function (name) { singles[name] = all[name]; });
         return { singles: singles };
+    }
+    // The settings that decide how the images are drawn, for the lock
+    // screen (main.qml's `look`).
+    function _savedLook() {
+        var look = {};
+        if (sharedConfig !== null) {
+            ["SpanFit", "MatchPhysicalSize", "MonitorSizes", "SingleFillMode", "SingleBlur", "SingleColor"].forEach(function (key) {
+                var value = sharedConfig[key];
+                look[key] = key === "SingleColor" && value !== undefined ? String(value) : value;
+            });
+        }
+        return look;
     }
     // Random: the seed, the tick, which slots of the lap are spanned
     // images', and the cards, as places in singleImages. A sorted order goes
@@ -1681,6 +1705,106 @@ QtObject {
         _sortKeys[key.url] = _sortKeys[key.url] || key;
         var before = singleImages.filter(function (url) { return compareImages(url, key.url) <= 0; }).length;
         return before > 0 ? before - 1 : singleImages.length - 1;
+    }
+
+    // -- the lock screen follows the desktop --
+    // The lock screen is a process of its own. While the desktop uses the
+    // plugin, it shows what the desktop saves, as soon as that changes: no
+    // scan, no lists, no timer. Otherwise it runs its own slideshow.
+    readonly property bool _follows: Qt.application.name === "kscreenlocker_greet" && StandardPaths.GenericStateLocation !== undefined
+    property bool following: false
+    property var look: ({})          // the desktop's settings for drawing the images
+    property string _followed: ""    // the text of the file on show
+    property var _unloadable: []     // of its images
+    // Lists the file again whenever something in its folder changes; the
+    // desktop replaces the file, which can't be watched itself. Ready also
+    // comes for the temporary files next to it.
+    property Component _stateWatch: Component {
+        FolderListModel {
+            folder: StandardPaths.writableLocation(StandardPaths.GenericStateLocation)
+                    + "/com.github.vasilkalchev.multimonitorslideshow"
+            nameFilters: ["state.conf"]
+            showDirs: false
+            onStatusChanged: {
+                if (status === FolderListModel.Ready) {
+                    Qt.callLater(root._follow);
+                }
+            }
+        }
+    }
+    property var _watching: null
+    Component.onCompleted: {
+        // Without a file the desktop has never used the plugin, and its
+        // folder may not be there: the model would list another one.
+        if (_follows && _stateText() !== "") {
+            _watching = _stateWatch.createObject(root);
+            _follow();
+        }
+    }
+    function _syncState() {
+        _openState.sync();
+    }
+
+    function _follow() {
+        _syncState();
+        var text = _stateText();
+        if (text === _followed) {
+            return;
+        }
+        _followed = text;
+        var s = _readState();
+        if (s === null || s.used !== true || !s.look) {
+            _stopFollowing();
+            return;
+        }
+        if (!following) {
+            console.info(logPrefix + "the lock screen shows the desktop's slideshow");
+        }
+        picking = true;
+        look = s.look;
+        _unloadable = [];
+        following = true;
+        if (spanImages.length + singleImages.length > 0) {
+            // Its own slideshow was running.
+            spanImages = [];
+            singleImages = [];
+        }
+        scanClaim = "";
+        scanCompleted = "";
+        _pickedTick = -1;
+        _show(s.show);
+        picking = false;
+        configured();
+    }
+    // On to its own slideshow (main.qml scans then).
+    function _stopFollowing() {
+        if (following) {
+            console.info(logPrefix + "the lock screen shows its own slideshow");
+            _show({ singles: {} });
+            following = false;
+        }
+    }
+    // The desktop's image on a monitor. One that has none there (it isn't
+    // in the desktop's slideshow), or one that can't be loaded, takes
+    // another monitor's.
+    function followedSingle(name) {
+        if (name === "") {
+            return ""; // a moment later it has one
+        }
+        var loads = function (url) { return url !== undefined && _unloadable.indexOf(url) === -1; };
+        var own = screenNext[name];
+        return loads(own) ? own : Object.keys(screenNext).sort().map(function (n) { return screenNext[n]; }).filter(loads)[0] || "";
+    }
+    // None of them can be loaded, a drive that is gone for example.
+    function cantLoad(url) {
+        if (!following) {
+            return;
+        }
+        _unloadable = _unloadable.concat([url]);
+        var urls = isSpanTurn ? [currentSpanImage] : _urls(screenNext);
+        if (urls.every(function (u) { return _unloadable.indexOf(u) !== -1; })) {
+            _stopFollowing();
+        }
     }
 
     // The time of the last command from next.sh that was carried out. The

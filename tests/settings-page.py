@@ -107,9 +107,9 @@ class Desktop(wallpaper.Desktop):
             os.rename(f.name, answer)
         super().wait(seconds)
 
-    def dialog(self, i, wait=True):
+    def dialog(self, i, wait=True, module=None):
         """Monitor i's dialog, with the plugin as its wallpaper type."""
-        page = Page(self, i)
+        page = Page(self, i, module)
         self.until(lambda: page.window.isActive() and page.js("settingsGrid.width") > 0, "the page")
         if wait:
             self.until(lambda: page.js("shellAnswered"), "the shell's answer")
@@ -122,7 +122,7 @@ class Desktop(wallpaper.Desktop):
 
 
 class Page:
-    def __init__(self, desktop, i):
+    def __init__(self, desktop, i, module=None):
         from PySide6.QtCore import QUrl
         from PySide6.QtQml import QQmlComponent, QQmlEngine
         from PySide6.QtQuick import QQuickWindow
@@ -135,7 +135,7 @@ class Page:
         self.component = QQmlComponent(
             self.engine, QUrl.fromLocalFile(os.path.join(wallpaper.REPO, "contents/ui/config.qml")))
         properties = {"cfg_" + k: self.config.value(k) for k in self.config.keys() if not k.startswith("Command")}
-        self.item = self.component.createWithInitialProperties(dict(properties, configDialog=desktop.app))
+        self.item = self.component.createWithInitialProperties(dict(properties, configDialog=module or desktop.app))
         if self.item is None:
             raise RuntimeError(self.component.errorString())
         self.window = QQuickWindow()
@@ -401,6 +401,44 @@ def a_monitor_size_that_is_typed(d):
     equal(page.js("sizeField.text"), page.js("inchesText(monitors[1].reported)"))
     if os.environ.get("MMS_GRAB"):
         page.window.grabWindow().save(os.environ["MMS_GRAB"])
+
+
+# -- the lock screen's page --
+
+@test()
+def the_lock_screens_page(d):
+    from PySide6.QtCore import Property, QObject, QSettings
+
+    class ScreenLocking(QObject):
+        shellConfigFile = Property(str, lambda self: "", constant=True)
+
+    module = ScreenLocking()
+    path = os.path.join(d.work, "state", PLUGIN, "state.conf")
+
+    def shown(module):
+        page = d.dialog(0, wait=False, module=module) if module is None else Page(d, 0, module)
+        d.wait(0.4)
+        return page, page.js("[followsLabel.visible, settingsGrid.visible, advancedRow.visible, splitView.visible]")
+
+    d.picture("one/a.png", RED)
+    d.stored[0] = {"SinglePaths": [d.folder("one")]}
+    for text, follows in ((None, False), ("{", False), ('{"used":false}', False), ('{"used":true}', True)):
+        if text is not None:
+            state = QSettings(path, QSettings.Format.IniFormat)
+            state.setValue("state", text)
+            state.sync()
+        page, parts = shown(module)
+        equal(parts, [follows] + [not follows] * 3, "with %s" % text)
+        if follows:
+            equal(page.js("folderImages.folder"), "", "no thumbnails")
+            stamp = page.js("cfg_ConfigStamp")
+            page.apply()
+            equal(page.js("cfg_ConfigStamp"), stamp)
+            if os.environ.get("MMS_GRAB"):
+                page.window.grabWindow().save(os.environ["MMS_GRAB"])
+        page.window.close()
+    # The desktop's own page is as always.
+    equal(shown(None)[1], [False, True, True, True])
 
 
 # -- the images --

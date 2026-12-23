@@ -13,6 +13,11 @@
   they had, for the rest of their time, and the order continues instead of
   starting over. If their time ran out while the computer was off, the next
   images come up. Suggested and first built by petersulyok (#2).
+- With this wallpaper type set for the lock screen too (System Settings,
+  **Screen Locking**), it shows the desktop's images and changes along with
+  them. It needs no folders of its own. If the desktop has another
+  wallpaper type, the lock screen runs its own slideshow as before.
+  Suggested by Barina (#6) and petersulyok (#2), who first built it.
 
 ## 1.2.2 (2026-12-23)
 

@@ -335,13 +335,18 @@ test("nothing is saved once the desktop has another wallpaper", () => {
     s.advance();
     s.settle();
     assert.equal(s.writes, 2, "still on the other monitor");
+    assert.equal(JSON.parse(s.file).used, true);
     s.shownOn("DP-2", false);
+    s.settle();
+    assert.equal(s.writes, 3);
+    assert.equal(JSON.parse(s.file).used, false, "the lock screen isn't to follow it");
     s.advance(); // the timer
     s.settle();
-    assert.equal(s.writes, 2);
+    assert.equal(s.writes, 3);
     s.shownOn("DP-2", true);
     s.settle();
-    assert.equal(s.writes, 3, "and back");
+    assert.equal(s.writes, 4, "and back");
+    assert.equal(JSON.parse(s.file).used, true);
 });
 
 test("too many cards: the images come back, with a new deck", () => {

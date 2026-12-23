@@ -55,6 +55,20 @@ With **Never** the images stay until you pick **Next**.
 Images added or deleted meanwhile don't change that. In random order the
 shuffle then starts over, after the images on show.
 
+### The lock screen
+
+In System Settings, open **Screen Locking**, configure its appearance and
+set **Wallpaper type** to **Multi-monitor Slideshow**. The lock screen then
+shows the desktop's slideshow: the same images, drawn the same way, and
+they change at the same time. There's nothing to set up, so its page only
+says that. A monitor that isn't in the desktop's slideshow shows another
+monitor's image, and spanned images go across all of them.
+
+If the desktop uses another wallpaper type, the lock screen runs a
+slideshow of its own, with the settings and folders of its page. The login
+screen can't follow the desktop: it runs as another user, who can't read
+your files.
+
 ### Folders and images
 
 The folder lists are on the left: **Individual folders** for ordinary

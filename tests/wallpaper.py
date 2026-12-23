@@ -553,8 +553,7 @@ class Restarts:
     def start(self, wait=True, **values):
         d = self.last
         if d.monitors:
-            for i in list(d.monitors):
-                d.unplug(i)
+            self.quit()
             new = Desktop(self.app, d.work)
             new.deleted = d.deleted
             self.last = d = new
@@ -575,6 +574,16 @@ class Restarts:
         if wait:
             d.settle()
         return d
+
+    def quit(self):
+        """The wallpapers go, and nothing they left for later is run."""
+        from shiboken6 import delete
+        d = self.last
+        for window, wall, _ in d.monitors.values():
+            delete(wall)
+            delete(window)
+        d.monitors = {}
+        delete(d.engine)
 
     def loaded(self):
         return self.last.js("SpanState._probing._loads")
@@ -685,6 +694,114 @@ def a_broken_saved_state(d):
     d = plasma.start(**values)
     assert "#000000" not in d.colors(), d.colors()
     os.chmod(os.path.dirname(plasma.file()), 0o700)
+
+
+@test()
+def the_lock_screen_follows_the_desktop(d):
+    from PySide6.QtGui import QColor
+    for i in range(6):
+        d.picture("one/%d.png" % i, "#%02x0000" % (15 * i + 60), "160x90")
+    d.picture("wide/s.png", BLUE, "320x180", "xc:white", "+append")
+    d.picture("own/o.png", GREEN)
+    plasma = Restarts(d)
+    d = plasma.start(SinglePaths=[d.folder("one")], SpanPaths=[d.folder("wide")])
+    saved = []
+
+    def note():
+        d.settle()
+        with open(plasma.file(), "rb") as f:
+            saved.append((f.read(), d.colors(), d.color(0, 0.05, 0.05), [d.js("currentSource", i) for i in d.monitors]))
+
+    note()
+    for step in ("individual", "spanned", "individual", "previous", "next"):
+        d.js("SpanState.step('%s')" % step)
+        note()
+    d.js("SpanState.nextOn('DP-2')")
+    if d.js("isSpanTurn"):
+        d.js("SpanState.step('individual')")
+    d.change(0, SinglePaths=[d.folder("one")], SpanPaths=[d.folder("wide")], SingleFillMode=6, SingleBlur=False,
+             SingleColor=QColor(GREEN))
+    note()
+    equal(saved[-1][2], GREEN, "the background color")
+
+    def put(data):
+        with open(plasma.file() + ".new", "wb") as f:
+            f.write(data)
+        os.replace(f.name, plasma.file())
+
+    put(saved[0][0])
+    d.app.setApplicationName("kscreenlocker_greet")
+    plasma.quit()
+    lock = Desktop(d.app, d.work)
+    lock.deleted = d.deleted
+    lock.start = None
+    for i in (0, 1):
+        lock.plug(i, SinglePaths=[lock.folder("own")], SlideInterval=1)
+    lock.settle()
+    for data, colors, corner, sources in saved + saved[:1]:
+        put(data)
+        lock.until(lambda: [lock.js("currentSource", i) for i in lock.monitors] == sources, "the desktop's images", 2)
+        lock.settle()
+        equal((lock.colors(), lock.color(0, 0.05, 0.05)), (colors, corner))
+        # Nothing of its own is running.
+        equal(lock.js("[SpanState.singleImages.length, SpanState.spanImages.length, SpanState._history.length, _scanJobs.length]"),
+              [0, 0, 0, 0])
+        equal(lock.js("[SpanState._timer.running, SpanState._emptyRetry.running, SpanState._saves, loading]"), [False] * 4)
+    with open(plasma.file(), "rb") as f:
+        equal(f.read(), saved[0][0], "the file")
+
+    # The desktop gets another wallpaper, and then this one again.
+    data, colors, _, sources = next(s for s in saved if s[1][0] != s[1][1] and BLUE not in s[1])
+    put(data.replace(b'\\"used\\":true', b'\\"used\\":false'))
+    lock.until(lambda: lock.js("SpanState.singleImages.length") == 1, "its own slideshow", 2)
+    lock.settle()
+    equal(lock.colors(), [GREEN, GREEN])
+    equal(lock.js("SpanState._timer.running"), True)
+    put(data)
+    lock.until(lambda: lock.js("SpanState.following"), "the desktop's", 2)
+    lock.settle()
+    equal(lock.colors(), colors)
+    equal(lock.js("SpanState._timer.running"), False)
+
+    # A picture that is gone: another monitor's; all of them: its own.
+    lock.deleted.append("/one/")
+    put(b"")
+    lock.settle()
+    os.remove(os.path.join(d.work, "one", sources[0].split("/")[-1]))
+    put(data)
+    lock.until(lambda: lock.js("currentSource") == sources[1], "the other picture", 2)
+    lock.settle()
+    equal(lock.colors(), [colors[1]] * 2)
+    os.remove(os.path.join(d.work, "one", sources[1].split("/")[-1]))
+    put(b"")
+    lock.settle()
+    put(data)
+    lock.settle()
+    lock.until(lambda: lock.colors() == [GREEN, GREEN], "its own", 4)
+
+
+@test()
+def a_first_picture_replaced_before_it_is_loaded(d):
+    d.picture("one/a.png", RED)
+    d.picture("b.png", GREEN)
+    for i in d.monitors or (0, 1):
+        d.plug(i, SinglePaths=[d.folder("one")], SlideInterval=0)
+    d.until(lambda: d.js("pending === front"), "the first load")
+    d.js("currentSource = '%s'" % d.url("b.png"))
+    d.until(lambda: d.js("pending === null"), "the picture")
+    equal([d.color(0), d.js("front.opacity"), d.js("back.picture")], [GREEN, 1, ""], "without a fade")
+
+
+@test()
+def the_lock_screen_without_a_desktop_to_follow(d):
+    d.picture("own/o.png", GREEN)
+    # What FolderListModel lists when the state's folder isn't there.
+    os.chdir(d.work)
+    d.app.setApplicationName("kscreenlocker_greet")
+    d.start(SinglePaths=[d.folder("own")])
+    equal(d.colors(), [GREEN, GREEN])
+    equal(d.js("[SpanState.following, SpanState._watching === null]"), [False, True])
+    assert not os.path.exists(os.path.join(d.work, "state")), "it wrote something"
 
 
 # -- running --

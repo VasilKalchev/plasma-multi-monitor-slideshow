@@ -137,6 +137,7 @@ function spanState(screens, seed = 1) {
         state.file = text;
         state.writes++;
     };
+    state._syncState = () => {};
     state.settle = () => {
         const later = [...state.later];
         state.later.clear();

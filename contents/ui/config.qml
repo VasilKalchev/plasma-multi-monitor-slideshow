@@ -4,6 +4,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtCore
 import org.kde.kirigami as Kirigami
 import org.kde.kquickcontrols as KQuickControls
 import org.kde.plasma.plasma5support as P5Support
@@ -19,6 +20,28 @@ ColumnLayout {
     // tell that there is one; the settings come in as cfg_ values.
     property var configDialog
     property var wallpaperConfiguration
+
+    // The lock screen's page (System Settings, Screen Locking), told by a
+    // property only that module has. While the desktop uses the plugin, the
+    // lock screen shows the desktop's slideshow (see SpanState), and these
+    // settings do nothing.
+    readonly property bool followsDesktop: {
+        if (!configDialog || configDialog.shellConfigFile === undefined || StandardPaths.GenericStateLocation === undefined) {
+            return false;
+        }
+        const file = stateFile.createObject(root);
+        let used = false;
+        try {
+            used = JSON.parse(file.value("state", "")).used === true;
+        } catch (e) {
+        }
+        file.destroy();
+        return used;
+    }
+    Component {
+        id: stateFile
+        StateFile {}
+    }
 
     // Turns on Apply for changes that aren't cfg_ values: clicks on the
     // monitors under Monitors.
@@ -798,6 +821,7 @@ ColumnLayout {
     // type) and the plugin's, as wide as the settings, not the page.
     Kirigami.Separator {
         id: topSeparator
+        visible: !root.followsDesktop
         Layout.alignment: Qt.AlignLeft
         Layout.leftMargin: root.settingsMargin
         Layout.preferredWidth: Math.min(settingsGrid.implicitWidth, root.settingsWidth)
@@ -812,6 +836,18 @@ ColumnLayout {
         visible: root.showOnState === "failed"
         type: Kirigami.MessageType.Error
         text: i18nd(td, "Couldn't set the wallpaper type on the other monitors. Right-click the desktop on each of them, choose Desktop and Wallpaper…, and set Wallpaper type there.")
+    }
+
+    QQC2.Label {
+        id: followsLabel
+        visible: root.followsDesktop
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.margins: Kirigami.Units.largeSpacing
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignTop
+        wrapMode: Text.Wrap
+        text: i18nd(td, "The lock screen shows the desktop's slideshow. Change it in the desktop's wallpaper settings.")
     }
 
     // The settings, laid out like the built-in Slideshow's: the basic
@@ -834,6 +870,7 @@ ColumnLayout {
     // two columns.
     GridLayout {
         id: settingsGrid
+        visible: !root.followsDesktop
 
         readonly property bool advanced: root.cfg_ShowAdvancedSettings
         // FormLayout puts largeSpacing between its labels and fields.
@@ -1702,6 +1739,7 @@ ColumnLayout {
     // the margin, and the checkbox stays under the mouse.
     RowLayout {
         id: advancedRow
+        visible: !root.followsDesktop
         readonly property bool showVersion: root.version !== "" && settingsGrid.advanced
         Layout.alignment: Qt.AlignRight
         // A layout with a filling child fills too, unless told not to.
@@ -1805,6 +1843,7 @@ ColumnLayout {
     // with a handle between them to drag.
     QQC2.SplitView {
         id: splitView
+        visible: !root.followsDesktop
         Layout.fillWidth: true
         Layout.fillHeight: true
         // In a small dialog the page scrolls rather than squeeze the
@@ -1893,7 +1932,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 headerHeight: singleFolders.headerHeight
-                folder: root.selectedFolder
+                folder: root.followsDesktop ? "" : root.selectedFolder
                 isSpan: root.selectedIsSpan
                 folderEnabled: root.cfg_DisabledPaths.indexOf(root.selectedFolder) === -1
                 order: root.cfg_SlideshowOrder
