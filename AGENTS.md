@@ -30,6 +30,42 @@ known and there is no cheaper way that does the job.
 - Measure when a change could cost something, and before adding a cache or
   another optimization.
 
+### What it costs
+
+`utils/measure.py` measures plasmashell with the built-in Image and
+Slideshow wallpapers and with this plugin, each in a nested Plasma of its
+own (1226 JPEGs, two 2560x1440 monitors, Similar colors on). **Add a row
+for every release**: run it two or three times (`--rev v1.2.2` measures
+another version) and look into it if the plugin's lead over the built-in
+Slideshow grows. Compare within one row; another Plasma or Qt moves all of
+them.
+
+| Version | Plasma, Qt | Image | Slideshow | This plugin | CPU per change: Slideshow, this plugin |
+|---|---|---|---|---|---|
+| 1.1.0 | 6.8.4, 6.12.1 | 149 MB | 154 MB | 188 MB | 139 ms, 165 ms |
+| 1.2.2 | 6.8.4, 6.12.1 | 148 MB | 153 MB | 187 MB | 186 ms, 223 ms |
+| 1.3.0, not released: with the saved state | 6.8.4, 6.12.1 | 150 MB | 157 MB | 188 MB | 163 ms, 209 ms |
+
+(Averages of two or three runs. Single runs differ by up to 5 MB, and the
+CPU of the built-in Slideshow alone went from 120 to 202 ms.)
+
+- **Memory** is plasmashell's `Private_Dirty`. Its whole size (400 MB on
+  a desktop in use) is mostly the shell itself. Don't compare PSS: it
+  jumps with what other programs share.
+- The plugin takes about 35 MB more than the built-in Slideshow, and did
+  in 1.1.0, before Similar colors and the saved state. With 10 images
+  instead of 1226 and Similar colors off it was about 10 MB less (one
+  run). Where the rest goes isn't known yet.
+- **CPU on a desktop in use** (1300 pictures averaging 10 megapixels, two
+  monitors): about 850 ms for a change, in all of plasmashell. Decoding
+  the pictures on show takes about 70 ms each, reading a picture for
+  Similar colors 43 ms (about two for each change; asking for 16x16 still
+  reads most of the file), the plugin's own code under 3 ms, saving
+  the state included (0.65 ms, 2.5 ms with 5000 images). The rest is the
+  crossfade and Plasma, which also recolors itself if the accent color
+  comes from the wallpaper. Pictures differ a lot, so compare versions with
+  `utils/measure.py`, not on the desktop.
+
 ## Development setup
 
 Plasma loads wallpaper plugins from
@@ -122,8 +158,8 @@ script refuses to replace a folder that is a git checkout.
   links.
 - **Release**: add the version to `CHANGELOG.md` (short: what someone
   coming from the last release notices, not fixes to things that are new
-  in this one), bump `Version` in
-  `metadata.json`, commit, tag
+  in this one), add its row to the table under "What it costs", bump
+  `Version` in `metadata.json`, commit, tag
   `v<version>`, push the tag, and run
   `utils/package.sh <folder outside the clone>` for the archive.
   Attach it to a GitHub release (`gh release create v<version>
