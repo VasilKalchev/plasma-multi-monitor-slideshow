@@ -41,9 +41,8 @@ ColumnLayout {
     // its height, so the two line up.
     property real headerHeight: 0
 
-    // Null for a folder that doesn't exist: FolderListModel then lists the
-    // process's working directory (the home folder) instead.
-    readonly property var files: folderModels.object && String(folderModels.object.folder) === String(folderModels.object.wanted)
+    // Null for a folder that doesn't exist.
+    readonly property var files: folderModels.object && folderModels.object.settled && !folderModels.object.missing
                                  ? folderModels.object : null
 
     // The rows of `files` in the order the grid shows them: shuffled for
@@ -299,16 +298,9 @@ ColumnLayout {
     Instantiator {
         id: folderModels
         model: root.folder !== "" ? [root.folder] : []
-        delegate: FolderListModel {
+        delegate: FolderModel {
             required property string modelData
-            readonly property url wanted: modelData
-            folder: modelData
-            showDirs: false
-            // `rows` puts them in order.
-            sortField: FolderListModel.Unsorted
-            showFiles: true
-            caseSensitive: false
-            nameFilters: Images.nameFilters
+            wanted: modelData
         }
     }
 

@@ -41,6 +41,8 @@ import sys
 import tempfile
 import time
 
+from i18n import translations
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 
@@ -268,46 +270,9 @@ class Child:
         os.environ["QT_QUICK_BACKEND"] = "software"
         os.environ["XDG_CACHE_HOME"] = self.cache_dir
 
-        from PySide6.QtCore import QObject, QUrl, Slot, qInstallMessageHandler
+        from PySide6.QtCore import QUrl, qInstallMessageHandler
         from PySide6.QtQml import QQmlApplicationEngine
         from PySide6.QtWidgets import QApplication
-
-        def fmt(v):
-            if isinstance(v, float) and v.is_integer():
-                v = int(v)
-            return str(v)
-
-        def subst(text, args):
-            for i in range(len(args), 0, -1):
-                text = text.replace("%" + str(i), fmt(args[i - 1]))
-            return text
-
-        # Plasma gives QML its translation functions; here they only fill
-        # in the arguments.
-        class I18n(QObject):
-            @Slot(str, str, result=str)
-            @Slot(str, str, "QVariant", result=str)
-            @Slot(str, str, "QVariant", "QVariant", result=str)
-            @Slot(str, str, "QVariant", "QVariant", "QVariant", result=str)
-            def i18nd(self, domain, text, *args):
-                return subst(text, args)
-
-            @Slot(str, str, str, result=str)
-            @Slot(str, str, str, "QVariant", result=str)
-            @Slot(str, str, str, "QVariant", "QVariant", result=str)
-            def i18ndc(self, domain, context, text, *args):
-                return subst(text, args)
-
-            # For KDE's own controls: Frameworks 6.13's ColorButton.
-            @Slot(str, str, result=str)
-            @Slot(str, str, "QVariant", result=str)
-            def i18nc(self, context, text, *args):
-                return subst(text, args)
-
-            @Slot(str, str, str, "QVariant", result=str)
-            @Slot(str, str, str, "QVariant", "QVariant", result=str)
-            def i18ndp(self, domain, singular, plural, n, *args):
-                return subst(singular if int(n) == 1 else plural, (n,) + args)
 
         out = sys.stdout
 
@@ -327,7 +292,7 @@ class Child:
         app = QApplication([sys.argv[0]])
         app.setApplicationName("mms-settings-layout")
         engine = QQmlApplicationEngine()
-        i18n = I18n()
+        i18n = translations()
         engine.rootContext().setContextObject(i18n)
         engine.setInitialProperties({
             "pageUrl": QUrl.fromLocalFile(os.path.join(self.plugin, "contents", "ui", "config.qml")),

@@ -15,7 +15,8 @@ ColumnLayout {
     // The translation domain of every i18nd*() call in this file.
     readonly property string td: "plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"
 
-    // Set by Plasma when it loads the page; unused here.
+    // Set by Plasma when it loads the page. The dialog is only used to
+    // tell that there is one; the settings come in as cfg_ values.
     property var configDialog
     property var wallpaperConfiguration
 
@@ -156,7 +157,110 @@ ColumnLayout {
     }
 
     function stamp() {
-        cfg_ConfigStamp = String(Math.max(Date.now(), (Number(cfg_ConfigStamp) || 0) + 1));
+        // Settings that never had a stamp may belong to a monitor that is
+        // only now getting the wallpaper. Until the shell has said what the
+        // others use (takeSettings()), an edit of them gets the oldest
+        // stamp there is, so it can't replace theirs.
+        const now = shellAnswered || baseStamp > 0 ? Date.now() : 1;
+        ownStamp = String(Math.max(now, (Number(cfg_ConfigStamp) || 0) + 1));
+        cfg_ConfigStamp = ownStamp;
+    }
+
+    // -- the settings in use --
+    // Plasma gives the page the settings stored for one monitor. Those are
+    // the ones in use only while that monitor has the wallpaper: one that
+    // is getting it has none yet, or old ones, and an edit stamped them as
+    // the newest, so every other monitor lost its folders. The page asks
+    // the shell for the newest settings of the monitors that have the
+    // wallpaper (checkShell()) and takes them over, but keeps what was
+    // edited here in the meantime. The same goes for a page left open
+    // while another monitor's dialog changes the settings.
+
+    // What the page started from, or took over last: each setting as text,
+    // and the stamp.
+    property var baseValues: ({})
+    property real baseStamp: 0
+    property bool shellAnswered: false
+    // The last stamp made here, to tell it from one Plasma puts in: System
+    // Settings keeps the page when another monitor is selected.
+    property string ownStamp: ""
+    // The settings by name: every cfg_ value but the stamp. Not a binding:
+    // going through the page's properties reads them all.
+    property var settingNames: []
+    function listSettings() {
+        const names = [];
+        for (const key in root) {
+            if (key.startsWith("cfg_") && (key + "Default") in root && key !== "cfg_ConfigStamp") {
+                names.push(key.slice(4));
+            }
+        }
+        settingNames = names;
+    }
+
+    function asText(value) {
+        return typeof value === "object" && value.length !== undefined ? JSON.stringify(Array.from(value)) : String(value);
+    }
+
+    function rebase() {
+        const values = {};
+        for (const name of settingNames) {
+            values[name] = asText(root["cfg_" + name]);
+        }
+        baseValues = values;
+        baseStamp = Number(cfg_ConfigStamp) || 0;
+    }
+
+    // The newest settings the shell has, by name, or null if no monitor has
+    // the wallpaper yet.
+    function takeSettings(settings) {
+        const first = !shellAnswered;
+        shellAnswered = true;
+        const newest = settings ? Number(settings.ConfigStamp) || 0 : 0;
+        let edited = first && baseStamp === 0 && cfg_ConfigStamp !== "";
+        if (newest > baseStamp && String(newest) === cfg_ConfigStamp) {
+            // This page's own, applied.
+            rebase();
+            return;
+        }
+        if (newest > baseStamp) {
+            edited = false;
+            const base = {};
+            for (const name of settingNames) {
+                const mine = asText(root["cfg_" + name]);
+                if (settings[name] === undefined) {
+                    base[name] = mine;
+                    continue;
+                }
+                const value = settingValue(name, settings[name]);
+                base[name] = asText(value);
+                if (mine === base[name]) {
+                    continue;
+                }
+                if (mine === baseValues[name]) {
+                    root["cfg_" + name] = value;
+                } else {
+                    edited = true;
+                }
+            }
+            baseValues = base;
+            baseStamp = newest;
+            ownStamp = String(newest);
+            cfg_ConfigStamp = ownStamp;
+        }
+        if (edited) {
+            stamp();
+        }
+    }
+
+    // The shell reads a color as "red,green,blue", with the alpha after it
+    // if there is one.
+    function settingValue(name, value) {
+        if (root["cfg_" + name].r === undefined) {
+            return value;
+        }
+        const parts = String(value).split(",").map(n => Number(n) / 255);
+        return parts.length < 3 ? Qt.color(String(value))
+                                : Qt.rgba(parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1);
     }
 
     // -- Similar colors --
@@ -202,10 +306,14 @@ ColumnLayout {
     // as well. An empty stamp is older than any other screen's, so the
     // wallpaper would copy the old settings back over the defaults; stamp
     // the reset like any other edit. (Loading never empties the stamp: it
-    // starts empty and only ever gets the saved value.)
+    // starts empty and only ever gets the saved value.) A stamp that isn't
+    // from here came with another monitor's settings: once they are all in,
+    // they are what the page starts from.
     onCfg_ConfigStampChanged: {
         if (cfg_ConfigStamp === "") {
             stamp();
+        } else if (cfg_ConfigStamp !== ownStamp) {
+            Qt.callLater(rebase);
         }
     }
 
@@ -252,6 +360,8 @@ ColumnLayout {
     onCfg_SpanPathsChanged: Qt.callLater(ensureSelection)
     onCfg_SinglePathsChanged: Qt.callLater(ensureSelection)
     Component.onCompleted: {
+        listSettings();
+        rebase();
         Qt.callLater(ensureSelection);
         shell.connectSource("cat '" + metadataPath.replace(/'/g, "'\\''") + "'");
     }
@@ -468,15 +578,57 @@ ColumnLayout {
             + " /PlasmaShell org.kde.PlasmaShell.evaluateScript string:'" + script + "' & wait $!");
     }
 
-    // Prints `monitors [[id,shown,"x,y"],...]`; dbus-send shows the quotes
-    // inside the reply string as they are.
-    function checkMonitors() {
-        evaluateInShell(desktopsScript + " print(\"monitors \" + JSON.stringify(ds.map(function (d) {"
-            + " return [d.id, d.wallpaperPlugin === \"" + pluginId + "\", key(d)]; })));");
+    // Prints `monitors [[id,shown,"x,y"],...] settings {...}`: the monitors,
+    // and the newest settings of every desktop with the wallpaper (of other
+    // activities too, and of monitors that are off), or null. Those are
+    // URI-encoded, so no quote or line break can be in them; dbus-send shows
+    // the quotes inside the reply string as they are. The shell gives each
+    // setting the type of its default.
+    function checkShell() {
+        const defaults = { ConfigStamp: "" };
+        for (const name of settingNames) {
+            const value = root["cfg_" + name + "Default"];
+            defaults[name] = value.length !== undefined ? Array.from(value) : value.r !== undefined ? String(value) : value;
+        }
+        evaluateInShell(desktopsScript + " var newest = null; desktops().forEach(function (d) {"
+            + " if (d.wallpaperPlugin !== \"" + pluginId + "\") return;"
+            + " d.currentConfigGroup = [\"Wallpaper\", \"" + pluginId + "\", \"General\"];"
+            + " if (!newest || Number(d.readConfig(\"ConfigStamp\", \"\")) > Number(newest.readConfig(\"ConfigStamp\", \"\"))) newest = d; });"
+            + " var settings = newest && " + JSON.stringify(defaults) + ";"
+            + " for (var k in settings) settings[k] = newest.readConfig(k, settings[k]);"
+            + " print(\"monitors \" + JSON.stringify(ds.map(function (d) {"
+            + " return [d.id, d.wallpaperPlugin === \"" + pluginId + "\", key(d)]; }))"
+            + " + \" settings \" + encodeURIComponent(JSON.stringify(settings)));");
     }
 
-    // Called by the dialog on Apply, before it saves the cfg_ values.
+    function shellReplied(monitors, settings) {
+        try {
+            takeSettings(JSON.parse(decodeURIComponent(settings)));
+        } catch (e) {
+            console.warn("Multi-monitor Slideshow: couldn't read the other monitors' settings: " + e);
+        }
+        // The same answer every 3 s, mostly: reassigning it would lay out
+        // the desk and the notes again for nothing.
+        if (!inShell || monitors === shellMonitorsAnswer) {
+            return;
+        }
+        shellMonitorsAnswer = monitors;
+        try {
+            shellMonitors = JSON.parse(monitors).map(m => ({ id: m[0], shown: m[1], key: m[2] }));
+        } catch (e) {
+            shellMonitors = [];
+        }
+    }
+
+    // Called by the dialog on Apply, before it saves the cfg_ values (in
+    // System Settings after).
     function saveConfig() {
+        // What comes next is edited from here: a setting put back to what it
+        // was before is an edit too. Unless the shell may still name newer
+        // settings than these.
+        if (shellAnswered || baseStamp > 0) {
+            rebase();
+        }
         const on = [], off = [];
         for (const key in pendingShown) {
             const entry = shellEntry(key);
@@ -571,29 +723,19 @@ ColumnLayout {
         onNewData: (source, data) => {
             disconnectSource(source);
             const out = String(data["stdout"] || "");
-            const list = out.match(/string "monitors (\[.*\])"/);
+            const reply = out.match(/string "monitors (\[.*\]) settings (\S*)"/);
             if (source.indexOf("metadata.json") !== -1) {
                 try {
                     root.version = String(JSON.parse(out).KPlugin.Version || "");
                 } catch (e) {
                     console.warn("Multi-monitor Slideshow: couldn't read " + root.metadataPath + ": " + data["stderr"]);
                 }
-            } else if (list) {
-                // The same answer every 3 s, mostly: reassigning it would
-                // lay out the desk and the notes again for nothing.
-                if (list[1] === root.shellMonitorsAnswer) {
-                    return;
-                }
-                root.shellMonitorsAnswer = list[1];
-                try {
-                    root.shellMonitors = JSON.parse(list[1]).map(m => ({ id: m[0], shown: m[1], key: m[2] }));
-                } catch (e) {
-                    root.shellMonitors = [];
-                }
+            } else if (reply) {
+                root.shellReplied(reply[1], reply[2]);
             } else if (source.indexOf("switched") !== -1) {
                 if (data["exit code"] === 0 && out.indexOf("switched") !== -1) {
                     root.showOnState = "";
-                    root.checkMonitors();
+                    root.checkShell();
                 } else {
                     console.warn("Multi-monitor Slideshow: couldn't set the wallpaper type on the other monitors: " + data["stderr"]);
                     root.showOnState = "failed";
@@ -603,14 +745,15 @@ ColumnLayout {
     }
 
     // While the page is open, ask again every few seconds, so the drawing
-    // follows changes made elsewhere (in another monitor's dialog). A shell
-    // that doesn't answer leaves the row hidden.
+    // and the settings follow changes made elsewhere (in another monitor's
+    // dialog). A shell that doesn't answer leaves the monitors unclickable.
+    // Not without a dialog: the tests must not get this desktop's settings.
     Timer {
         interval: 3000
-        running: root.inShell && root.visible
+        running: !!root.configDialog && root.visible
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.checkMonitors()
+        onTriggered: root.checkShell()
     }
 
     // Without the executable engine nothing would ever answer.
@@ -822,18 +965,41 @@ ColumnLayout {
                         }).concat([{ value: -1, text: i18nd(td, "Custom…") }])
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 9
 
+                        // What was typed. The ComboBox completes it to an entry of
+                        // the list, with the added part selected, so "15", which is
+                        // minutes, reads "15 s". Once nothing is selected, the
+                        // completion was accepted, and it counts.
+                        property string typed: ""
+                        // `typed` when the field was left, or at Return, which
+                        // drops the selection too.
+                        property string entered: ""
+
                         // Shows cfg_SlideInterval: its preset, or its own text.
                         function show() {
+                            typed = entered = "";
                             currentIndex = indexOfValue(root.cfg_SlideInterval);
                             editText = root.intervalText(root.cfg_SlideInterval);
                         }
                         function commit() {
-                            var s = root.parseInterval(editText);
+                            var s = root.parseInterval(entered);
+                            if (s < 0) {
+                                s = root.parseInterval(editText);
+                            }
                             if (s >= 0 && s !== root.cfg_SlideInterval) {
                                 root.cfg_SlideInterval = s;
                                 root.stamp();
                             }
                             show();
+                        }
+                        function finish() {
+                            entered = entered || typed;
+                            // After the ComboBox's own handling of the text.
+                            Qt.callLater(commit);
+                        }
+                        function acceptCompletion() {
+                            if (contentItem.activeFocus && contentItem.selectedText === "" && typed !== "") {
+                                typed = contentItem.text;
+                            }
                         }
                         // Custom…: the current time, selected, so typing replaces it.
                         function beginCustom() {
@@ -847,6 +1013,12 @@ ColumnLayout {
                             function onCfg_SlideIntervalChanged() { intervalCombo.show(); }
                         }
                         onActivated: (index) => {
+                            // Not picked: the field was left with a typed text,
+                            // completed to this entry.
+                            if (typed !== "" && !popup.visible && !contentItem.activeFocus) {
+                                finish();
+                                return;
+                            }
                             if (index >= root.intervalPresets.length) {
                                 Qt.callLater(beginCustom);
                                 return;
@@ -854,12 +1026,18 @@ ColumnLayout {
                             root.cfg_SlideInterval = root.intervalPresets[index];
                             root.stamp();
                         }
-                        // After the ComboBox's own handling of the typed text.
-                        onAccepted: Qt.callLater(commit)
+                        onAccepted: finish()
                         Connections {
                             target: intervalCombo.contentItem
                             ignoreUnknownSignals: true
-                            function onEditingFinished() { Qt.callLater(intervalCombo.commit); }
+                            function onEditingFinished() { intervalCombo.finish(); }
+                            function onTextEdited() {
+                                const field = intervalCombo.contentItem;
+                                intervalCombo.typed = field.selectionEnd === field.length
+                                    ? field.text.slice(0, field.selectionStart) : field.text;
+                            }
+                            // Later: typing on replaces the selection by the next one.
+                            function onSelectedTextChanged() { Qt.callLater(intervalCombo.acceptCompletion); }
                         }
 
                         QQC2.ToolTip.visible: hovered && !popup.visible
@@ -1066,8 +1244,11 @@ ColumnLayout {
 
                     component SizeButton: QQC2.ToolButton {
                         id: sizeButton
-                        required property var modelData
                         required property int index
+                        // Not the Repeater's model: that would make new buttons at
+                        // every correction, and the popup would close with its own.
+                        readonly property var modelData: root.monitors[index]
+                            || { key: "", name: "", connector: "", x: 0, w: 0, inches: 0, reported: 0, corrected: false }
                         property int side: 1
                         readonly property var place: monitorsColumn.sizePlaces[index] || { side: 1, row: 0 }
                         visible: place.side === side && settingsGrid.advanced
@@ -1097,7 +1278,7 @@ ColumnLayout {
                         implicitHeight: monitorsColumn.sizeRows(-1) * sizeMetrics.implicitHeight
 
                         Repeater {
-                            model: root.monitors
+                            model: root.monitors.length
                             SizeButton {
                                 side: -1
                             }
@@ -1205,7 +1386,7 @@ ColumnLayout {
                         implicitHeight: monitorsColumn.sizeRows(1) * sizeMetrics.implicitHeight
 
                         Repeater {
-                            model: root.monitors
+                            model: root.monitors.length
                             SizeButton {}
                         }
 
@@ -1217,6 +1398,13 @@ ColumnLayout {
                             // Kept inside the dialog, as the style's menus are: a
                             // popup near its right edge is cut off otherwise.
                             margins: 0
+                            focus: true
+                            onAboutToShow: sizeField.show()
+                            onOpened: {
+                                sizeField.forceActiveFocus();
+                                sizeField.selectAll();
+                            }
+                            onAboutToHide: sizeField.save()
 
                             contentItem: ColumnLayout {
                                 spacing: Kirigami.Units.smallSpacing
@@ -1230,29 +1418,44 @@ ColumnLayout {
                                 RowLayout {
                                     spacing: Kirigami.Units.smallSpacing
 
-                                    // In tenths of an inch. 0 is a monitor that
-                                    // reports no size and has no correction: it
-                                    // reads "unknown", not the smallest size.
-                                    // Entering 0 drops a correction; anything
-                                    // else is at least 5″.
-                                    QQC2.SpinBox {
-                                        from: 0
-                                        to: 1500
-                                        editable: true
-                                        value: sizePopup.monitor ? Math.round(sizePopup.monitor.inches * 10) : 0
-                                        textFromValue: (value, locale) => root.inchesText(value / 10)
-                                        valueFromText: (text, locale) => Math.round(parseFloat(text.replace(",", ".")) * 10) || 0
+                                    // Not a SpinBox: KDE's takes over what is typed,
+                                    // and rewrites it, at every key, but the "2" of
+                                    // "27" isn't a size. A monitor that reports none
+                                    // and has no correction reads "unknown". Entering
+                                    // 0 drops a correction; anything else is 5″ to
+                                    // 150″.
+                                    QQC2.TextField {
+                                        id: sizeField
+                                        Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+                                        inputMethodHints: Qt.ImhFormattedNumbersOnly
                                         validator: RegularExpressionValidator {
                                             regularExpression: /\d{0,3}([.,]\d?)?\s*[″"]?/
                                         }
-                                        onValueModified: root.setMonitorSize(sizePopup.monitor, value > 0 ? Math.max(50, value) / 10 : 0)
+                                        function show() {
+                                            text = sizePopup.monitor ? root.inchesText(sizePopup.monitor.inches) : "";
+                                        }
+                                        // On Return, and when the field or the popup is
+                                        // left. An empty field changes nothing.
+                                        function save() {
+                                            const monitor = sizePopup.monitor;
+                                            const size = Math.min(150, parseFloat(text.replace(",", ".")) || 0);
+                                            if (monitor && text !== "" && size.toFixed(1) !== monitor.inches.toFixed(1)) {
+                                                root.setMonitorSize(monitor, size > 0 ? Math.max(5, size) : 0);
+                                            }
+                                            show();
+                                        }
+                                        onEditingFinished: save()
                                     }
 
                                     QQC2.ToolButton {
+                                        id: sizeReset
                                         icon.name: "edit-undo"
                                         opacity: sizePopup.monitor && sizePopup.monitor.corrected ? 1 : 0
                                         enabled: !!sizePopup.monitor && sizePopup.monitor.corrected
-                                        onClicked: root.setMonitorSize(sizePopup.monitor, 0)
+                                        onClicked: {
+                                            root.setMonitorSize(sizePopup.monitor, 0);
+                                            sizeField.show();
+                                        }
 
                                         QQC2.ToolTip.visible: hovered
                                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
@@ -1686,6 +1889,7 @@ ColumnLayout {
             }
 
             FolderImages {
+                id: folderImages
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 headerHeight: singleFolders.headerHeight

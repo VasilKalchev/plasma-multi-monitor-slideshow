@@ -158,7 +158,8 @@ Kirigami and checking lessons that aren't about this plugin.
   passes `td`, a property on the root of each file that holds
   `"plasma_wallpaper_com.github.vasilkalchev.multimonitorslideshow"`. A
   new file that translates needs its own.
-- **FolderListModel** must get its `folder` at construction (an
+- **FolderListModel** is only used through `FolderModel.qml` for folders
+  of images. It must get its `folder` at construction (an
   `Instantiator` with the folder as its model) and never be reassigned. A
   new model starts scanning its default folder at once; reassigning
   `folder` before that finishes delivers a `Ready` carrying the old
@@ -167,7 +168,12 @@ Kirigami and checking lessons that aren't about this plugin.
   URL that isn't a local file) makes the model switch to the process's
   working directory when it is created: plasmashell's is the home
   folder. So every model keeps the folder it was asked for (`wanted`),
-  and rows from a model whose `folder` differs from it are ignored.
+  and one whose `folder` differs from it is `missing`. It also decodes the
+  path twice (Qt 6.12 still does), so `#`, `?` and `%41` in a folder's name
+  gave another folder's images or none, with no `Ready` and a scan that
+  never ended. Such a path goes in encoded twice, after the model has
+  listed the root folder: `FolderModel.qml` says why. Four slashes
+  (`file:////…`) look like a shorter way, but only work since Qt 6.11.
 - **Scan claims** (`SpanState.claimScan()`): one screen scans per config
   and tick. A claim that hasn't finished within 30 s is taken over,
   because Plasma destroys and rebuilds wallpaper items when displays
@@ -181,7 +187,15 @@ Kirigami and checking lessons that aren't about this plugin.
   a separate `SpanState` (a different `baseSeed`), not the wallpapers'
   one. What the page needs to know about the running wallpapers it asks
   the shell for over D-Bus (`evaluateScript` through `dbus-send` and the
-  executable engine), as the **Monitors** ticks do.
+  executable engine), as the **Monitors** ticks and the settings in use do.
+- **The `cfg_` values Plasma gives the page aren't always the settings in
+  use**: a monitor that is only now getting the wallpaper has none, or old
+  ones. `takeSettings()` puts that right; anything that stamps before it
+  has run, other than `stamp()`, erases every monitor's folders.
+- **KDE's SpinBox** takes over and rewrites the text at every key typed,
+  and an editable **ComboBox** completes it ("15" reads "15 s"). For typed
+  values use a `TextField`, or keep track of what was typed as
+  `intervalCombo` does.
 - **`property var` arrays** don't reliably notify on in-place mutation
   (`.push()`, `.shift()`, index assignment). Always assign a new array
   (`.slice()` and modify the copy).
@@ -296,6 +310,12 @@ every push to `main` and every pull request. Run them before a commit:
   so a grab says what a monitor shows. `d.js(code, i)` evaluates code
   inside monitor `i`'s `main.qml`, its ids included. Needs the same
   PySide6 as the settings layout; CI runs it on Fedora.
+- **Settings page**: `tests/settings-page.py`, a few seconds per test. It
+  loads `config.qml` as the dialog does, next to the real wallpapers of
+  `wallpaper.py`, types and clicks in it, applies it, and checks what the
+  monitors then use and show. A stand-in for `dbus-send` runs the page's
+  scripts on stand-ins for Plasma's desktops. A new way to enter a value,
+  and anything about whose settings win, gets a test here.
 - **Settings layout**: `tests/settings-layout.py`, described below. It
   runs in full on Fedora (the newest Plasma) and with `--quick` on Debian
   stable (an older one, 6.3 in Debian 13).
