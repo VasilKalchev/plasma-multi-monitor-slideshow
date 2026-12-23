@@ -12,6 +12,24 @@ every monitor together, individual images one per monitor. Read
 [docs/cropping.md](docs/cropping.md) for the span placement math before
 changing either.
 
+## Efficiency
+
+A wallpaper runs all day inside plasmashell, so the plugin should use as
+little CPU and memory as it can. These are goals to weigh, not hard rules:
+a feature or simpler code can be worth a small cost, as long as the cost is
+known and there is no cheaper way that does the job.
+
+- Prefer reacting to a signal or a change over polling and repeating
+  timers. Ideally nothing happens between two changes of image.
+- Prefer doing work once for all monitors, in `SpanState`, and only when
+  its result can have changed.
+- Keep little in memory: load images at the size they are shown, and free
+  models, images and connections when they are done.
+- Avoid disk writes and new processes when nothing changed.
+- A feature that isn't in use should cost next to nothing.
+- Measure when a change could cost something, and before adding a cache or
+  another optimization.
+
 ## Development setup
 
 Plasma loads wallpaper plugins from
