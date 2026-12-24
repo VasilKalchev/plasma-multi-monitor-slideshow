@@ -140,6 +140,9 @@ QtObject {
             Qt.callLater(_save);
         }
     }
+    function timesShownOn(name) {
+        return _shownOn[name] || 0;
+    }
     readonly property var screens: {
         var all = Qt.application.screens;
         var list = [];

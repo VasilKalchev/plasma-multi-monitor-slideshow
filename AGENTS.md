@@ -247,6 +247,10 @@ Kirigami and checking lessons that aren't about this plugin.
   they all do when Plasma quits. The lock screen reads the same file, so
   a setting that changes how images are drawn goes into `_savedLook()`,
   and `main.qml` reads it from `look`, not `cfg`.
+- **`Image.PreserveAspectFit` with both sides of `sourceSize` set** decodes
+  a picture to cover that size, not to fit in it, unless the item's fill
+  mode was Crop just before. So a decoded size larger than asked for says
+  nothing about a photo turned by its EXIF data (`decodeAgain()`).
 - **`StateFile.qml` is a `Settings`**, which saves every property it has:
   give it none.
 - **The settings dialog has its own QML engine**, so `config.qml` sees

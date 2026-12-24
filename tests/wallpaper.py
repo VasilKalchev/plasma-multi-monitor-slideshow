@@ -807,6 +807,21 @@ def the_lock_screen_without_folders_keeps_the_last_images(d):
 
 
 @test()
+def keeping_proportions_decodes_once(d):
+    for name, color in (("a", RED), ("b", GREEN), ("c", BLUE)):
+        d.picture("one/%s.jpg" % name, color, "1600x1000")
+    d.picture("wide/s.jpg", BLUE, "2560x720")
+    d.start(SinglePaths=[d.folder("one")], SpanPaths=[d.folder("wide")], SingleFillMode=1, SlideInterval=0)
+    # Both layers, before and after a spanned picture.
+    for step in ("individual", "individual", "spanned", "individual", "individual"):
+        d.js("SpanState.step('%s')" % step)
+        d.settle()
+        if step == "individual":
+            for i in d.monitors:
+                equal(d.js("[front.turned, front.implicitWidth <= 320, front.implicitHeight <= 200]", i), [False, True, True])
+
+
+@test()
 def a_first_picture_replaced_before_it_is_loaded(d):
     d.picture("one/a.png", RED)
     d.picture("b.png", GREEN)

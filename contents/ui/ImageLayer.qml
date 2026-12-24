@@ -93,7 +93,12 @@ Image {
     // Called when the picture is Ready. True if it has to be decoded again.
     function decodeAgain() {
         var w = implicitWidth - decodeSize.width, h = implicitHeight - decodeSize.height;
-        if (!turned && (fillMode === Image.PreserveAspectCrop ? Math.min(w, h) < -1 : Math.max(w, h) > 1)) {
+        // With PreserveAspectFit Qt decodes to cover sourceSize, as with
+        // Crop, or to fit in it, depending on the fill modes the item had
+        // before. Larger is fine there: it is only bad if both sides are
+        // too small.
+        if (!turned && (fillMode === Image.PreserveAspectCrop ? Math.min(w, h) < -1
+                        : fillMode === Image.PreserveAspectFit ? Math.max(w, h) < -1 : Math.max(w, h) > 1)) {
             turned = true;
             return true;
         }

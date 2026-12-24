@@ -240,6 +240,11 @@ It hears of a change from a `FolderListModel` on the file's folder, which
 reports it within a few ms of the desktop's write, without polling.
 `_follow()` reads the file then, and does nothing if its text is the same.
 
+The lock screen creates every monitor's wallpaper on the same monitor and
+then moves it. Until its window shows, a wallpaper whose monitor name
+another one has too loads nothing: decoding the wrong picture first left
+the monitor black for longer.
+
 The file also says whether the desktop still uses the plugin (`used`).
 When the last wallpaper goes, `SpanState` lives on and marks the file from
 `Qt.callLater()`. When Plasma quits the wallpapers go too, but the event

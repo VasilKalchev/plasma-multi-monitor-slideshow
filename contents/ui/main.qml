@@ -272,6 +272,13 @@ WallpaperItem {
         if (SpanState.picking || !hasSize) {
             return;
         }
+        // The lock screen makes every monitor's wallpaper on the same
+        // monitor and moves it before its window shows. Loading the wrong
+        // monitor's picture first would delay the right one.
+        if (SpanState.following && !windowShown
+                && SpanState.timesShownOn(myScreenName) > (shownOnName === myScreenName ? 1 : 0)) {
+            return;
+        }
         if (currentSource === "") {
             showNothing();
             return;
@@ -297,6 +304,8 @@ WallpaperItem {
     // stayed black until the next refreshGeometry().
     readonly property bool hasSize: root.width > 0 && root.height > 0
     onHasSizeChanged: showCurrent()
+    readonly property bool windowShown: Window.window !== null && Window.window.visible
+    onWindowShownChanged: showCurrent()
 
     // Without a folder in the settings the last picture fades out. It stays
     // when the folders are there but have no images: a drive that isn't
@@ -857,6 +866,7 @@ WallpaperItem {
             }
             shownOnName = myScreenName;
             SpanState.shownOn(shownOnName, true);
+            showCurrent();
         }
     }
     // Deferred: the name is first read while a binding that depends on

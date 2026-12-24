@@ -19,6 +19,13 @@
   wallpaper type, the lock screen runs its own slideshow as before.
   Suggested by Barina (#6) and petersulyok (#2), who first built it.
 
+### Fixed
+
+- With **Positioning** on **Scaled, Keep Proportions**, individual images
+  that didn't have the monitor's shape were decoded twice, the second time
+  far too large. An image change took about twice the processor time, and
+  the plugin more memory. This started in 1.2.1.
+
 ## 1.2.2 (2026-12-23)
 
 ### Fixed
