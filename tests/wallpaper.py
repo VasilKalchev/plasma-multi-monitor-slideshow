@@ -781,6 +781,32 @@ def the_lock_screen_follows_the_desktop(d):
 
 
 @test()
+def the_lock_screen_without_folders_keeps_the_last_images(d):
+    for i in range(4):
+        d.picture("one/%d.png" % i, "#%02x0000" % (15 * i + 60))
+    d.picture("own/o.png", GREEN)
+    plasma = Restarts(d)
+    d = plasma.start(SinglePaths=[d.folder("one")])
+    colors = d.colors()
+    plasma.quit()
+    with open(plasma.file(), "rb") as f:
+        data = f.read().replace(b'\\"used\\":true', b'\\"used\\":false')
+    with open(plasma.file(), "wb") as f:
+        f.write(data)
+    d.app.setApplicationName("kscreenlocker_greet")
+    own = d.folder("own")
+    for folders, expected in (({}, colors), (dict(SinglePaths=[own], DisabledPaths=[own]), colors),
+                              (dict(SinglePaths=[own]), [GREEN, GREEN])):
+        lock = plasma.last = Desktop(d.app, d.work)
+        for i in (0, 1):
+            lock.plug(i, SlideInterval=0, **folders)
+        lock.settle()
+        lock.wait(0.2)
+        equal(lock.colors(), expected, "with %s" % folders)
+        plasma.quit()
+
+
+@test()
 def a_first_picture_replaced_before_it_is_loaded(d):
     d.picture("one/a.png", RED)
     d.picture("b.png", GREEN)

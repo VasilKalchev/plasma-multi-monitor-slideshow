@@ -1710,7 +1710,8 @@ QtObject {
     // -- the lock screen follows the desktop --
     // The lock screen is a process of its own. While the desktop uses the
     // plugin, it shows what the desktop saves, as soon as that changes: no
-    // scan, no lists, no timer. Otherwise it runs its own slideshow.
+    // scan, no lists, no timer. Otherwise it runs its own slideshow, or
+    // without folders of its own keeps showing the desktop's last images.
     readonly property bool _follows: Qt.application.name === "kscreenlocker_greet" && StandardPaths.GenericStateLocation !== undefined
     property bool following: false
     property var look: ({})          // the desktop's settings for drawing the images
@@ -1733,10 +1734,14 @@ QtObject {
         }
     }
     property var _watching: null
-    Component.onCompleted: {
+    property bool _ownFolders: false
+    // Called by every screen when it starts, before it scans; the lock
+    // screen's settings are the same for all of them.
+    function startFollowing(ownFolders) {
         // Without a file the desktop has never used the plugin, and its
         // folder may not be there: the model would list another one.
-        if (_follows && _stateText() !== "") {
+        if (_follows && _watching === null && _stateText() !== "") {
+            _ownFolders = ownFolders;
             _watching = _stateWatch.createObject(root);
             _follow();
         }
@@ -1753,7 +1758,7 @@ QtObject {
         }
         _followed = text;
         var s = _readState();
-        if (s === null || s.used !== true || !s.look) {
+        if (s === null || !s.look || (s.used !== true && _ownFolders)) {
             _stopFollowing();
             return;
         }

@@ -43,6 +43,10 @@ same moment.
 - **Desktop right-click menu** with Open Image, Previous, Next, Next
   Individual and Next Spanned. All but Open Image also work from a
   command, so you can put them on a keyboard shortcut.
+- **Goes on after a restart.** The monitors show the images they had, for
+  the rest of their time, and the order continues.
+- **On the lock screen too.** It can show the desktop's slideshow: the same
+  images, changing at the same time.
 - **Familiar settings:** folder lists, a thumbnail grid of each folder and
   a tooltip on every setting. One set of settings covers all monitors.
 - **Accent color from the wallpaper** works, if you set Plasma's accent
@@ -92,6 +96,10 @@ Tick **Advanced** to see the rest: Similar colors, the desktop menu, the
 monitors' sizes and how spanned images are placed.
 
 ![The settings with Advanced ticked and a spanning folder selected: Desktop menu, Similar colors, the monitors' sizes and the spanned-image settings are shown, and the folder's wide images fill the thumbnail grid](docs/images/settings-advanced.png)
+
+For the lock screen, open **Screen Locking** in System Settings, configure
+its appearance and set **Wallpaper type** to **Multi-monitor Slideshow**
+there too. It then follows the desktop, with nothing else to set.
 
 ## Limitations
 

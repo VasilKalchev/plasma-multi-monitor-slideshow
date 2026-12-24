@@ -22,11 +22,12 @@ ColumnLayout {
     property var wallpaperConfiguration
 
     // The lock screen's page (System Settings, Screen Locking), told by a
-    // property only that module has. While the desktop uses the plugin, the
-    // lock screen shows the desktop's slideshow (see SpanState), and these
-    // settings do nothing.
+    // property only that module has.
+    readonly property bool forLockScreen: !!configDialog && configDialog.shellConfigFile !== undefined
+    // While the desktop uses the plugin, the lock screen shows the desktop's
+    // slideshow (see SpanState), and these settings do nothing.
     readonly property bool followsDesktop: {
-        if (!configDialog || configDialog.shellConfigFile === undefined || StandardPaths.GenericStateLocation === undefined) {
+        if (!forLockScreen || StandardPaths.GenericStateLocation === undefined) {
             return false;
         }
         const file = stateFile.createObject(root);
@@ -1532,8 +1533,10 @@ ColumnLayout {
                 width: implicitWidth
 
                 // The wallpaper entries in the desktop's right-click menu.
+                // The lock screen has none.
                 QQC2.Button {
                     id: menuButton
+                    visible: !root.forLockScreen
                     Kirigami.FormData.label: i18nd(td, "Desktop menu:")
                     icon.name: "application-menu"
                     text: {

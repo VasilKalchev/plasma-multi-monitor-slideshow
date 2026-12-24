@@ -248,7 +248,9 @@ following a desktop that is only restarting. A wallpaper type changed
 while Plasma isn't running goes unnoticed.
 
 Without a file, with one that isn't in use, or if none of its images can be
-loaded, the lock screen runs its own slideshow from its own settings. The
+loaded, the lock screen runs its own slideshow from its own settings. If
+the file isn't in use but the lock screen has no folders, it keeps showing
+what the file says, rather than nothing. The
 settings page in Screen Locking reads the same mark, and shows one line
 instead of the settings while they'd do nothing. It tells that it's that
 page by a property only that dialog has (`shellConfigFile`).

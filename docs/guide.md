@@ -65,7 +65,8 @@ says that. A monitor that isn't in the desktop's slideshow shows another
 monitor's image, and spanned images go across all of them.
 
 If the desktop uses another wallpaper type, the lock screen runs a
-slideshow of its own, with the settings and folders of its page. The login
+slideshow of its own, with the settings and folders of its page. Until you
+give it folders, it keeps the images the desktop had last. The login
 screen can't follow the desktop: it runs as another user, who can't read
 your files.
 

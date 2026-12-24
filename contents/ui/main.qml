@@ -305,13 +305,15 @@ WallpaperItem {
         if (pending !== null) {
             release(pending);
         }
-        var disabled = cfg.DisabledPaths || [];
-        var used = (cfg.SpanPaths || []).concat(cfg.SinglePaths || []).filter(function (f) {
-            return disabled.indexOf(f) === -1;
-        });
-        if (used.length === 0 && front.picture !== "") {
+        if (!hasFolders() && front.picture !== "") {
             front.fadeTo(0);
         }
+    }
+    function hasFolders() {
+        var disabled = cfg.DisabledPaths || [];
+        return (cfg.SpanPaths || []).concat(cfg.SinglePaths || []).some(function (f) {
+            return disabled.indexOf(f) === -1;
+        });
     }
 
     // Random order, while SpanState publishes a new list of individual
@@ -988,6 +990,7 @@ WallpaperItem {
         root.loading = !nothingToShow;
         SpanState.logDesk(deskLayout());
         syncConfig();
+        SpanState.startFollowing(hasFolders());
         Qt.callLater(function () { root.rescan(); });
     }
 

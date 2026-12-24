@@ -429,6 +429,7 @@ def the_lock_screens_page(d):
             state.sync()
         page, parts = shown(module)
         equal(parts, [follows] + [not follows] * 3, "with %s" % text)
+        equal(page.js("menuButton.visible"), False, "the desktop's menu")
         if follows:
             equal(page.js("folderImages.folder"), "", "no thumbnails")
             stamp = page.js("cfg_ConfigStamp")
@@ -438,7 +439,9 @@ def the_lock_screens_page(d):
                 page.window.grabWindow().save(os.environ["MMS_GRAB"])
         page.window.close()
     # The desktop's own page is as always.
-    equal(shown(None)[1], [False, True, True, True])
+    page, parts = shown(None)
+    equal(parts, [False, True, True, True])
+    equal(page.js("menuButton.visible"), True)
 
 
 # -- the images --
