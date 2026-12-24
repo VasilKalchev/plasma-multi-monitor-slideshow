@@ -44,10 +44,12 @@ them.
 |---|---|---|---|---|---|
 | 1.1.0 | 6.8.4, 6.12.1 | 149 MB | 154 MB | 188 MB | 139 ms, 165 ms |
 | 1.2.2 | 6.8.4, 6.12.1 | 148 MB | 153 MB | 187 MB | 186 ms, 223 ms |
-| 1.3.0, not released: with the saved state | 6.8.4, 6.12.1 | 150 MB | 157 MB | 188 MB | 163 ms, 209 ms |
+| 1.3.0 | 6.8.4, 6.12.1 | 151 MB | 156 MB | 188 MB | 147 ms, 200 ms |
 
 (Averages of two or three runs. Single runs differ by up to 5 MB, and the
-CPU of the built-in Slideshow alone went from 120 to 202 ms.)
+CPU of the built-in Slideshow alone went from 120 to 202 ms. The pictures
+have the monitors' shape, so this doesn't show what cropping or fitting
+others costs: 1.2.1 and 1.2.2 decoded fitted ones twice.)
 
 - **Memory** is plasmashell's `Private_Dirty`. Its whole size (400 MB on
   a desktop in use) is mostly the shell itself. Don't compare PSS: it
@@ -57,7 +59,9 @@ CPU of the built-in Slideshow alone went from 120 to 202 ms.)
   instead of 1226 and Similar colors off it was about 10 MB less (one
   run). Where the rest goes isn't known yet.
 - **CPU on a desktop in use** (1300 pictures averaging 10 megapixels, two
-  monitors): about 850 ms for a change, in all of plasmashell. Decoding
+  monitors, Scaled, Keep Proportions): about 670 ms for a change in 1.3.0,
+  in all of plasmashell, from 390 to 1320 ms over 10 changes. It was about
+  850 ms over 8 others while fitted pictures were decoded twice. Decoding
   the pictures on show takes about 70 ms each, reading a picture for
   Similar colors 43 ms (about two for each change; asking for 16x16 still
   reads most of the file), the plugin's own code under 3 ms, saving
