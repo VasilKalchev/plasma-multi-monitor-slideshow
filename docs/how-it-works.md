@@ -422,13 +422,13 @@ the active monitor (`activeOutputName` on `org.kde.KWin`), so that only
 that monitor changes, as with its menu's Next Individual. It goes to one desktop that
 runs the plugin, and that desktop's wallpaper runs the action. The slideshow is shared, so every monitor
 follows. Nothing polls: the wallpaper only reacts to the change. The
-stored value also arrives as a change when the wallpaper starts, so a
-command older than the wallpaper is ignored. `Command` is left out of
+stored value also arrives as a change when the wallpaper starts, and
+System Settings' **Set for all screens** switch copies it to every
+monitor, with the plugin's other settings. So a command counts only within
+10 seconds of the time in it, and `SpanState` remembers the last one
+carried out and ignores it when it comes again. `Command` is left out of
 the shared settings, which would copy it to every screen and advance
-once per screen. System Settings' **Set for all screens** switch copies
-it anyway, with the plugin's other settings, so `SpanState` also
-remembers the time of the last command carried out and ignores it when
-it comes again.
+once per screen.
 
 `next.sh color <color>` writes `color`, the time and the color (a name
 or a hex code; the script lets nothing else into the script it sends).
