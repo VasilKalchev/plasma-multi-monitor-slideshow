@@ -24,6 +24,8 @@ function start(screens, spans, singles, options = {}) {
     return s;
 }
 
+const onShow = (s) => JSON.stringify(s.isSpanTurn ? s.currentSpanImage : s.shown());
+
 // Answers every request for an image's colors, as the probe would.
 function readColors(s, colorOf) {
     for (let url; (url = s.nextColorWanted()) !== "";) {
@@ -534,6 +536,15 @@ test("one scan per settings and tick; a stuck one is taken over", () => {
     assert.deepEqual(s.singleImages, ["x"], "a scan of older settings is dropped");
 });
 
+test("a scan slower than the interval is used all the same", () => {
+    const s = spanState(TWO);
+    assert.ok(s.claimScan("a|0"));
+    s.advance();
+    assert.ok(s.claimScan("a|1"), "another monitor's, meanwhile");
+    s.configure("a|0", [], ["x"], 900, 0, {});
+    assert.deepEqual(s.singleImages, ["x"]);
+});
+
 test("the newest settings win", () => {
     const s = spanState(TWO);
     s.offerConfig(5, "five");
@@ -655,10 +666,42 @@ test("next.sh color: the closest individual images, in every order", () => {
 test("next.sh color: a closer spanned image wins", () => {
     const s = start(TWO, 4, 30);
     const target = files("s", 4).find((u) => u !== s.currentSpanImage);
+    const before = onShow(s);
     s.showColor("#cc1a1a");
     readColors(s, (u) => u === target ? RED : BLUE);
     assert.ok(s.isSpanTurn);
     assert.equal(s.currentSpanImage, target);
+    s.step("previous");
+    assert.equal(onShow(s), before);
+});
+
+test("next.sh color: a spanned image wins only if some monitor would be further off", () => {
+    const near = [[0.8, 0.4, 0.1], [0.8, 0.4, 0.1]];
+    for (const [singles, spanWins] of [[1, true], [2, false]]) {
+        const s = start(TWO, 1, 30);
+        s.step("individual");
+        const red = new Set(files("i", 30).filter((u) => !values(s.shown()).includes(u)).slice(0, singles));
+        s.showColor("#cc1a1a");
+        readColors(s, (u) => red.has(u) ? RED : u.startsWith("s") ? near : BLUE);
+        assert.equal(s.isSpanTurn, spanWins, singles + " in just that color");
+    }
+});
+
+test("next.sh color: not the images on show, and the ones it takes leave the deck", () => {
+    for (const seed of SEEDS) {
+        const s = start(TWO, 0, 30, { seed });
+        const dealt = values(s.shown());
+        s.showColor("#cc1a1a");
+        assert.ok(!s.searchWanted.some((u) => dealt.includes(u)));
+        const picked = s.searchWanted.slice(4, 6);
+        readColors(s, (u) => picked.includes(u) ? RED : BLUE);
+        assert.deepEqual(new Set(values(s.shown())), new Set(picked));
+        for (let turn = 1; turn < 15; turn++) {
+            dealt.push(...values(s.shown()));
+            s.advance();
+        }
+        assert.equal(new Set(dealt).size, 30, "no image twice in the deck");
+    }
 });
 
 test("next.sh color: not a color, or images that can't be read", () => {
@@ -674,8 +717,6 @@ test("next.sh color: not a color, or images that can't be read", () => {
 });
 
 // -- Previous --
-
-const onShow = (s) => JSON.stringify(s.isSpanTurn ? s.currentSpanImage : s.shown());
 
 test("Previous: back through every change, in every order", () => {
     for (const order of [0, 1, 3]) {
@@ -791,7 +832,7 @@ test("Previous: the history is bounded, and one image is no history", () => {
     for (let i = 0; i < 300; i++) {
         s.advance();
     }
-    assert.equal(s._history.length, s.historySize);
+    assert.equal(s._history.length, 50);
     const one = start(ONE, 0, 1);
     one.advance();
     one.advance();
