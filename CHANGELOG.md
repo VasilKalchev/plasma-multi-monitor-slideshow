@@ -32,6 +32,9 @@
   show is deleted or its folder unticked, and at the end of the list. A
   monitor that is turned on gets the next image, and the others keep
   theirs.
+- An image as wide as all monitors together leaves no black strip on a
+  monitor that is a little wider than the largest one, or that has a gap
+  before it in Display Configuration.
 - **Next Individual** on one monitor notices added and deleted images.
 - A monitor that is turned on as a mirror shows what its monitor does.
 

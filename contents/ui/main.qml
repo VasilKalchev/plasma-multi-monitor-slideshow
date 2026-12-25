@@ -928,7 +928,7 @@ WallpaperItem {
             return { w: root.width, h: root.height, x: 0, y: 0, stretch: false };
         }
         desk = desk || deskLayout();
-        var me = desk.me, ref = desk.ref, n = desk.list.length;
+        var me = desk.me;
         function toLocal(b, stretch) {
             return {
                 w: b.w / me.f,
@@ -957,12 +957,7 @@ WallpaperItem {
             // of any non-reference screen. Stretch maps source pixels to
             // exactly this box, so all screens agree on every pixel, at
             // the cost of an imperceptible sub-3% non-uniform stretch.
-            return toLocal({
-                x: ref.dx - desk.refIndex * ref.dw,
-                y: ref.dy,
-                w: ref.dw * n,
-                h: ref.dh
-            }, true);
+            return toLocal(Desk.slicesBox(desk), true);
         }
         // A panorama: cover-fit (PreserveAspectCrop) onto a box on the desk,
         // then crop out this screen. Centered on the join, the image's

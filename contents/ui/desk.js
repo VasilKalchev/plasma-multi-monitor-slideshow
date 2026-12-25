@@ -169,18 +169,27 @@ function layout(screens, matchPhysicalSize, sizes) {
 // tested against its own shape alone, screens of different shapes (a 16:9
 // next to a 21:9) disagreed, one cutting the image into slices and the
 // other placing it as a panorama, and the two didn't meet at the join.
-// The slices are as tall as the reference screen, so a screen that reaches
-// above or below it would be left with a black strip: then no image is
-// full-width, and one of this shape goes on the join (isMultiPart()),
-// scaled to cover every screen. Less than a pixel doesn't count.
+// The slices have the size of the reference screen, so a screen that
+// reaches above or below it, or past the outermost slice (a slightly wider
+// one, or a gap between the screens), would be left with a black strip:
+// then no image is full-width, and one of this shape goes on the join
+// (isMultiPart()), scaled to cover every screen. Less than a pixel doesn't
+// count.
 function isFullWidth(desk, imageW, imageH) {
-    var n = desk.list.length;
-    if (n === 0 || !(imageW > 0) || !(imageH > 0)
-            || desk.box.y < desk.ref.dy - 0.5
-            || desk.box.y + desk.box.h > desk.ref.dy + desk.ref.dh + 0.5) {
+    if (desk.list.length === 0 || !(imageW > 0) || !(imageH > 0)) {
         return false;
     }
-    return slicesFit(desk, imageW, imageH);
+    var slices = slicesBox(desk), b = desk.box;
+    return b.x >= slices.x - 0.5 && b.x + b.w <= slices.x + slices.w + 0.5
+        && b.y >= slices.y - 0.5 && b.y + b.h <= slices.y + slices.h + 0.5
+        && slicesFit(desk, imageW, imageH);
+}
+
+// Where a full-width image goes: one slice of the reference screen's size
+// per screen, with the reference screen's own slice exactly on it.
+function slicesBox(desk) {
+    var ref = desk.ref;
+    return { x: ref.dx - desk.refIndex * ref.dw, y: ref.dy, w: ref.dw * desk.list.length, h: ref.dh };
 }
 
 // Cut into one equal slice per screen, a slice has the shape of every
@@ -200,7 +209,7 @@ var MONITOR_SHAPES = [16 / 9, 16 / 10, 4 / 3, 5 / 4, 3 / 2, 64 / 27];
 // Whether a panorama looks like a wallpaper made of one part per screen
 // for monitors of another shape: cut into one equal slice per screen, a
 // slice has a common monitor shape, within 3%, like isFullWidth(), or the
-// shape of these screens when isFullWidth() refused only their heights. Two
+// shape of these screens when isFullWidth() refused only their places. Two
 // 16:10 halves on two 16:9 monitors, or two 16:9 halves on a 16:10 laptop
 // next to a 16:9 monitor, where nothing is full-width. Its middle goes on
 // the middle join (joinBox()) even with Always center on the bezel off, so its

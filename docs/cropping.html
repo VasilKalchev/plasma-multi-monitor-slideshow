@@ -178,10 +178,15 @@
     return { x: cx - hw, y: cy - hh, w: 2 * hw, h: 2 * hh };
   }
   // Full-width: a 1/n slice has the shape of every monitor, within 3%, and
-  // no monitor reaches above or below the largest one.
+  // slices the size of the largest one cover them all.
   function isFullWidth(desk, iw, ih) {
-    const b = desk.box, r = desk.ref;
-    return b.y >= r.dy - 0.5 && b.y + b.h <= r.dy + r.dh + 0.5 && slicesFit(desk, iw, ih);
+    const b = desk.box, s = slicesBox(desk);
+    return b.x >= s.x - 0.5 && b.x + b.w <= s.x + s.w + 0.5 && b.y >= s.y - 0.5 && b.y + b.h <= s.y + s.h + 0.5
+      && slicesFit(desk, iw, ih);
+  }
+  function slicesBox(desk) {
+    const r = desk.ref;
+    return { x: r.dx - desk.refIndex * r.dw, y: r.dy, w: r.dw * desk.list.length, h: r.dh };
   }
   function slicesFit(desk, iw, ih) {
     const u = (iw / desk.list.length) / ih;
@@ -197,11 +202,10 @@
   // Where the image sits on the desk for one monitor: the kind of
   // placement, its box, and desk = origin + source * k.
   function place(desk, me, iw, ih) {
-    const n = desk.list.length;
     let kind, box, stretch = false;
     if (isFullWidth(desk, iw, ih)) {
       kind = "split"; stretch = true;
-      box = { x: desk.ref.dx - desk.refIndex * desk.ref.dw, y: desk.ref.dy, w: desk.ref.dw * n, h: desk.ref.dh };
+      box = slicesBox(desk);
     } else if (isMultiPart(desk, iw, ih)) { kind = "parts"; box = joinBox(desk); }
     else if (state.join) { kind = "join"; box = joinBox(desk); }
     else { kind = "pano"; box = desk.box; }

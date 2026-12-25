@@ -102,7 +102,9 @@ The slices are as tall as the largest monitor, so they only do when no
 monitor reaches above or below it. With two 1440p monitors, one 100 px
 lower than the other, a slice would leave 100 px of the lower one black.
 Then the image is a panorama too: a two-part one goes on the join (below)
-and is scaled up to cover both, so its seam still lands on the bezel.
+and is scaled up to cover both, so its seam still lands on the bezel. The
+same goes for a monitor that reaches past the outermost slice: one a little
+wider than the largest one, or one with a gap before it.
 
 An image is only full-width for the monitor count it was made for. A
 two-part image is too narrow for three monitors: its three slices don't

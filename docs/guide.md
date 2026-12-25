@@ -93,9 +93,11 @@ counts.
 
 **Full-width images** are as wide as all of your monitors together. To
 find them, the plugin cuts the image into one equal slice per monitor. If
-every slice has its monitor's shape (within 3%), and no monitor sticks out
-above or below the largest one, each slice goes to its own monitor. A 5120×1440 image on two 16:9 monitors becomes two 2560×1440
-slices, for example.
+every slice has its monitor's shape (within 3%), and slices the size of the
+largest monitor cover them all, each slice goes to its own monitor. A
+5120×1440 image on two 16:9 monitors becomes two 2560×1440 slices, for
+example. They don't cover a monitor that sticks out above or below the
+largest one.
 
 **Panoramas** are all other images. A panorama is scaled, keeping its
 shape, until it covers every monitor, and the overhang is cut evenly.
@@ -129,11 +131,11 @@ Some examples:
 - **Three or more monitors:** the same rules apply. A full-width image has
   to be as wide as that many monitors. A two-monitor wallpaper is too
   narrow for three, so it's shown as a panorama, with its join in the
-  middle of the middle monitor. If the monitors differ in size, only the
+  middle of the three. If the monitors differ in size, only the
   joins next to the largest monitor are sure to land on a bezel: two
   smaller monitors side by side are narrower than their two slices, so the
   join between those slices lands inside the outer one. On 24" + 24" + 27"
-  1440p monitors, the join between the two left parts lands 240 px inside
+  1440p monitors, the join between the two left parts lands 320 px inside
   the leftmost monitor.
 - **One monitor:** spanned images behave like individual ones.
 
