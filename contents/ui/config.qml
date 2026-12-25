@@ -1100,7 +1100,8 @@ ColumnLayout {
                             i18nd(td, "Newest first"),
                             i18nd(td, "Oldest first")
                         ]
-                        currentIndex: Math.max(0, Math.min(4, root.cfg_SlideshowOrder))
+                        // One the page can't set counts as Random (SpanState.configure()).
+                        currentIndex: root.cfg_SlideshowOrder >= 1 && root.cfg_SlideshowOrder <= 4 ? root.cfg_SlideshowOrder : 0
                         onActivated: (index) => { root.cfg_SlideshowOrder = index; root.stamp(); }
 
                         QQC2.ToolTip.visible: hovered && !popup.visible
@@ -1296,6 +1297,7 @@ ColumnLayout {
                         font.pointSize: Kirigami.Theme.smallFont.pointSize
                         font.italic: modelData.corrected
                         text: root.inchesText(modelData.inches)
+                        Accessible.name: i18nd(td, "Size of %1: %2", modelData.name, text)
                         onClicked: {
                             sizePopup.connector = modelData.connector;
                             sizePopup.parent = sizeButton;
@@ -1380,8 +1382,32 @@ ColumnLayout {
                                 color: own ? root.ownMonitorColor
                                      : shown ? Kirigami.Theme.highlightColor
                                      : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.04)
-                                border.width: shown || own ? 0 : 1
-                                border.color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+                                // Reached with Tab, it gets a ring in the
+                                // text's color: the highlight color is the fill.
+                                border.width: activeFocus ? 2 : shown || own ? 0 : 1
+                                border.color: activeFocus ? Kirigami.Theme.textColor
+                                    : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+
+                                // A checkbox for the keyboard and screen readers.
+                                readonly property bool clickable: tickable && !own
+                                function toggle() {
+                                    if (clickable) {
+                                        root.setShown(key, !shown);
+                                    }
+                                }
+                                activeFocusOnTab: clickable
+                                Keys.onSpacePressed: toggle()
+                                Accessible.role: tickable ? Accessible.CheckBox : Accessible.StaticText
+                                Accessible.name: modelData.name
+                                Accessible.description: tickable ? explanation : ""
+                                Accessible.checkable: clickable
+                                Accessible.checked: shown
+                                Accessible.focusable: clickable
+                                Accessible.onPressAction: toggle()
+                                Accessible.onToggleAction: toggle()
+                                readonly property string explanation: own
+                                    ? i18nd(td, "This dialog's monitor, always included. For another wallpaper here, change Wallpaper type above.")
+                                    : i18nd(td, "Click to add this monitor to the slideshow or remove it. On Apply, added monitors get this wallpaper and removed ones get Plasma's Image wallpaper. Spanned images cover the included monitors.")
 
                                 // Also over this dialog's monitor, which takes no clicks.
                                 HoverHandler {
@@ -1390,9 +1416,9 @@ ColumnLayout {
 
                                 MouseArea {
                                     anchors.fill: parent
-                                    enabled: monitor.tickable && !monitor.own
+                                    enabled: monitor.clickable
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.setShown(monitor.key, !monitor.shown)
+                                    onClicked: monitor.toggle()
                                 }
 
                                 QQC2.Label {
@@ -1408,13 +1434,12 @@ ColumnLayout {
                                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                                     font.bold: monitor.own
                                     text: monitor.modelData.model
+                                    Accessible.ignored: true
                                 }
 
                                 QQC2.ToolTip.visible: monitorHover.hovered
                                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                                QQC2.ToolTip.text: modelData.name + "\n" + (!tickable ? ""
-                                    : own ? i18nd(td, "This dialog's monitor, always included. For another wallpaper here, change Wallpaper type above.")
-                                    : i18nd(td, "Click to add this monitor to the slideshow or remove it. On Apply, added monitors get this wallpaper and removed ones get Plasma's Image wallpaper. Spanned images cover the included monitors."))
+                                QQC2.ToolTip.text: modelData.name + "\n" + (tickable ? explanation : "")
                             }
                         }
                     }
@@ -1483,6 +1508,7 @@ ColumnLayout {
                                             show();
                                         }
                                         onEditingFinished: save()
+                                        Accessible.name: i18nd(td, "Size of %1", sizePopup.monitor ? sizePopup.monitor.name : "")
                                     }
 
                                     QQC2.ToolButton {
@@ -1490,6 +1516,7 @@ ColumnLayout {
                                         icon.name: "edit-undo"
                                         opacity: sizePopup.monitor && sizePopup.monitor.corrected ? 1 : 0
                                         enabled: !!sizePopup.monitor && sizePopup.monitor.corrected
+                                        Accessible.name: QQC2.ToolTip.text
                                         onClicked: {
                                             root.setMonitorSize(sizePopup.monitor, 0);
                                             sizeField.show();
@@ -1625,6 +1652,8 @@ ColumnLayout {
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 5
                         value: root.similarColorsStep
                         onMoved: root.setSimilarColors(value)
+                        Accessible.name: i18nd(td, "Similar colors")
+                        Accessible.description: root.strengthNames[value] || ""
 
                         QQC2.ToolTip.visible: hovered || pressed
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay

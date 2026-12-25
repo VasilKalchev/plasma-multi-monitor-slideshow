@@ -153,6 +153,7 @@ ColumnLayout {
                         Layout.rightMargin: Kirigami.Units.smallSpacing
                         checked: baseListItem.folderEnabled
                         onToggled: root.folderEnabledToggled(baseListItem.modelData, checked)
+                        Accessible.name: i18nd(td, "Use %1 in the slideshow", baseListItem.text)
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.text: i18nd(td, "Use this folder in the slideshow")
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay

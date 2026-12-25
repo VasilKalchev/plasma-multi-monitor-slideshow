@@ -41,9 +41,10 @@ ColumnLayout {
     // its height, so the two line up.
     property real headerHeight: 0
 
-    // Null for a folder that doesn't exist.
+    // Null until the folder has been read, and for one that doesn't exist.
     readonly property var files: folderModels.object && folderModels.object.settled && !folderModels.object.missing
                                  ? folderModels.object : null
+    readonly property bool missing: folderModels.object !== null && folderModels.object.missing
 
     // The rows of `files` in the order the grid shows them: shuffled for
     // Random, else sorted like the slideshow (compare() in images.js).
@@ -57,7 +58,15 @@ ColumnLayout {
         function onRowsInserted() { root.filesRevision++; }
         function onRowsRemoved() { root.filesRevision++; }
         function onModelReset() { root.filesRevision++; }
+        // As many files as before: one was renamed or replaced. The rows
+        // can be the same numbers then, and the grid would keep its cells.
+        function onDataChanged() {
+            root.relisting = true;
+            root.filesRevision++;
+            root.relisting = false;
+        }
     }
+    property bool relisting: false
     readonly property var rows: {
         root.filesRevision;
         const files = root.files;
@@ -136,7 +145,8 @@ ColumnLayout {
     // File names in the current size directory of the own cache and of
     // the freedesktop cache. A thumbnail is only asked for when its file
     // is listed: an Image given a file that doesn't exist logs a "Cannot
-    // open" warning, one per image without a thumbnail.
+    // open" warning, one per image without a thumbnail. With the
+    // freedesktop ones goes the time each was made.
     property var ownIndex: ({})
     property string ownIndexDir: ""
     property var sharedIndex: ({})
@@ -243,7 +253,7 @@ ColumnLayout {
                 var names = {};
                 if (String(folder) === String(wanted)) {
                     for (var i = 0; i < count; i++) {
-                        names[get(i, "fileName")] = true;
+                        names[get(i, "fileName")] = get(i, "fileModified").getTime();
                     }
                 }
                 root.sharedIndex = names;
@@ -258,8 +268,9 @@ ColumnLayout {
     // the URI and modification time, so an edited image gets a new
     // thumbnail) if it's there, else the freedesktop cache that Dolphin
     // and the file dialogs fill (keyed by the MD5 of the file's encoded
-    // URI): `cached`, or "" if neither has one. `save` is where a
-    // thumbnail made from the image itself goes.
+    // URI alone, so one older than the image isn't used): `cached`, or ""
+    // if neither has one. `save` is where a thumbnail made from the image
+    // itself goes.
     function thumbnailPlan(fileUrl, modified) {
         var uri = String(fileUrl);
         try {
@@ -273,7 +284,7 @@ ColumnLayout {
         var cached = "";
         if (root.ownIndex[name] === true && root.ownIndexDir === root.ownThumbnails + "/" + root.ownSize) {
             cached = own;
-        } else if (root.sharedSize !== "" && root.sharedIndex[Qt.md5(uri) + ".png"] === true
+        } else if (root.sharedSize !== "" && root.sharedIndex[Qt.md5(uri) + ".png"] >= mtime
                    && root.sharedIndexDir === root.sharedThumbnails + "/" + root.sharedSize) {
             cached = root.sharedThumbnails + "/" + root.sharedSize + "/" + Qt.md5(uri) + ".png";
         }
@@ -311,9 +322,8 @@ ColumnLayout {
             if (root.folder === "") {
                 return i18nd(td, "Images");
             }
-            const name = root.folder.replace(/\/+$/, "").split("/").pop();
-            const count = root.files ? root.files.count : 0;
-            return i18ndp(td, "%2: %1 image", "%2: %1 images", count, decodeURIComponent(name));
+            const name = decodeURIComponent(root.folder.replace(/\/+$/, "").split("/").pop());
+            return root.files ? i18ndp(td, "%2: %1 image", "%2: %1 images", root.files.count, name) : name;
         }
     }
 
@@ -387,7 +397,7 @@ ColumnLayout {
 
                 clip: true
                 opacity: root.folderEnabled ? 1 : 0.5
-                model: root.rows
+                model: root.relisting ? [] : root.rows
                 cellWidth: scroller.cellWidth
                 cellHeight: Math.round(cellWidth / root.thumbAspect)
 
@@ -543,9 +553,12 @@ ColumnLayout {
                     anchors.centerIn: parent
                     width: parent.width - Kirigami.Units.largeSpacing * 4
                     visible: grid.count === 0
-                    text: root.folder === ""
-                        ? i18nd(td, "Select a folder to see its images")
+                    text: root.folder === "" ? i18nd(td, "Select a folder to see its images")
+                        : root.missing ? i18nd(td, "This folder wasn't found")
+                        : !root.files ? i18nd(td, "Reading the folder…")
                         : i18nd(td, "There are no images in this folder")
+                    explanation: root.missing && !root.folder.startsWith("file:")
+                        ? i18nd(td, "A network folder has to be mounted on this computer first.") : ""
                 }
             }
         }

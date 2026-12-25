@@ -49,7 +49,7 @@ SCRIPTING = """(function (desktops, script) {
     new Function("desktops", "desktopsForActivity", "currentActivity", "screenGeometry", "screenCount", "print", script)(
         function () { return desktops; }, function () { return desktops; }, function () { return "now"; },
         function (screen) { return desktops[screen].geometry; }, desktops.length, function (text) { out += text; });
-    return out;
+    return [out, desktops.map(function (d) { return d.wallpaperPlugin; })];
 })""" % PLUGIN
 
 
@@ -93,7 +93,13 @@ class Desktop(wallpaper.Desktop):
         engine = QJSEngine()
         result = engine.evaluate(SCRIPTING).call([engine.evaluate("(" + json.dumps(desktops) + ")"), script])
         assert not result.isError(), result.toString()
-        return result.toString()
+        out, plugins = result.toVariant()
+        for i, plugin in enumerate(plugins):
+            if plugin == PLUGIN and i not in self.monitors:
+                self.plug(i, **self.stored.get(i, {}))
+            elif plugin != PLUGIN and i in self.monitors:
+                self.unplug(i)
+        return out
 
     def wait(self, seconds):
         for ask in glob.glob(os.path.join(self.asked, "*.ask")) if self.answers is not None else []:
@@ -132,6 +138,8 @@ class Page:
         self.engine = QQmlEngine()
         self.i18n = translations()
         self.engine.rootContext().setContextObject(self.i18n)
+        self.engine.rootContext().setContextProperty("dialogDesktop", i + 1)
+        self.engine.addImportPath(os.path.join(wallpaper.HERE, "stubs"))
         self.component = QQmlComponent(
             self.engine, QUrl.fromLocalFile(os.path.join(wallpaper.REPO, "contents/ui/config.qml")))
         properties = {"cfg_" + k: self.config.value(k) for k in self.config.keys() if not k.startswith("Command")}
@@ -142,6 +150,7 @@ class Page:
         self.window.resize(1100, 900)
         self.item.setParentItem(self.window.contentItem())
         self.item.setSize(self.window.size())
+        self.window.setColor(self.js("Kirigami.Theme.backgroundColor"))  # the dialog's
         self.window.show()
         self.window.requestActivate()
 
@@ -169,6 +178,20 @@ class Page:
         for c in text:
             QTest.keyClick(self.window, {"\t": Qt.Key.Key_Tab, "\n": Qt.Key.Key_Return}.get(c, c))
             self.desktop.wait(0.02)
+
+    def press(self, key, times=1):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        for _ in range(times):
+            QTest.keyClick(self.window, getattr(Qt.Key, "Key_" + key))
+            self.desktop.wait(0.02)
+
+    def accessible(self, item):
+        """What a screen reader gets for an item, given as code: its role,
+        its name and whether it is ticked."""
+        from PySide6.QtGui import QAccessible
+        i = QAccessible.queryAccessibleInterface(self.js(item))
+        return i.role().name, i.text(QAccessible.Text.Name), bool(i.state().checked)
 
     def select_all(self):
         from PySide6.QtCore import Qt
@@ -356,11 +379,16 @@ def a_time_picked_from_the_list(d):
         equal(page.js("cfg_SlideInterval"), page.js("intervalPresets[%d]" % picked), "after typing %r" % typed)
 
 
-SIZE_BUTTON = """(function find(i) {
-    if (i.toString().startsWith("SizeButton") && i.visible && i.index === %d) return i;
-    for (let k = 0; k < i.children.length; k++) { const f = find(i.children[k]); if (f) return f; }
-    return null;
-})(root)"""
+def item(condition):
+    """Code for the page's first item i, in reading order, that meets a condition."""
+    return """(function find(i) {
+        if (i.visible && (%s)) return i;
+        for (let k = 0; k < i.children.length; k++) { const f = find(i.children[k]); if (f) return f; }
+        return null;
+    })(root)""" % condition
+
+
+SIZE_BUTTON = item('i.toString().startsWith("SizeButton") && i.index === %d')
 
 
 @test()
@@ -401,6 +429,136 @@ def a_monitor_size_that_is_typed(d):
     equal(page.js("sizeField.text"), page.js("inchesText(monitors[1].reported)"))
     if os.environ.get("MMS_GRAB"):
         page.window.grabWindow().save(os.environ["MMS_GRAB"])
+
+
+# -- the other controls --
+
+MONITOR = item("i.tickable !== undefined && i.modelData.connector === 'DP-%d'")
+FOLDER_TICK = item("i.onToggled && i.parent.parent.folderEnabled !== undefined && i.parent.parent.index === %d")
+
+
+@test()
+def monitors_put_in_and_taken_out(d):
+    d.app.setApplicationName("plasmashell")
+    two_monitors_one_with_the_wallpaper(d)
+    page = d.dialog(0)
+    d.until(lambda: page.js(MONITOR % 2 + ".tickable"), "the monitors")
+    page.js("root.configurationChanged.connect(() => { root.updateState += '!'; })")
+    equal(page.accessible(MONITOR % 1), ("CheckBox", page.js("monitors[0].name"), True))
+    equal(page.accessible(MONITOR % 2), ("CheckBox", page.js("monitors[1].name"), False))
+    # This dialog's own stays in.
+    page.click(MONITOR % 1)
+    equal([page.js(MONITOR % 1 + ".shown"), page.js("updateState")], [True, ""])
+    page.click(MONITOR % 2)
+    equal([page.js(MONITOR % 2 + ".shown"), page.js("updateState")], [True, "!"], "Apply is on")
+    equal(page.accessible(MONITOR % 2)[2], True)
+    equal(list(d.monitors), [0], "before Apply")
+    page.apply()
+    d.until(lambda: len(d.monitors) == 2 and page.js("showOnState") == "", "the other monitor")
+    d.settle()
+    equal([d.folders(), d.colors()], [[["one"], ["one"]], [RED, RED]])
+    # With the keyboard.
+    reached = []
+    page.window.requestActivate()
+    d.until(lambda: page.window.isActive(), "the page")
+    page.js("intervalCombo.forceActiveFocus()")
+    for _ in range(12):
+        page.press("Tab")
+        reached += [i for i in (1, 2) if page.js(MONITOR % i + ".activeFocus")]
+        if 2 in reached:
+            break
+    equal(reached, [2], "reached with Tab")
+    equal(page.js(MONITOR % 2 + ".border.width"), 2)
+    if os.environ.get("MMS_GRAB"):
+        page.window.grabWindow().save(os.environ["MMS_GRAB"])
+    d.until(lambda: page.js("shellEntry('320,0').shown"), "the shell's new answer")
+    page.press("Space")
+    equal([page.js(MONITOR % 2 + ".shown"), page.js(MONITOR % 2 + ".activeFocus")], [False, True])
+    page.press("Space", 2)
+    page.apply()
+    d.until(lambda: len(d.monitors) == 1, "the other monitor to go")
+
+
+@test()
+def names_for_screen_readers(d):
+    two_monitors_one_with_the_wallpaper(d, ShowAdvancedSettings=True)
+    page = d.dialog(0)
+    equal(page.accessible(FOLDER_TICK % 0), ("CheckBox", "Use one in the slideshow", True))
+    equal(page.accessible("strengthSlider")[:2], ("Slider", "Similar colors"))
+    for i in (0, 1):
+        name = page.accessible(SIZE_BUTTON % i)[1]
+        assert page.js("monitors[%d].name" % i) in name and page.js("inchesText(monitors[%d].inches)" % i) in name, name
+    # In System Settings there's nothing to click.
+    equal(page.accessible(MONITOR % 1)[0], "StaticText")
+
+
+@test()
+def every_control_saves(d):
+    two_monitors_one_with_the_wallpaper(d, ShowAdvancedSettings=True, SpanPaths=[d.folder("two")],
+                                        MonitorSizes=["DP-2=40.0"])
+    d.plug(1, **{k: d.monitors[0][2].value(k) for k in d.monitors[0][2].keys() if not k.endswith("Default")})
+    d.settle()
+    page = d.dialog(0)
+
+    def key(item, *keys):
+        page.js(item + ".forceActiveFocus()")
+        for k in keys:
+            page.press(k)
+
+    one, two = d.folder("one"), d.folder("two")
+    match, center, entry = (item("i.text === '%s'" % t) for t in (
+        "Match physical sizes", "Always center on the bezel", "Next Spanned"))
+    steps = [
+        (lambda: key("fillCombo", "Down"), dict(SingleFillMode=0)),
+        (lambda: key("fillCombo", "Down"), dict(SingleFillMode=1)),
+        (lambda: key("backgroundCombo", "Down"), dict(SingleBlur=False)),
+        (lambda: page.js("colorButton.accepted('#0000ff')"), dict(SingleColor=BLUE)),
+        (lambda: key("strengthSlider", "Right"), dict(SimilarColors=True, SimilarColorsStrength=1)),
+        (lambda: key("strengthSlider", "Right"), dict(SimilarColors=True, SimilarColorsStrength=2)),
+        (lambda: key("strengthSlider", "Left", "Left"), dict(SimilarColors=False, SimilarColorsStrength=1)),
+        (lambda: page.click(center), dict(SpanFit=1)),
+        (lambda: page.click(center), dict(SpanFit=0)),
+        (lambda: page.click(match), dict(MatchPhysicalSize=False)),
+        (lambda: key("orderCombo", "Down", "Down"), dict(SlideshowOrder=2)),
+        (lambda: page.click(FOLDER_TICK % 0), dict(DisabledPaths=[one])),
+        (lambda: page.click(FOLDER_TICK % 0), dict(DisabledPaths=[])),
+        (lambda: page.js("singleFolders.pathsEdited(['%s', '%s'])" % (one, two)), dict(SinglePaths=[one], SpanPaths=[two])),
+        (lambda: page.js("setFolderEnabled('%s', false); spanFolders.pathsEdited([])" % two), dict(SpanPaths=[], DisabledPaths=[])),
+        (lambda: page.click("advancedCheck"), dict(ShowAdvancedSettings=False)),
+        (lambda: page.click("advancedCheck"), dict(ShowAdvancedSettings=True)),
+    ]
+    from PySide6.QtGui import QColor
+    for i, (step, changes) in enumerate(steps):
+        before = page.js("cfg_ConfigStamp")
+        d.wait(0.01)
+        step()
+        assert int(page.js("cfg_ConfigStamp")) > int(before), "step %d made no stamp" % i
+        page.apply()
+        for m in d.monitors:
+            got = {k: d.monitors[m][2].value(k) for k in changes}
+            equal({k: QColor(v).name() if k == "SingleColor" else v for k, v in got.items()}, changes,
+                  "step %d on monitor %d" % (i, m))
+    # The entries of the desktop's menu.
+    before = page.js("cfg_ConfigStamp")
+    page.click("menuButton")
+    d.until(lambda: page.js("menuPopup.opened"), "the menu's entries")
+    page.click(entry.replace("(root)", "(menuPopup.contentItem)"))
+    equal([page.js("cfg_ShowNextSpannedAction"), page.js("cfg_ConfigStamp") > before], [True, True])
+    page.js("menuPopup.close()")
+    # Defaults.
+    stamp = page.js("cfg_ConfigStamp")
+    page.js("cfg_SinglePaths = []; cfg_ConfigStamp = ''")
+    assert int(page.js("cfg_ConfigStamp")) > 1700000000000, page.js("cfg_ConfigStamp")
+    page.apply()
+    equal(d.folders(), [[], []])
+
+
+@test()
+def settings_out_of_range(d):
+    # From a file edited by hand: what the slideshow makes of them.
+    two_monitors_one_with_the_wallpaper(d, SlideshowOrder=7)
+    page = d.dialog(0)
+    equal([page.js("orderCombo.currentIndex"), d.js("SpanState.order")], [0, 0])
 
 
 # -- the lock screen's page --
@@ -461,6 +619,95 @@ def images_of_folders_named_with_characters_of_a_url(d):
         page.js("selectedFolder = cfg_SinglePaths[%d]" % i)
         d.wait(0.3)
         equal(page.js("folderImages.rows.length"), count)
+
+
+CELLS = """(function (found) {
+    (function look(i) {
+        if (i.thumbState !== undefined && i.parent) found.push(i);
+        for (let k = 0; k < i.children.length; k++) look(i.children[k]);
+    })(folderImages);
+    return found.sort((a, b) => a.index - b.index).map(%s);
+})([])"""
+SHOWN = CELLS % "i => i.fileName"
+THUMBNAILS = CELLS % "i => String(i.savePath === '' ? '' : (function find(p) {\
+    if (p.sourceSize !== undefined && p.source != '') return p.source;\
+    for (let k = 0; k < p.children.length; k++) { const f = find(p.children[k]); if (f) return f; }\
+    return '';\
+})(i))"
+
+
+def thumbnails(d, page):
+    d.until(lambda: page.js("folderImages.thumbsReady") and all(page.js(CELLS % "i => i.thumbState === 2")), "the thumbnails")
+
+
+@test()
+def images_that_are_renamed_or_replaced(d):
+    two_monitors_one_with_the_wallpaper(d, SlideshowOrder=1)
+    page = d.dialog(0)
+    d.until(lambda: page.js(SHOWN) == ["a.png", "b.png"], "the images")
+    folder = os.path.join(d.work, "one")
+    os.rename(os.path.join(folder, "a.png"), os.path.join(folder, "z.png"))
+    d.until(lambda: page.js(SHOWN) == ["b.png", "z.png"], "the new name")
+    # Replaced: another thumbnail.
+    thumbnails(d, page)
+    old = page.js(CELLS % "i => i.savePath")
+    d.picture("one/b.png", BLUE)
+    os.utime(os.path.join(folder, "b.png"), (1.6e9, 1.6e9))
+    d.until(lambda: page.js(CELLS % "i => i.fileModified.getTime()")[0] == 1.6e12, "the new image")
+    thumbnails(d, page)
+    new = page.js(CELLS % "i => i.savePath")
+    equal([a == b for a, b in zip(old, new)], [False, True])
+
+
+@test()
+def a_thumbnail_older_than_its_image(d):
+    import hashlib
+    two_monitors_one_with_the_wallpaper(d, SlideshowOrder=1)
+    # The file manager's, of the picture before and of the one there is.
+    for size in ("normal", "large", "x-large", "xx-large"):
+        for name, made in (("a", 1.5e9), ("b", 2e9)):
+            thumb = "cache/thumbnails/%s/%s" % (size, hashlib.md5(d.url("one/%s.png" % name).encode()).hexdigest() + ".png")
+            d.picture(thumb, GREEN)
+            os.utime(os.path.join(d.work, thumb), (made, made))
+    page = d.dialog(0)
+    thumbnails(d, page)
+    equal(["/thumbnails/" in t and t.endswith(".png") for t in page.js(THUMBNAILS)], [False, True], str(page.js(THUMBNAILS)))
+
+
+@test()
+def folders_with_nothing_to_show(d):
+    d.folder("empty")
+    d.plug(0, SinglePaths=[d.url("empty"), d.url("gone"), "smb://nas/pictures"], SlideInterval=0)
+    d.deleted += ["gone", "smb"]
+    page = d.dialog(0)
+    placeholder = item("i.explanation !== undefined && i.text !== undefined").replace("(root)", "(folderImages)")
+    header = item("i.toString().startsWith('InlineViewHeader')").replace("(root)", "(folderImages)")
+    for i, (text, title, explained) in enumerate((("There are no images in this folder", "empty: 0 images", False),
+                                                  ("This folder wasn't found", "gone", False),
+                                                  ("This folder wasn't found", "pictures", True))):
+        page.js("selectedFolder = cfg_SinglePaths[%d]" % i)
+        if i == 0:
+            page.js("selectedFolder = ''; selectedFolder = cfg_SinglePaths[0]")
+            equal(page.js(placeholder + ".text"), "Reading the folder…")
+        d.wait(0.3)
+        equal([page.js(placeholder + ".text"), page.js(header + ".text"), page.js(placeholder + ".explanation") != ""],
+              [text, title, explained])
+
+
+@test()
+def the_preview_of_very_many_images(d):
+    os.makedirs(os.path.join(d.work, "many"))
+    for i in range(40000):
+        open(os.path.join(d.work, "many", "%05d.jpg" % i), "w").close()
+    d.stored[0] = {"SinglePaths": [d.url("many")]}
+    page = d.dialog(0)
+    d.deleted.append("many")
+    page.js("colorPreview.turnsShown = 0")
+    page.js("colorPreview.show()")
+    d.until(lambda: page.js("colorPreview.sample.length") == 40000, "the preview", 30)
+    took = page.js("(function () { const t = Date.now(); colorPreview.shuffle(); return Date.now() - t; })()")
+    equal(len(set(page.js("colorPreview.sample"))), 40000)
+    assert took < 1000, "it took %d ms" % took
 
 
 if __name__ == "__main__":

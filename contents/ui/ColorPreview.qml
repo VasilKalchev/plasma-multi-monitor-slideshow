@@ -101,19 +101,18 @@ Window {
 
     property var sample: []
     function shuffle() {
-        const urls = [];
+        // An object: QML's Set looks through all it holds at every add.
+        const seen = {};
         for (let m = 0; m < folderModels.count; m++) {
             const model = folderModels.objectAt(m);
             if (!model || !model.settled || model.missing) {
                 continue;
             }
             for (let i = 0; i < model.count; i++) {
-                const url = String(model.get(i, "fileUrl"));
-                if (urls.indexOf(url) === -1) {
-                    urls.push(url);
-                }
+                seen[model.get(i, "fileUrl")] = true;
             }
         }
+        const urls = Object.keys(seen);
         for (let i = urls.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             const swap = urls[i];
@@ -342,6 +341,8 @@ Window {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 7
                     value: root.strength
                     onMoved: root.strengthEdited(value)
+                    Accessible.name: i18nd(td, "Similar colors")
+                    Accessible.description: root.strengthNames[value] || ""
                 }
                 QQC2.Label {
                     Layout.preferredWidth: root.strengthNameWidth

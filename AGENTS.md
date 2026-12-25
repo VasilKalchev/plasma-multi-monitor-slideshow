@@ -273,6 +273,12 @@ Kirigami and checking lessons that aren't about this plugin.
 - **`property var` arrays** don't reliably notify on in-place mutation
   (`.push()`, `.shift()`, index assignment). Always assign a new array
   (`.slice()` and modify the copy).
+- **`Set` and `Map` are slow in QML**: they look through everything they
+  hold at each `has()` and `add()`. For thousands of images use the keys of
+  an object.
+- **A list view given an equal array keeps its cells.** After a change
+  that only the cells' bindings could see, set the model to `[]` first
+  (`relisting` in `FolderImages.qml`).
 - **`Qt.callLater`** merges repeated calls with the same function, so code
   that every screen must run passes a fresh closure
   (`function () { root.x(); }`).

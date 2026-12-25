@@ -37,6 +37,22 @@
   before it in Display Configuration.
 - **Next Individual** on one monitor notices added and deleted images.
 - A monitor that is turned on as a mirror shows what its monitor does.
+- The first image after login sets the accent color too, if the color
+  scheme takes it from the wallpaper.
+- Monitors no longer go black for a moment when their size, scale or
+  arrangement changes (Qt 6.8 and later).
+- `contents/next.sh` works right away when the clock was set back after
+  login, as on computers that also run Windows.
+- Removing the last folder during a crossfade no longer brings the image
+  before it back.
+- In the settings, monitors can be put in the slideshow and taken out with
+  the keyboard (Tab and Space). Screen readers get names for them, the
+  folders' checkboxes, the monitors' sizes and the **Similar colors** slider.
+- The settings notice images that were renamed or replaced, also when the
+  file manager has a thumbnail of the old one, and say when a folder
+  wasn't found.
+- The **Similar colors** preview opens quickly with tens of thousands of
+  images. It could stop the desktop for seconds.
 
 ## 1.2.2 (2026-12-23)
 

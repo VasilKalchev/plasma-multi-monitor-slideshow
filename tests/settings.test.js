@@ -55,6 +55,14 @@ test("every setting is in main.xml and in the settings page, with the same defau
     }
 });
 
+test("every control that changes a setting stamps it", () => {
+    const edits = [...read(ui("config.qml")).matchAll(/ root(?:\.cfg_\w+|\["cfg_" \+ modelData\.key\]) = [^;]*;\s*(\S*)/g)];
+    assert.ok(edits.length >= 10, edits.length + " found");
+    for (const [text, next] of edits) {
+        assert.equal(next, "root.stamp();", text);
+    }
+});
+
 test("files that translate use the plugin's domain", () => {
     const id = JSON.parse(read(path.join(REPO, "metadata.json"))).KPlugin.Id;
     for (const file of fs.readdirSync(ui("")).filter((f) => f.endsWith(".qml"))) {

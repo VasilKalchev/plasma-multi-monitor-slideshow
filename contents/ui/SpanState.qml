@@ -869,8 +869,7 @@ QtObject {
         // Values the settings page can't produce (a config file edited by
         // hand): an unknown order is Random, as the page shows it, and an
         // interval that isn't 0 or a positive number is the default. 0
-        // switches the timer off. Intervals under a minute are kept; the
-        // page shows them as 1 minute.
+        // switches the timer off.
         var newOrder = sortOrder >= 1 && sortOrder <= 4 ? Math.floor(sortOrder) : 0;
         var before = _onShow();
         var wentBack = _backTick === tickCount && newOrder === order;
