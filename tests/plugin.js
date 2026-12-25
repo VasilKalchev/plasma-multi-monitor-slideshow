@@ -13,11 +13,14 @@ const REPO = path.dirname(__dirname);
 const ui = (name) => path.join(REPO, "contents", "ui", name);
 const read = (file) => fs.readFileSync(file, "utf8");
 
+// What the .js files see of Qt. A test can set the platform to "wayland".
+const platform = { pluginName: "xcb" };
+
 // A `.pragma library` file, as an object of its functions and variables.
 function library(name) {
     const source = read(ui(name)).replace(/^\.pragma library$/m, "");
     const names = [...source.matchAll(/^(?:function|var) (\w+)/gm)].map((m) => m[1]);
-    return new Function(source + "\nreturn { " + names.join(", ") + " };")();
+    return new Function("Qt", source + "\nreturn { " + names.join(", ") + " };")({ platform });
 }
 
 const Desk = library("desk.js");
@@ -220,4 +223,4 @@ function monitor(name, x, y, width, height, inches = 0) {
     };
 }
 
-module.exports = { REPO, read, ui, Desk, Images, Colors, spanState, mainQml, configQml, monitor };
+module.exports = { REPO, read, ui, platform, Desk, Images, Colors, spanState, mainQml, configQml, monitor };

@@ -27,12 +27,32 @@ function parseSizes(entries) {
     return sizes;
 }
 
-// The diagonal in inches the monitor reports (its EDID size, through Qt's
-// pixelDensity, which is in the same logical pixels as its width and
+// Pixels per millimetre as the monitor reports it (its EDID size, through
+// Qt's pixelDensity, which is in the same logical pixels as its width and
 // height); 0 if it reports none.
-function reportedInches(s) {
+//
+// On Wayland Qt gets a panel's size as it was made, also when the monitor
+// is turned to portrait, and averages the pixels per mm of the two sides:
+// height over width and width over height. That is (a + 1/a) / 2 times too
+// many, for a the monitor's shape: 17% for 16:9. X11's size is turned with
+// the monitor. A panel made in portrait can't be told from a turned one;
+// it is rare, and its size can be corrected. Exactly 100 DPI is
+// what Qt says when there is no size.
+function reportedDensity(s) {
     var d = s.pixelDensity;
-    return isFinite(d) && d > 0 ? Math.hypot(s.width, s.height) / d / 25.4 : 0;
+    if (!isFinite(d) || d <= 0) {
+        return 0;
+    }
+    if (s.height > s.width && Qt.platform.pluginName.indexOf("wayland") === 0 && Math.abs(d * 25.4 - 100) > 0.0001) {
+        return d / ((s.width / s.height + s.height / s.width) / 2);
+    }
+    return d;
+}
+
+// The diagonal in inches the monitor reports; 0 if it reports none.
+function reportedInches(s) {
+    var d = reportedDensity(s);
+    return d > 0 ? Math.hypot(s.width, s.height) / d / 25.4 : 0;
 }
 
 // Pixels per millimetre: from the user's correction if there is one, else
@@ -42,8 +62,7 @@ function density(s, sizes) {
     if (inches !== undefined) {
         return Math.hypot(s.width, s.height) / (inches * 25.4);
     }
-    var d = s.pixelDensity;
-    return isFinite(d) && d > 0 ? d : 0;
+    return reportedDensity(s);
 }
 
 // Screens at distinct positions; mirrored screens count once.

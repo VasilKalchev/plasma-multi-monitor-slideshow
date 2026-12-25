@@ -37,6 +37,9 @@
   before it in Display Configuration.
 - **Next Individual** on one monitor notices added and deleted images.
 - A monitor that is turned on as a mirror shows what its monitor does.
+- Spanned images have the right size on a monitor that is turned to
+  portrait, on Wayland. They were 17% too large on a 16:9 one, and the
+  settings showed too small a size for it.
 - The first image after login sets the accent color too, if the color
   scheme takes it from the wallpaper.
 - Monitors no longer go black for a moment when their size, scale or

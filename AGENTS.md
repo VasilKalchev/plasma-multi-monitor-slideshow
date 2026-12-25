@@ -336,6 +336,12 @@ Kirigami and checking lessons that aren't about this plugin.
   monitor to another connector. A monitor that reports neither is keyed by
   its connector name (`monitorKey()` in `desk.js`). Qt reports an unknown size as 100 DPI,
   not as 0, so a monitor without an EDID size looks plausible, not missing.
+- **A monitor turned to portrait** has a wrong `pixelDensity` on Wayland:
+  KWin sends the panel's size unturned, and Qt (6.12) divides by it all the
+  same. `reportedDensity()` in `desk.js` undoes that. If Qt starts to turn
+  the size, the correction has to go: a nested KWin
+  (see "Testing on the desktop") reports no sizes, so check it on a real
+  monitor, whose size under **Monitors** mustn't change when it's turned.
 - **Thumbnails** (`FolderImages.qml`): Qt decodes asynchronous images on
   one thread, newest request first, so the grid starts them itself, two at
   a time, visible cells first. Freedesktop thumbnail files are named by

@@ -4,7 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { REPO, read, Desk, mainQml, monitor } = require("./plugin.js");
+const { REPO, read, platform, Desk, mainQml, monitor } = require("./plugin.js");
 
 const LEFT = monitor("DP-1", 0, 206, 1920, 1080);
 const RIGHT = monitor("DP-2", 1920, 0, 2560, 1440);
@@ -235,6 +235,27 @@ test("a monitor of unknown size switches physical sizes off", () => {
     const desk = Desk.layout([LEFT, { ...RIGHT, pixelDensity: 0 }], true, {});
     assert.equal(desk.usePhys, false);
     assert.deepEqual(desk.list.map((s) => s.f), [1, 1]);
+});
+
+test("a monitor turned to portrait has the size it had", (t) => {
+    // 27 inches, 597x336 mm. X11 turns the size too, Wayland doesn't.
+    const flat = inMm(monitor("A", 0, 0, 2560, 1440), 597, 336);
+    const turned = (w, h) => inMm(monitor("B", 2560, 0, 1440, 2560), w, h);
+    // How many of A's pixels one of the other's is as large as.
+    const pixel = (other) => {
+        const [a, b] = Desk.layout([flat, other], true, {}).list;
+        return b.f / a.f;
+    };
+    near(pixel(turned(336, 597)), 1, 0.001);
+    platform.pluginName = "wayland";
+    t.after(() => { platform.pluginName = "xcb"; });
+    near(pixel(turned(597, 336)), 1, 0.001);
+    near(Desk.reportedInches(turned(597, 336)), Desk.reportedInches(flat), 0.01);
+    // At 150%, in logical pixels.
+    near(pixel(inMm(monitor("B", 2560, 0, 960, 1707), 597, 336)), 1.5, 0.001);
+    // One that reports no size: Qt says 100 DPI.
+    const unknown = { ...monitor("C", 2560, 0, 1080, 1920), pixelDensity: 100 / 25.4 };
+    near(Desk.reportedInches(unknown), Math.hypot(1080, 1920) / 100, 1e-6);
 });
 
 test("offsets past the monitors' height difference and gaps are kept", () => {
