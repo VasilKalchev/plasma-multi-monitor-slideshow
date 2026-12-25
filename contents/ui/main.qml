@@ -72,6 +72,18 @@ WallpaperItem {
     readonly property bool isSpanTurn: SpanState.isSpanTurn
     property string currentSource: isSpanTurn ? SpanState.currentSpanImage : computeMySingleSource()
 
+    // Qt.callLater() for a function of this screen's. A fresh closure each
+    // time, as callLater merges calls to the same function, and not once the
+    // wallpaper has gone (`root` is null then): the monitor was unplugged or
+    // taken out of the slideshow.
+    function later(f) {
+        Qt.callLater(function () {
+            if (root) {
+                f();
+            }
+        });
+    }
+
     // The natural sizes of spanned images are kept in SpanState, so an
     // image that has been shown once is never probed again, and one screen
     // probes it for all of them. Without the cache, a short rotation
@@ -194,9 +206,11 @@ WallpaperItem {
                 layer.opacity = 0;
                 front = layer;
             }
+            accentDue = true;
             if (layer.opacity < 1) {
-                accentDue = true;
                 layer.fadeTo(1);
+            } else {
+                tellAccentColor(); // the first picture doesn't fade in
             }
         }
     }
@@ -315,6 +329,10 @@ WallpaperItem {
             release(pending);
         }
         if (!hasFolders() && front.picture !== "") {
+            if (front.fadingIn) {
+                // The picture under it goes now, or it would come back.
+                front.finishFade();
+            }
             front.fadeTo(0);
         }
     }
@@ -400,7 +418,7 @@ WallpaperItem {
         if (url !== "") {
             SpanState.setColors(url, colors);
         }
-        Qt.callLater(function () { root.readNextColor(); });
+        later(function () { root.readNextColor(); });
     }
     readonly property bool similarColors: cfg.SimilarColors === true
     onSimilarColorsChanged: SpanState.matchColors = similarColors
@@ -548,16 +566,20 @@ WallpaperItem {
     // of one desktop running the plugin; Plasma passes the change to that
     // desktop's wallpaper, which advances the slideshow every screen
     // shares. The stored value also arrives as a change when the
-    // wallpaper starts, so a command older than the wallpaper is ignored,
-    // and so is one already carried out (System Settings' Set for all
-    // screens copies it to every monitor). Not in sharedKeys: copying it
-    // to the other screens would advance once per screen.
-    readonly property real createdAt: Date.now()
+    // wallpaper starts, and System Settings' Set for all screens copies it
+    // to every monitor, whenever that is. So only a command of the last few
+    // seconds counts, and only once. The script takes its time from this
+    // very process, so the two agree even after the clock was set back,
+    // which happens after login on a PC that runs Windows too. Not in
+    // sharedKeys: copying it to the other screens would advance once per
+    // screen.
+    readonly property int commandLife: 10000
+    property bool started: false
     readonly property string command: cfg.Command || ""
     onCommandChanged: {
         var parts = command.split(" ");
         var time = Number(parts[1]);
-        if (!(time > createdAt && time > SpanState.lastCommandTime)
+        if (!started || !(Math.abs(Date.now() - time) < commandLife) || time === SpanState.lastCommandTime
                 || ["next", "previous", "individual", "spanned", "color"].indexOf(parts[0]) === -1) {
             return;
         }
@@ -641,7 +663,7 @@ WallpaperItem {
         // Tear the models down (and their threads with them). Deferred: this
         // runs inside the last model's own status handler.
         var gen = _scanGeneration;
-        Qt.callLater(function () {
+        later(function () {
             if (root._scanGeneration === gen) {
                 root._scanJobs = [];
                 root._scanResults = [];
@@ -720,8 +742,7 @@ WallpaperItem {
     property int lastTick: SpanState.scanRound
     onLastTickChanged: {
         syncConfig();
-        // A fresh closure per screen: callLater merges calls to the same function.
-        Qt.callLater(function () { root._afterTick(); });
+        later(function () { root._afterTick(); });
     }
     function _afterTick() {
         rescan();
@@ -740,7 +761,7 @@ WallpaperItem {
         target: SpanState
         function onFollowingChanged() {
             if (!SpanState.following) {
-                Qt.callLater(function () { if (root) { root.rescan(); } });
+                root.later(function () { root.rescan(); });
             }
         }
     }
@@ -763,9 +784,10 @@ WallpaperItem {
 
     // A list, and a color, read from the settings can stay a reference to
     // them (see "A QML value type" in AGENTS.md): a color kept that way was
-    // lost when its monitor was unplugged.
+    // lost when its monitor was unplugged. Array.isArray() is false for a
+    // list from the settings, whose slice() makes a real one.
     function _copyOf(value) {
-        if (Array.isArray(value)) {
+        if (value && typeof value === "object" && typeof value.slice === "function") {
             return value.slice();
         }
         return value && value.r !== undefined ? Qt.color(String(value)) : value;
@@ -780,13 +802,21 @@ WallpaperItem {
         adoptSharedConfig();
     }
 
+    property list<string> _strings
     function adoptSharedConfig() {
         var shared = SpanState.sharedConfig;
         if (shared === null || SpanState.configStamp <= _stampOf(cfg.ConfigStamp)) {
             return;
         }
         for (var i = 0; i < sharedKeys.length; i++) {
-            cfg[sharedKeys[i]] = _copyOf(shared[sharedKeys[i]]);
+            var value = _copyOf(shared[sharedKeys[i]]);
+            if (Array.isArray(value)) {
+                // As a list of strings, the settings' own type, not as a
+                // JavaScript array.
+                _strings = value;
+                value = _strings;
+            }
+            cfg[sharedKeys[i]] = value;
         }
         cfg.ConfigStamp = String(SpanState.configStamp);
         cfg.writeConfig();
@@ -814,10 +844,8 @@ WallpaperItem {
     // is per settings and tick).
     readonly property string ownStamp: cfg.ConfigStamp || ""
     onOwnStampChanged: {
-        // `root` is null by then if this monitor was just taken out of the
-        // slideshow.
-        Qt.callLater(function () { if (root) { root.syncConfig(); } });
-        Qt.callLater(function () { if (root) { root.rescan(); } });
+        later(function () { root.syncConfig(); });
+        later(function () { root.rescan(); });
     }
 
     // -- keeping geometry current --
@@ -865,9 +893,8 @@ WallpaperItem {
     }
     // Deferred: the name is first read while a binding that depends on
     // SpanState.screens (currentSource) is being worked out, and counting
-    // the screen then made that binding a loop. A fresh closure per
-    // screen: callLater merges calls to the same function.
-    onMyScreenNameChanged: Qt.callLater(function () { root.countScreen(); })
+    // the screen then made that binding a loop.
+    onMyScreenNameChanged: later(function () { root.countScreen(); })
     Component.onDestruction: {
         releaseProbe(layerA);
         releaseProbe(layerB);
@@ -990,7 +1017,8 @@ WallpaperItem {
         SpanState.logDesk(deskLayout());
         syncConfig();
         SpanState.startFollowing(hasFolders());
-        Qt.callLater(function () { root.rescan(); });
+        later(function () { root.rescan(); });
+        started = true;
     }
 
     Item {
@@ -1000,6 +1028,7 @@ WallpaperItem {
         ImageLayer {
             id: layerA
             z: root.front === layerA ? 1 : 0
+            shown: root.front === layerA && root.pending !== layerA
             singleFillMode: root.singleFillMode
             blurBackdrop: root.singleBlur
             backdropColor: root.singleColor
@@ -1012,6 +1041,7 @@ WallpaperItem {
         ImageLayer {
             id: layerB
             z: root.front === layerB ? 1 : 0
+            shown: root.front === layerB && root.pending !== layerB
             opacity: 0
             singleFillMode: root.singleFillMode
             blurBackdrop: root.singleBlur

@@ -67,6 +67,20 @@ Image {
                    : shrunk ? Image.PreserveAspectFit : singleFillMode
     asynchronous: true
     cache: false
+    // The picture on show is decoded again when its size changes (monitors
+    // that come, go or move, their sizes, the display scaling). It stays
+    // until then, rather than leave the monitor black. Not while a new
+    // picture is loading (`shown`, from main.qml), which may be decoded
+    // twice (decodeAgain()) and mustn't be seen before. Qt has this since 6.8.
+    property bool shown: false
+    onShownChanged: retain(shown)
+    function retain(on) {
+        [layer, backdrop].forEach(function (image) {
+            if (image.retainWhileLoading !== undefined) {
+                image.retainWhileLoading = on;
+            }
+        });
+    }
     // Photos taken with the camera on its side say so in their EXIF data.
     autoTransform: true
     // In the monitor's own pixels: with display scaling, one of the item's

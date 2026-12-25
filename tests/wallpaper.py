@@ -75,12 +75,21 @@ class Desktop:
             def i18nd(self, domain, text):
                 return text
 
+        class Files(QObject):
+            @Slot(int)
+            def write(_, i):
+                config = self.configs[i]
+                self.written.setdefault(i, []).append({k: config.value(k) for k in config.keys()})
+
         self.app = app
         self.work = work
         self.engine = QQmlEngine()
         self.engine.addImportPath(os.path.join(HERE, "stubs"))
         self.i18n = I18n()
         self.engine.rootContext().setContextObject(self.i18n)
+        self.files = Files()
+        self.configs = {}
+        self.written = {}  # monitor -> its settings at each writeConfig()
         self.monitors = {}
         self.components = []
         self.stamp = 1000
@@ -93,24 +102,26 @@ class Desktop:
         from PySide6.QtQuick import QQuickWindow
         config = settings(values)
         QQmlEngine.setObjectOwnership(config, QQmlEngine.ObjectOwnership.CppOwnership)
+        self.configs[i] = config
         main = QQmlComponent(self.engine, QUrl.fromLocalFile(os.path.join(REPO, "contents/ui/main.qml")))
         self.components.append(main)  # PySide deletes what it made along with it
         # Plasma's has one more method, writeConfig().
-        with_write = self.engine.evaluate("""(function (map) {
+        with_write = self.engine.evaluate("""(function (map, files, i) {
             return new Proxy(map, { get: function (t, key) {
-                return key === "writeConfig" ? function () {} : key === "keys" ? function () { return t.keys(); } : t[key];
+                return key === "writeConfig" ? function () { files.write(i); }
+                     : key === "keys" ? function () { return t.keys(); } : t[key];
             } });
-        })""").call([self.engine.newQObject(config)])
-        wall = main.createWithInitialProperties({"configuration": with_write})
-        if wall is None:
-            raise RuntimeError(main.errorString())
+        })""").call([self.engine.newQObject(config), self.engine.newQObject(self.files), i])
         screen = self.app.screens()[i]
         window = QQuickWindow()
         window.setScreen(screen)
         window.setGeometry(screen.geometry())
         window.setColor("black")
-        wall.setParentItem(window.contentItem())
-        wall.setSize(window.size())
+        # Plasma too gives it its place and size before its bindings run.
+        wall = main.createWithInitialProperties({"configuration": with_write, "parent": window.contentItem(),
+                                                 "width": window.width(), "height": window.height()})
+        if wall is None:
+            raise RuntimeError(main.errorString())
         window.show()
         config.setParent(wall)  # gone with it, as in Plasma
         self.monitors[i] = (window, wall, config)
@@ -293,6 +304,13 @@ def settings_reach_the_other_monitor(d):
     d.start(SinglePaths=[d.folder("one")])
     d.change(1, SinglePaths=[d.folder("two")])
     equal(d.colors(), [GREEN, GREEN])
+    # Stored there too, once and whole.
+    equal([(w["SinglePaths"], w["ConfigStamp"]) for w in d.written[0]], [([d.folder("two")], str(d.stamp))])
+    equal(1 in d.written, False, "Plasma writes the ones of the dialog's monitor")
+    # And kept when the monitor they were changed on is gone.
+    d.unplug(1)
+    d.wait(0.1)
+    equal(d.js("SpanState.sharedConfig.SinglePaths.join()"), d.folder("two"))
 
 
 @test(ONE)
@@ -458,6 +476,60 @@ def quick_nexts_recolor_the_desktop_once(d):
     equal(d.js("back.picture"), "")
 
 
+@test(ONE)
+def the_first_picture_recolors_the_desktop_too(d):
+    d.picture("one/a.png", RED)
+    d.plug(0, SinglePaths=[d.folder("one")], SlideInterval=0)
+    d.js("root.accentColorChanged.connect(function () { SpanState._loggedCounts += '!'; })")
+    d.until(lambda: d.js("front.status") == 1, "the picture")
+    d.settle()
+    equal(d.js("SpanState._loggedCounts").count("!"), 1)
+
+
+@test()
+def a_monitor_plugged_in_shows_its_picture_at_once(d):
+    d.picture("one/a.png", RED)
+    values = dict(SinglePaths=[d.folder("one")], SlideInterval=0)
+    d.start(**values)
+    d.unplug(1)
+    d.wait(0.1)
+    d.plug(1, **values)
+    # Before the geometry is worked out again, 1.5 s later.
+    d.until(lambda: d.color(1) == RED, "the picture", 1)
+
+
+@test()
+def a_monitor_that_goes_in_the_middle_of_a_change(d):
+    for i in range(4):
+        d.picture("one/%d.png" % i, "#%02x0000" % (15 * i + 60))
+    d.start(SinglePaths=[d.folder("one")])
+    # Before what it left for later runs. A warning fails the test.
+    d.js("SpanState.step('next')", 0)
+    d.unplug(1)
+    d.settle()
+    d.js("SpanState.step('next')", 0)
+    d.settle()
+    assert d.color(0) != "#000000"
+
+
+@test()
+def the_picture_stays_while_it_is_decoded_again(d):
+    d.picture("wide/a.jpg", RED, "6000x3375")
+    d.picture("one/b.jpg", RED, "6000x3375")
+    d.start(SpanPaths=[d.folder("wide")])
+    for i, what in enumerate(("a spanned picture", "an individual one")):
+        if i == 1:
+            d.change(0, SpanPaths=[], SinglePaths=[d.folder("one")])
+        loading = 0
+        d.js("(function () { front.geom = Object.assign({}, front.geom, { w: front.geom.w * 1.5, h: front.geom.h * 1.5 }); })()")
+        while d.js("front.status") != 1:
+            loading += 1
+            equal(d.color(0), RED, what)
+            d.wait(0.002)
+        assert loading > 0, "it wasn't decoded again"
+        equal(d.color(0), RED, what)
+
+
 @test()
 def without_folders_the_picture_goes(d):
     d.picture("one/a.png", RED)
@@ -478,6 +550,13 @@ def without_folders_the_picture_goes(d):
     d.until(lambda: d.js("front.opacity") < 0.7, "the fade")
     d.change(0, DisabledPaths=[])
     equal(d.colors(), [RED, RED])
+    # During the crossfade from another picture.
+    d.picture("two/b.png", GREEN)
+    d.change(0, wait=False, SinglePaths=[d.folder("two")])
+    d.until(lambda: 0.2 < d.js("front.opacity") < 0.8 and d.js("front.fadingIn"), "the crossfade")
+    d.change(0, SinglePaths=[])
+    equal(d.colors(), ["#000000", "#000000"])
+    equal(d.js("[layerA.picture, layerB.picture]"), ["", ""])
 
 
 @test(ONE)
@@ -539,6 +618,119 @@ def previous(d):
     d.settle()
     equal(d.colors()[1], seen[0][1])
     assert d.colors()[0] not in (seen[0][0], seen[0][1], "#000000"), d.colors()
+
+
+@test()
+def changes_by_itself(d):
+    for i in range(6):
+        d.picture("one/%d.png" % i, "#%02x0000" % (15 * i + 60))
+    d.start(SinglePaths=[d.folder("one")], SlideInterval=1, SlideshowOrder=1)
+    tick = d.js("SpanState.tickCount")
+    started = time.monotonic()
+    d.until(lambda: d.js("SpanState.tickCount") == tick + 3, "three changes")
+    took = time.monotonic() - started
+    assert 2 < took < 3.5, "three changes in %.1f s" % took
+    # Never.
+    d.change(0, SlideInterval=0)
+    tick, shown = d.js("SpanState.tickCount"), d.colors()
+    d.wait(1.5)
+    equal([d.js("SpanState.tickCount"), d.colors()], [tick, shown])
+    d.next()
+    assert d.colors() != shown
+
+
+@test()
+def a_folder_that_gets_its_first_picture_later(d):
+    d.start(SinglePaths=[d.folder("one")], SlideInterval=0)
+    equal([d.js("loading", i) for i in d.monitors], [False, False])
+    equal(d.colors(), ["#000000", "#000000"])
+    equal(d.js("[SpanState._emptyRetry.running, SpanState._emptyRetry.interval]"), [True, 30000])
+    d.picture("one/a.png", RED)
+    d.js("SpanState._emptyRetry.interval = 200")
+    d.until(lambda: d.js("SpanState.singleImages.length") == 1, "another scan", 2)
+    d.settle()
+    equal(d.colors(), [RED, RED])
+    equal(d.js("SpanState._emptyRetry.running"), False)
+
+
+@test()
+def without_any_folder_the_splash_screen_goes(d):
+    d.start()
+    equal([d.js("loading", i) for i in d.monitors], [False, False])
+    equal(d.colors(), ["#000000", "#000000"])
+
+
+@test(ONE)
+def pictures_that_can_not_be_loaded(d):
+    for name in ("one/a.png", "one/c.png", "wide/e.png"):
+        path = os.path.join(d.work, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write("not a picture")
+    d.picture("one/b.png", GREEN)
+    d.picture("one/d.png", RED)
+    d.deleted += ["one/a.png", "one/c.png", "wide/e.png"]
+    d.start(SinglePaths=[d.folder("one")], SpanPaths=[d.folder("wide")], SlideshowOrder=1)
+    # The first one: nothing to show, and nothing to wait for.
+    equal([d.color(0), d.js("loading")], ["#000000", False])
+    tries = "(function () { [layerA, layerB].forEach(function (l) { l.sourceChanged.connect(function () {" \
+            " if (l.source != '') { SpanState._probing._loads = (SpanState._probing._loads || 0) + 1; } }); }); })()"
+    d.js(tries)
+    d.next()
+    equal(d.color(0), GREEN)
+    # Between others: the one before it stays, and isn't tried again at
+    # every scan.
+    d.next()
+    equal([d.color(0), d.js("SpanState._probing._loads"), d.js("pending === null")], [GREEN, 2, True])
+    d.js("rescan()")
+    d.js("showCurrent()")
+    d.settle()
+    equal(d.js("SpanState._probing._loads"), 2)
+    d.next()
+    equal(d.color(0), RED)
+    # A spanned one, which can't be measured either.
+    d.next()
+    equal([d.js("currentSource").split("/")[-1], d.color(0), d.js("pending === null")], ["e.png", RED, True])
+    d.next()
+    d.next()
+    equal(d.color(0), GREEN)
+
+
+@test()
+def commands_from_next_sh(d):
+    for i in range(12):
+        d.picture("one/%02d.png" % i, "#%02x0000" % (15 * i + 60))
+    d.picture("one/12.png", GREEN)
+    d.picture("one/13.png", GREEN)
+    d.start(SinglePaths=[d.folder("one")], SlideshowOrder=1, Command="next %d" % (time.time() * 1000))
+    equal([d.js("SpanState.tickCount"), d.js("cfg.Command.length > 0")], [0, True], "one stored before Plasma started")
+
+    def send(command, i=0):
+        """Which monitors changed."""
+        before = d.colors()
+        d.monitors[i][2].insert("Command", command)
+        d.settle()
+        return [a != b for a, b in zip(before, d.colors())]
+
+    def now(seconds=0):
+        return (time.time() + seconds) * 1000
+
+    first = "next %d" % now()
+    equal(send(first), [True, True])
+    equal(send(first, 1), [False, False], "copied by Set for all screens")
+    equal(send("next %d" % now(-3600)), [False, False], "an old one, copied")
+    equal(send("individual %d DP-2" % now()), [False, True])
+    equal(send("individual %d DP-1" % now(), 1), [True, False])
+    equal(send("previous %d" % now()), [True, False])
+    for bad in ("bogus %d" % now(), "next", "next soon", ""):
+        equal(send(bad), [False, False], bad)
+    d.monitors[0][2].insert("Command", "color %d #00ff00" % now())
+    d.until(lambda: d.js("SpanState.searchWanted.length") == 0, "the colors", 20)
+    d.settle()
+    equal(d.colors(), [GREEN, GREEN])
+    # The clock is set back an hour, after the last command and the start.
+    d.js("SpanState.lastCommandTime = %d" % now(3600))
+    equal(send("next %d" % now()), [True, True])
 
 
 @test()
