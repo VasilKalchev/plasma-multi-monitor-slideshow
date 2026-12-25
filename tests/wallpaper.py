@@ -541,6 +541,21 @@ def previous(d):
     assert d.colors()[0] not in (seen[0][0], seen[0][1], "#000000"), d.colors()
 
 
+@test()
+def next_on_one_monitor_scans_the_folders(d):
+    for i in range(6):
+        d.picture("one/%d.png" % i, "#%02x0000" % (15 * i + 60))
+    d.start(SinglePaths=[d.folder("one")], SlideshowOrder=1)
+    # The next in line goes, and another one comes.
+    d.deleted.append("one/2.png")
+    os.remove(os.path.join(d.work, "one/2.png"))
+    d.picture("one/25.png", GREEN)
+    d.js("nextIndividualAction.triggered()", 0)
+    d.settle()
+    equal(d.images(), ["one/%s.png" % i for i in (0, 1, 25, 3, 4, 5)])
+    equal(d.colors(), [GREEN, "#4b0000"])
+
+
 class Restarts:
     """Plasma's desktop, started and stopped: each time a new engine, and
     with it a new SpanState."""

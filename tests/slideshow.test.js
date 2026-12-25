@@ -100,17 +100,18 @@ test("sorted orders: by name and date, ties by URL", () => {
     assert.deepEqual(sorted(4), ["x/b", "x/a", "y/a"]);
 });
 
-test("Next Spanned and Next Individual go to the turn that stepping would reach", () => {
+test("Next Spanned and Next Individual go to the turn that stepping would reach, but not to the image on show", () => {
     for (const order of [0, 1]) {
         for (const seed of SEEDS) {
             for (const kind of ["spanned", "individual"]) {
                 const jump = start(TWO, 2, 15, { seed, order });
                 const walk = start(TWO, 2, 15, { seed, order });
                 for (let i = 0; i < 25; i++) {
+                    const before = jump.currentSpanImage;
                     jump.step(kind);
                     do {
                         walk.advance();
-                    } while (walk.isSpanTurn !== (kind === "spanned"));
+                    } while (walk.isSpanTurn !== (kind === "spanned") || (walk.isSpanTurn && walk.currentSpanImage === before));
                     assert.equal(jump.tickCount, walk.tickCount);
                     assert.equal(jump.currentSpanImage, walk.currentSpanImage);
                 }
@@ -263,6 +264,201 @@ test("added images change nothing on show, in every order, turn and lap", () => 
     }
 });
 
+test("sorted orders: the spanned image on show is gone, so on to what comes after it", () => {
+    const row = (s) => [...new Set(values(s.shown()))].join("");
+    const turns = (s, n) => Array.from({ length: n }, () => { s.advance(); return row(s); });
+    const all = "acegikmo";
+    for (const lap of [0, 1, 2]) {
+        const at = (span) => {
+            const s = spanState(TWO);
+            s.load([..."dhlp"], [...all], { order: 1 });
+            assert.deepEqual([row(s), ...turns(s, 7)], ["ac", "d", "eg", "h", "ik", "l", "mo", "p"]);
+            turns(s, 8 * lap);
+            while (row(s) !== span) {
+                s.advance();
+            }
+            return s;
+        };
+        // Deleted, or its whole folder unticked.
+        let s = at("h");
+        s.load([..."dlp"], [...all], { order: 1 });
+        assert.deepEqual([row(s), ...turns(s, 6)], ["ik", "l", "mo", "p", "ac", "d", "eg"]);
+        s = at("h");
+        s.load([], [...all], { order: 1 });
+        assert.deepEqual([row(s), ...turns(s, 4)], ["ik", "mo", "ac", "eg", "ik"]);
+        s = at("p");
+        s.load([..."dhl"], [...all], { order: 1 });
+        assert.deepEqual([row(s), ...turns(s, 2)], ["ac", "d", "eg"]);
+        // Nothing is left before it.
+        s = at("d");
+        s.load([..."hlp"], [..."gikmo"], { order: 1 });
+        assert.deepEqual([row(s), ...turns(s, 2)], ["gi", "h", "km"]);
+        // Previous shows something else when it goes.
+        s = at("h");
+        s.step("previous");
+        s.load([..."dlp"], [...all], { order: 1 });
+        assert.equal(row(s), "eg");
+        assert.deepEqual(turns(s, 2), ["ik", "l"]);
+        // Other folders: from their first image.
+        s = at("h");
+        s.load([..."FJ"], [..."ABCDEGHI"], { order: 1, settings: "b" });
+        assert.deepEqual([row(s), ...turns(s, 3)], ["AB", "CD", "EG", "F"]);
+    }
+});
+
+test("sorted orders: a new order, or folders that come late, start at the first image", () => {
+    for (const changes of [1, 17, 30]) {
+        const s = start(TWO, 0, 30);
+        for (let i = 0; i < changes; i++) {
+            s.advance();
+        }
+        for (const [order, first] of [[1, "i000,i001"], [2, "i029,i028"], [1, "i000,i001"]]) {
+            s.load([], files("i", 30), { order });
+            assert.equal(String(values(s.shown())), first, "order " + order);
+            s.advance();
+            s.advance();
+        }
+        // By way of Random, whose list is in the same order.
+        s.load([], files("i", 30), { order: 0 });
+        s.advance();
+        s.load([], files("i", 30), { order: 1 });
+        assert.equal(String(values(s.shown())), "i000,i001");
+        s.advance();
+        assert.equal(String(values(s.shown())), "i002,i003");
+    }
+    const s = start(TWO, 0, 0, { order: 1 });
+    for (let i = 0; i < 6; i++) {
+        s.advance(); // _emptyRetry
+        s.load([], [], { order: 1 });
+    }
+    s.load([], files("i", 30), { order: 1 });
+    assert.deepEqual(values(s.shown()), ["i000", "i001"]);
+});
+
+test("sorted orders: at the end of the list too, the line goes on after what Next Individual took", () => {
+    const s = start(TWO, 0, 9, { order: 1 });
+    for (let i = 0; i < 4; i++) {
+        s.advance();
+    }
+    assert.deepEqual(values(s.shown()), ["i008", "i000"]);
+    s.nextOn("DP-1");
+    assert.deepEqual(values(s.shown()), ["i001", "i000"]);
+    for (const next of [["i002", "i003"], ["i004", "i005"], ["i006", "i007"], ["i008", "i000"]]) {
+        s.advance();
+        assert.deepEqual(values(s.shown()), next);
+    }
+});
+
+test("sorted orders: images added at the end of the list don't cost the spanned ones there", () => {
+    const s = spanState(TWO);
+    const spans = ["a0", "z0", "z1"], singles = files("i", 9);
+    s.load(spans, singles, { order: 1 });
+    while (values(s.shown())[0] !== "i008") {
+        s.advance();
+    }
+    s.load(spans, [...singles, "i0045"], { order: 1 });
+    assert.deepEqual(values(s.shown()), ["i008", "i000"]);
+    for (const next of ["z0", "z1", "a0", "i001"]) {
+        s.advance();
+        assert.equal(values(s.shown())[0], next);
+    }
+});
+
+test("sorted orders: the monitors keep their images when others come, go or move", () => {
+    const left = monitor("HDMI-A-1", -1920, 0, 1920, 1080);
+    const s = start(TWO, 0, 20, { order: 1 });
+    s.setScreens([...TWO, left]);
+    assert.deepEqual(s.shown(), { "DP-1": "i000", "DP-2": "i001", "HDMI-A-1": "i002" });
+    s.advance();
+    assert.deepEqual(s.shown(), { "HDMI-A-1": "i003", "DP-1": "i004", "DP-2": "i005" }, "left to right again");
+    s.setScreens([TWO[1]]);
+    assert.deepEqual(s.shown(), { "DP-2": "i005" });
+    s.setScreens([{ ...TWO[0], virtualX: 1920 }, { ...TWO[1], virtualX: 0 }]);
+    assert.deepEqual(s.shown(), { "DP-1": "i004", "DP-2": "i005" });
+    s.advance();
+    assert.deepEqual(s.shown(), { "DP-2": "i006", "DP-1": "i007" });
+});
+
+test("sorted orders: the image of a monitor that joins isn't the next one again", () => {
+    for (const before of ["previous", "nextOn", "scan"]) {
+        const s = start(TWO, 0, 20, { order: 1 });
+        s.advance();
+        s.advance();
+        if (before === "previous") {
+            s.step("previous");
+        } else if (before === "nextOn") {
+            s.nextOn("DP-1");
+        } else {
+            s.load([], files("i", 20).concat("i0095"), { order: 1 });
+        }
+        const two = s.shown();
+        s.setScreens(THREE);
+        const three = s.shown();
+        assert.deepEqual([three["DP-1"], three["DP-2"]], values(two));
+        s.advance();
+        assert.ok(!values(s.shown()).some((u) => values(three).includes(u)), before + ": " + values(s.shown()) + " after " + values(three));
+        assert.equal(values(s.shown())[0], files("i", 20)[Number(three["DP-3"].slice(1)) + 1]);
+    }
+});
+
+test("a mirror that joins shows what its monitor does", () => {
+    // Its name comes before or after the monitor's.
+    for (const name of ["HDMI-A-1", "DP-0"]) {
+        const mirror = monitor(name, 1920, 0, 1920, 1080);
+        for (const order of [0, 1]) {
+            for (const change of [(s) => s.nextOn("DP-2"), (s) => s.step("previous"), () => {}]) {
+                const s = start(TWO, 0, 20, { order });
+                s.advance();
+                change(s);
+                const two = s.shown();
+                s.setScreens([...TWO, mirror]);
+                assert.deepEqual(s.shown(), { ...two, [name]: two["DP-2"] });
+            }
+        }
+    }
+});
+
+test("few images: a monitor that joins gets the one of a monitor that is off, not one on show", () => {
+    for (const order of [0, 1]) {
+        const s = start(TWO, 0, 2, { order });
+        const tv = monitor("HDMI-A-1", 3840, 0, 1920, 1080);
+        const two = s.shown();
+        s.setScreens([TWO[0]]);
+        s.setScreens([TWO[0], tv]);
+        assert.deepEqual(s.shown(), { "DP-1": two["DP-1"], "HDMI-A-1": two["DP-2"] });
+        s.setScreens(TWO);
+        assert.deepEqual(s.shown(), two);
+    }
+});
+
+test("random: a monitor that joins after Previous gets an image of its own", () => {
+    // The order was changed since, and a spanned image was first in it.
+    let checked = 0;
+    for (const seed of SEEDS) {
+        const s = start(TWO, 6, 8, { seed, order: 1 });
+        s.load(files("s", 6), files("i", 8), { order: 0 });
+        if (!s.isSpanTurn) {
+            continue;
+        }
+        s.step("previous");
+        assert.ok(!s.isSpanTurn);
+        s.setScreens(THREE);
+        assert.notEqual(s.turnSingles["DP-3"], undefined, "main.qml's awaitingDeal() is over");
+        assert.equal(new Set(values(s.shown())).size, 3);
+        checked++;
+    }
+    assert.ok(checked > 0);
+});
+
+test("random: a monitor that joins on a spanned turn takes no card", () => {
+    const s = start(TWO, 3, 20);
+    s.step("individual");
+    s.step("spanned");
+    const cards = s._stream.length;
+    s.setScreens(THREE);
+    assert.equal(s._stream.length, cards);
+});
+
 test("a deleted image is replaced on its monitor alone", () => {
     for (const order of [0, 1]) {
         const s = start(THREE, 2, 12, { order });
@@ -308,7 +504,7 @@ test("sorted orders: the line goes on after added images and another monitor", (
     assert.equal(next(), "kkk");
     // Deleted from the monitor in the middle: the next in line comes up.
     load("", "bcdefghi");
-    assert.equal(next(), "bcd");
+    assert.equal(values(s.shown()).join(""), "bcd");
     load("", "bdefghi");
     assert.equal(values(s.shown()).join(""), "bed");
     assert.equal(next(), "fgh");
@@ -524,6 +720,36 @@ test("Previous: Next after it goes on to a new turn", () => {
     }
 });
 
+test("Previous: Next after it never shows the same again", () => {
+    for (const order of [0, 1, 3]) {
+        for (const seed of SEEDS) {
+            for (const [screens, spans, singles] of [[TWO, 2, 0], [TWO, 3, 0], [ONE, 0, 2], [TWO, 0, 4], [TWO, 1, 2], [ONE, 3, 2]]) {
+                for (const kind of ["next", "spanned", "individual"]) {
+                    if ((kind === "spanned" && spans < 2) || (kind === "individual" && singles <= screens.length)) {
+                        continue;
+                    }
+                    for (let turns = 1; turns < 7; turns++) {
+                        const s = start(screens, spans, singles, { order, seed });
+                        for (let i = 0; i < turns; i++) {
+                            s.advance();
+                        }
+                        s.step("previous");
+                        const back = onShow(s);
+                        s.step(kind);
+                        assert.notEqual(onShow(s), back, `order ${order}, seed ${seed}, ${spans}+${singles}, ${turns} turns, ${kind}`);
+                    }
+                }
+            }
+        }
+    }
+    // With only one there is nothing else.
+    const one = start(ONE, 1, 0);
+    one.step("next");
+    one.step("spanned");
+    assert.equal(one.currentSpanImage, "s000");
+    assert.equal(one.tickCount, 2);
+});
+
 test("Previous: a Next on one monitor is undone on that one", () => {
     for (const order of [0, 1]) {
         const s = start(THREE, 0, 20, { order });
@@ -549,6 +775,15 @@ test("Previous: restarts the interval and asks for a scan, unless there's nothin
     s.step("previous");
     assert.equal(s._timer.restarts, 1);
     assert.equal(s.scanRound, round + 2);
+});
+
+test("Next Individual on one monitor asks for a scan and restarts the interval", () => {
+    const s = start(TWO, 0, 10);
+    const round = s.scanRound, tick = s.tickCount;
+    s.nextOn("DP-1");
+    assert.equal(s.tickCount, tick);
+    assert.equal(s.scanRound, round + 1);
+    assert.equal(s._timer.restarts, 1);
 });
 
 test("Previous: the history is bounded, and one image is no history", () => {
@@ -600,6 +835,41 @@ test("Previous: the scan after it finds its image deleted", () => {
         assert.ok(!seen.slice(0, 3).includes(s.currentSpanImage));
         assert.ok(!s.canGoBack);
     }
+});
+
+test("Previous: the scan after it finds its individual images deleted", () => {
+    for (const order of [0, 1]) {
+        for (const screens of [ONE, TWO]) {
+            const s = start(screens, 0, 20, { order });
+            const seen = [s.shown()];
+            for (let i = 0; i < 3; i++) {
+                s.advance();
+                seen.push(s.shown());
+            }
+            s.step("previous");
+            const gone = values(seen[2]);
+            let left = files("i", 20).filter((u) => !gone.includes(u));
+            s.load([], left, { order });
+            assert.deepEqual(s.shown(), seen[1], "further back");
+            s.advance();
+            const shown = [...seen.slice(0, 2), seen[3]].flatMap(values);
+            assert.ok(!values(s.shown()).some((u) => shown.includes(u) && order === 1), "on to the next turn");
+            // With none left before it: the turn of now.
+            s.step("previous");
+            left = left.filter((u) => !shown.includes(u));
+            s.load([], left, { order });
+            assert.ok(values(s.shown()).every((u) => left.includes(u)));
+            assert.ok(!s.canGoBack);
+        }
+    }
+    // One of two: the other monitor keeps its own.
+    const s = start(TWO, 0, 20);
+    const first = s.shown();
+    s.advance();
+    s.step("previous");
+    s.load([], files("i", 20).filter((u) => u !== first["DP-1"]));
+    assert.equal(s.shown()["DP-2"], first["DP-2"]);
+    assert.ok(!values(first).includes(s.shown()["DP-1"]));
 });
 
 test("Previous: images added after it don't bring back what it went back from", () => {

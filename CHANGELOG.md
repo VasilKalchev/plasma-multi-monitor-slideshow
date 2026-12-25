@@ -25,6 +25,15 @@
   that didn't have the monitor's shape were decoded twice, the second time
   far too large. An image change took about twice the processor time, and
   the plugin more memory. This started in 1.2.1.
+- **Next Spanned** always changes the image. With a few spanned images it
+  could pick the one already on show.
+- The sorted orders: a newly chosen order starts with its first image, not
+  somewhere in the middle. They keep their place when the spanned image on
+  show is deleted or its folder unticked, and at the end of the list. A
+  monitor that is turned on gets the next image, and the others keep
+  theirs.
+- **Next Individual** on one monitor notices added and deleted images.
+- A monitor that is turned on as a mirror shows what its monitor does.
 
 ## 1.2.2 (2026-12-23)
 

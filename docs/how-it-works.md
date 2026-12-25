@@ -89,7 +89,13 @@ the colors are read.
 **Sorted** (A to Z, Z to A, newest first, oldest first): both lists are
 sorted and merged into one lap of turns. A spanned image is one turn. An
 individual turn takes the next images in line, one per screen, left to
-right, so no screen repeats what its neighbour just showed.
+right, so no screen repeats what its neighbour just showed. A new order,
+other folders, or folders that come late start at the first image.
+
+In every order the images of an individual turn are given out by connector
+name when the turn begins (`turnSingles`). A screen that is added in the
+middle of a turn gets the next one, and the others keep theirs, wherever
+the new one stands. The next turn is left to right again.
 
 ## Finding the images
 
@@ -101,7 +107,8 @@ while they exist, and the new lists count from the next change on
 (`configure()` in `SpanState`). The turn on show keeps its place: in
 Random order it takes the current slot of the new shuffle, in the sorted
 orders the lap goes on after the last image shown. An individual image
-that was deleted is replaced on its monitor alone.
+that was deleted is replaced on its monitor alone. If the spanned image on
+show was deleted, a sorted order goes on to the turn after its place.
 Only one screen scans; the others read the result from `SpanState`. Each
 folder gets its own `FolderModel` (Qt's folder listing, with ways around
 two of its bugs), created for that one folder; they are all removed once
@@ -140,25 +147,29 @@ changes only that monitor (and the ones mirroring it): `SpanState.nextOn()` give
 next card of the deck (Random) or the next image after the ones in line
 for this turn (the other orders), in `screenNext`, which every screen
 reads before its own picture and which is cleared when the turn changes.
-The turns after it go on behind the image it took.
+The turns after it go on behind the image it took. A spanned turn is on
+every monitor, so there, and with one monitor, it goes on to the next
+individual turn. With **Similar colors**, the card is the one of the next
+chunk whose colors (already read for that chunk) are nearest to the other
+monitors' images, whose colors are kept while their chunk is dealt; the
+card that moves up into the next chunk in its place has its colors read
+too. The folders are scanned after it, as after every change.
+
+**Next Spanned** goes on to the next spanned turn, past one that has the
+image on show, which a new lap can begin with.
 
 **Previous** can't walk the turns backwards: cards are dealt once, and
 turns can be skipped. So before each change `SpanState` notes what is on
 show (`_history`, the last 50): the spanned image, or each monitor's image
 by connector name. Previous takes the last note off and shows it
 (`_goBack()`), and `tickCount` stays where it is, so the next change is a
-turn that hasn't been shown. A Next Individual is noted like any other
+turn that hasn't been shown. If that turn has the very images Previous put
+up, as it can in a small folder, it is skipped. A Next Individual is noted like any other
 change, and going back over it changes one monitor. Images that were
 deleted are left out: a monitor whose image is gone, or that wasn't there
 then, takes the image of a monitor that has left, or keeps the one it has,
-or gets another. The folders are scanned after Previous too, and if its
-image turns out to be gone it goes further back.
-A spanned turn is on every monitor, so there, and with one monitor, it
-goes on to the next individual turn. With **Similar colors**, the card is the one
-of the next chunk whose colors (already read for that chunk) are nearest
-to the other monitors' images, whose colors are kept while their chunk
-is dealt; the card that moves up into the next chunk in its place has
-its colors read too.
+or gets another. The folders are scanned after Previous too, and if all
+its images turn out to be gone it goes further back.
 
 A spanned image has to line up across screens, so every screen works out
 the same layout and then draws only its own part:
@@ -294,7 +305,7 @@ another wallpaper drops out within the geometry refresh's 1.5 seconds.
 
 The settings page draws the connected monitors under **Monitors**, as
 they are arranged; a click puts a monitor in or takes it out (in is
-tinted with the highlight color), and the dialog's own is drawn
+filled with the highlight color), and the dialog's own is drawn
 strongest. In the desktop's dialog, the shell's answer every 3 seconds
 also says which of the current activity's connected monitors
 use the plugin, as `[desktop id, uses it, "x,y"]` for each. The page asks

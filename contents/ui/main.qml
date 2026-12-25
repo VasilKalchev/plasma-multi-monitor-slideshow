@@ -340,13 +340,10 @@ WallpaperItem {
     // that skipped the scan (see claimScan) still renders, and so this
     // binding re-evaluates when the scanning screen publishes its results.
     //
-    // Random order: SpanState deals every screen a card from one shuffled
-    // deck (SpanState.turnSingles, by connector name). A screen it hasn't
-    // dealt to yet shows an image by its position until it has.
-    //
-    // With a sorted order the screens instead share one walk through the
-    // list: each turn every screen, left to right, takes the next image
-    // after SpanState.singleStart (see SpanState.buildTurns()).
+    // SpanState gives every screen its image at the start of a turn
+    // (turnSingles, by connector name): a card from one shuffled deck in
+    // Random order, the next image in line in a sorted one. A screen it
+    // hasn't given one yet shows an image by its position until it has.
     function computeMySingleSource() {
         if (SpanState.following) {
             return SpanState.followedSingle(root.myScreenName);
@@ -358,9 +355,6 @@ WallpaperItem {
         var picked = SpanState.screenNext[root.myScreenName];
         if (picked !== undefined) {
             return picked;
-        }
-        if (SpanState.order !== 0) {
-            return images[(SpanState.singleStart + myScreenIndex()) % images.length];
         }
         var card = SpanState.turnSingles[root.myScreenName];
         return card !== undefined ? card : images[myScreenIndex() % images.length];

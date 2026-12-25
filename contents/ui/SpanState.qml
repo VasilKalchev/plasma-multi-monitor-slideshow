@@ -41,18 +41,19 @@ QtObject {
     // SlideshowOrder: 0 = random, 1 = A to Z, 2 = Z to A, 3 = date
     // modified (newest first), 4 = date modified (oldest first).
     property int order: 0
-    // Sorted orders only: on a single-image turn, screen k (counted left to
-    // right) shows singleImages[singleStart + k], so every screen shows the
-    // next image in line and one turn uses up one image per screen.
-    property int singleStart: 0
 
-    // Random order only: the individual images of this turn, by
-    // connector name. Every individual turn deals the screens the next
+    // The individual images of this turn, by connector name: worked out
+    // when the turn begins, so they stay when monitors come, go or move.
+    //
+    // Random order: every individual turn deals the screens the next
     // cards of one shuffled deck of the individual images, one card per
     // position (mirrored screens share theirs), in the order of the
     // screens' connector names. So each image is shown once per deck, on
     // one of the screens, and no two screens can land on the same image.
     // The deck is reshuffled when it runs out; see _deal().
+    //
+    // Sorted orders: every screen, left to right, takes the next image in
+    // line, so one turn uses up one image per screen; see _lineUp().
     property var turnSingles: ({})
     // Next Individual on one monitor (see nextOn()): the image a monitor shows instead
     // of its own for the rest of this turn, by connector name, in every
@@ -111,6 +112,8 @@ QtObject {
     // monitors change; see _anchorTurns().
     property int _turnOffset: 0
     property int _lineShift: 0
+    // The `single` of the individual turn that was picked last.
+    property int _turnFirst: 0
     property int _lineEnd: -1        // index in singleImages of the last one shown in line
     property var _sortKeys: ({})     // url -> { name: lowercase file name, time: ms, url }
 
@@ -223,10 +226,6 @@ QtObject {
     // The lap of turns for the screens there are now.
     function _sortedTurns() {
         if (_turnsScreens !== screenCount) {
-            // Screens that joined took the next images in line.
-            if (_turnsScreens !== -1 && _lineEnd !== -1 && !isSpanTurn && Object.keys(screenNext).length === 0) {
-                _lineEnd = (_lineEnd + Math.max(0, screenCount - _turnsScreens)) % singleImages.length;
-            }
             _turns = buildTurns();
             _turnsScreens = screenCount;
             _anchorTurns();
@@ -240,49 +239,64 @@ QtObject {
 
     // Fits a new lap of turns to what is on show, so the slideshow goes on
     // from there: other images or screens move every turn after them. The
-    // turn on show keeps its place if it's still there, and the individual
-    // images go on after the last one shown (_lineEnd). `first`: the index
-    // of the turn's first image, if the caller knows it.
-    function _anchorTurns(first) {
-        if (_pickedTick === -1) {
-            return;
-        }
-        // An individual turn's place is that of its first image: spanned
-        // images before it have had their turn.
-        var n = singleImages.length;
-        if (first === undefined) {
-            first = Math.max(0, _lineEnd - screenCount + 1);
-        }
-        var span = _ownSpan();
-        // None of the individual images before are left: from the start.
-        var anew = span === "" && _lineEnd === -1;
-        var at = anew ? 0 : -1;
-        for (var i = 0; i < _turns.length && !anew; i++) {
-            var turn = _turns[i];
-            // The last turn that isn't after it: a saved one can be gone.
-            if (span !== "" ? turn.span !== undefined ? compareImages(turn.span, span) <= 0
-                                                      : compareImages(singleImages[turn.single], span) < 0
-                           : turn.span !== undefined ? n > 0 && compareImages(turn.span, singleImages[first]) <= 0
-                                                     : turn.single <= first) {
-                at = i;
+    // turn on show keeps its place, and the individual images go on after
+    // the last one shown (_lineEnd). If its spanned image is gone, this
+    // tick gets the turn before that place, or -1 before the first one:
+    // the next turn is then the one that follows it.
+    function _anchorTurns() {
+        // Another order, other folders, or no images until now: from the start.
+        var at = 0;
+        var anew = _pickedTick === -1 || (_turnSpan === "" && _lineEnd === -1);
+        if (!anew) {
+            at = -1;
+            for (var i = 0; i < _turns.length; i++) {
+                var turn = _turns[i];
+                // An individual turn's place is that of its first image:
+                // spanned images before it have had their turn.
+                if (_turnSpan !== "" ? turn.span !== undefined ? compareImages(turn.span, _turnSpan) <= 0
+                                                               : compareImages(singleImages[turn.single], _turnSpan) < 0
+                                     : turn.span !== undefined ? compareImages(turn.span, singleImages[_turnFirst]) <= 0
+                                                               : turn.single <= _turnFirst) {
+                    at = i;
+                }
             }
         }
-        if (at === -1) {
-            return;
-        }
-        _turnOffset = ((at - _pickedTick) % _turns.length + _turns.length) % _turns.length;
-        _lineShift = 0;
-        if (_lineEnd !== -1 && n > 0) {
-            // The next individual turn starts after the last image shown.
-            do {
-                at = (at + 1) % _turns.length;
-            } while (_turns[at].single === undefined);
-            _lineShift = ((_lineEnd + 1 - _turns[at].single) % n + n) % n;
-        }
+        var tick = _pickedTick === -1 ? tickCount : _pickedTick;
+        _turnOffset = ((at - tick) % _turns.length + _turns.length) % _turns.length;
+        _alignLine();
     }
 
-    // The spanned image of the current turn, "" for an individual one. If
-    // that image was deleted, what Previous shows takes its place.
+    // The next individual turn starts after the last image shown in line.
+    function _alignLine() {
+        var n = singleImages.length;
+        _lineShift = 0;
+        if (_lineEnd === -1 || n === 0) {
+            return;
+        }
+        var at = _pickedTick + _turnOffset;
+        do {
+            at++;
+        } while (_turns[at % _turns.length].single === undefined);
+        _lineShift = ((_lineEnd + 1 - _turns[at % _turns.length].single) % n + n) % n;
+    }
+
+    // The images of an individual turn that starts with singleImages[first]:
+    // the next ones in line, left to right on the desk, one per position in
+    // `groups` (_dealGroups()).
+    function _lineUp(groups, first) {
+        var at = {};
+        for (var i = 0; i < screens.length; i++) {
+            at[screens[i].name] = screens[i];
+        }
+        var byDesk = groups.slice().sort(function (a, b) {
+            return at[a[0]].virtualX - at[b[0]].virtualX || at[a[0]].virtualY - at[b[0]].virtualY;
+        });
+        return groups.map(function (g) { return singleImages[(first + byDesk.indexOf(g)) % singleImages.length]; });
+    }
+
+    // Random order: the spanned image of the current turn, "" for an
+    // individual one. If that image was deleted, what Previous shows takes
+    // its place.
     function _ownSpan() {
         return _turnSpan === "" || spanImages.indexOf(_turnSpan) !== -1 ? _turnSpan : currentSpanImage;
     }
@@ -364,15 +378,8 @@ QtObject {
     // screenNext first, so no monitor starts on the turn's own images.
     function pickCurrent() {
         if (_forced.length > 0 && order !== 0) {
-            var groups = _dealGroups();
-            var map = {};
-            for (var g = 0; g < groups.length; g++) {
-                for (var n = 0; n < groups[g].length; n++) {
-                    map[groups[g][n]] = _forced[g];
-                }
-            }
             _screenNextTick = tickCount;
-            screenNext = map;
+            screenNext = _byName(_dealGroups(), _forced);
         }
         _pickTurn();
         _turnSpan = currentSpanImage;
@@ -395,8 +402,10 @@ QtObject {
                 currentSpanImage = turn.span;
                 isSpanTurn = true;
             } else {
-                singleStart = (turn.single + _lineShift) % singleImages.length;
-                _lineEnd = (singleStart + screenCount - 1) % singleImages.length;
+                var groups = _dealGroups();
+                turnSingles = _byName(groups, _lineUp(groups, turn.single + _lineShift));
+                _turnFirst = turn.single;
+                _lineEnd = (turn.single + _lineShift + screenCount - 1) % singleImages.length;
                 isSpanTurn = false;
                 currentSpanImage = "";
             }
@@ -449,6 +458,17 @@ QtObject {
         }
         groups.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
         return groups;
+    }
+
+    // One image per entry of `groups`, by connector name.
+    function _byName(groups, urls) {
+        var map = {};
+        for (var g = 0; g < groups.length; g++) {
+            for (var n = 0; n < groups[g].length; n++) {
+                map[groups[g][n]] = urls[g];
+            }
+        }
+        return map;
     }
 
     // How many cards around the end of a deck must differ from the start
@@ -526,9 +546,10 @@ QtObject {
             var next = "";
             for (var i = 0; i < singleImages.length && (next === "" || !notShown(next)); i++) {
                 _lineEnd = (_lineEnd + 1) % singleImages.length;
-                // The turns to come start after it.
-                _lineShift = (_lineShift + 1) % singleImages.length;
                 next = singleImages[_lineEnd];
+            }
+            if (_turnsScreens !== -1) {
+                _alignLine(); // else a new lap of turns is about to be
             }
             return next;
         }
@@ -561,13 +582,7 @@ QtObject {
                 cards.push(_take(cards, last));
             }
         }
-        var map = {};
-        for (var k = 0; k < groups.length; k++) {
-            for (var n = 0; n < groups[k].length; n++) {
-                map[groups[k][n]] = cards[k];
-            }
-        }
-        turnSingles = map;
+        turnSingles = _byName(groups, cards);
     }
 
     // Similar colors: the next turn of the chunk, grouping a new chunk
@@ -666,70 +681,51 @@ QtObject {
         return colorsWanted.indexOf(url) !== -1 || searchWanted.indexOf(url) !== -1;
     }
 
-    // A screen that joins in the middle of a turn gets a card of its own,
-    // or its mirror's.
+    // A screen that joins in the middle of an individual turn gets an image
+    // of its own, or its mirror's. The others keep theirs: images picked by
+    // position changed with every step of a display reconfiguration.
     onScreensChanged: {
-        if (order !== 0) {
-            _fillLine();
-            return;
-        }
-        if (_dealtTick === -1 || singleImages.length === 0) {
+        if (_pickedTick === -1 || isSpanTurn || singleImages.length === 0) {
             return;
         }
         var groups = _dealGroups();
         var map = Object.assign({}, turnSingles);
-        var taken = [];
-        for (var name in map) {
-            taken.push(map[name]);
-        }
-        for (var other in screenNext) {
-            taken.push(screenNext[other]);
-        }
-        var changed = false;
+        var next = Object.assign({}, screenNext);
+        var on = function (name) { return next[name] !== undefined ? next[name] : map[name]; };
+        // With the images of monitors that are off, which may come back. If
+        // there aren't enough images for that, those lose theirs.
+        var taken = _urls(map).concat(_urls(next));
+        var isFree = function (u) { return taken.indexOf(u) === -1; };
         for (var g = 0; g < groups.length; g++) {
-            var card = undefined;
-            for (var n = 0; n < groups[g].length && card === undefined; n++) {
-                card = map[groups[g][n]];
+            var url = groups[g].map(on).filter(function (u) { return u !== undefined; })[0];
+            if (url === undefined) {
+                if (!singleImages.some(isFree)) {
+                    var here = [].concat.apply([], groups);
+                    taken = here.map(on);
+                    [map, next].forEach(function (images) {
+                        Object.keys(images).forEach(function (name) {
+                            if (here.indexOf(name) === -1) {
+                                delete images[name];
+                            }
+                        });
+                    });
+                }
+                url = _spareSingle(taken);
+                taken.push(url);
             }
-            if (card === undefined) {
-                _refill(1 + _deckWindow());
-                card = _take(taken, []);
-                taken.push(card);
-            }
-            for (var m = 0; m < groups[g].length; m++) {
-                if (map[groups[g][m]] !== card) {
-                    map[groups[g][m]] = card;
-                    changed = true;
+            for (var n = 0; n < groups[g].length; n++) {
+                if (on(groups[g][n]) !== url) {
+                    (next[groups[g][n]] !== undefined ? next : map)[groups[g][n]] = url;
                 }
             }
         }
-        if (changed) {
+        if (JSON.stringify(map) !== JSON.stringify(turnSingles)) {
             turnSingles = map;
         }
-    }
-
-    // The sorted orders: a screen that joins takes its image by its place
-    // in line, which another screen can be holding (screenNext).
-    function _fillLine() {
-        if (isSpanTurn || singleImages.length === 0 || Object.keys(screenNext).length === 0) {
-            return;
+        if (JSON.stringify(next) !== JSON.stringify(screenNext)) {
+            screenNext = next;
         }
-        var groups = _dealGroups();
-        var shown = _shownSingles(groups);
-        var map = Object.assign({}, screenNext);
-        var changed = false;
-        for (var g = 0; g < groups.length; g++) {
-            if (map[groups[g][0]] === undefined && shown.indexOf(shown[g]) !== shown.lastIndexOf(shown[g])) {
-                shown[g] = _spareSingle(shown);
-                for (var n = 0; n < groups[g].length; n++) {
-                    map[groups[g][n]] = shown[g];
-                }
-                changed = true;
-            }
-        }
-        if (changed) {
-            screenNext = map;
-        }
+        Qt.callLater(_save);
     }
 
     // -- the journal --
@@ -796,9 +792,9 @@ QtObject {
     }
 
     // Counts the changes that need a scan of the folders: every tick, and
-    // every Previous, whose images may be gone.
-    readonly property int scanRound: tickCount + _backs
-    property int _backs: 0
+    // every Previous and Next on one monitor, whose images may be gone.
+    readonly property int scanRound: tickCount + _changesWithinTurn
+    property int _changesWithinTurn: 0
 
     // Config signature of the scan that has been claimed (see claimScan),
     // when it was claimed, and the signature whose scan actually finished.
@@ -881,12 +877,14 @@ QtObject {
         if (newOrder !== order) {
             _dealtTick = -1;
             _pickedTick = -1;
-            _turnOffset = 0;
-            _lineShift = 0;
+            _turnsScreens = -1;
             _lineEnd = -1;
             screenNext = {};
         }
         order = newOrder;
+        if (_turnSpan !== "" && sortKeys[_turnSpan] === undefined && _sortKeys[_turnSpan] !== undefined) {
+            sortKeys[_turnSpan] = _sortKeys[_turnSpan]; // it's gone, but its place in the lap isn't
+        }
         _sortKeys = sortKeys;
         spanList.sort();
         singleList.sort();
@@ -895,8 +893,10 @@ QtObject {
             has[singleList[i]] = true;
         }
         var isThere = function (url) { return has[url] === true; };
+        // What Previous shows goes further back when all of it is gone.
         var keep = _pickedTick === tickCount
-            && (isSpanTurn ? spanList.indexOf(currentSpanImage) !== -1 : singleImages.some(isThere));
+            && (isSpanTurn ? spanList.indexOf(currentSpanImage) !== -1
+                : (wentBack ? _urls(before.singles) : singleImages).some(isThere));
         // Other individual images, not just another order of them: a new
         // deck, dealt at once.
         var deckImages = singleList.join("\n");
@@ -932,12 +932,25 @@ QtObject {
             _shuffledIndices = [];
             _shuffledLap = -1;
         }
-        // The last image shown in line that is still there.
-        var end = -1;
-        for (var j = 0; _lineEnd !== -1 && j < singleImages.length && end === -1; j++) {
-            end = singleList.indexOf(singleImages[(_lineEnd - j + singleImages.length) % singleImages.length]);
+        if (changed && order !== 0) {
+            // The last image shown in line that is still there, and the
+            // turn's first one or the one before it.
+            var end = -1;
+            for (var j = 0; _lineEnd !== -1 && j < singleImages.length && end === -1; j++) {
+                var shownUrl = singleImages[(_lineEnd - j + singleImages.length) % singleImages.length];
+                end = isThere(shownUrl) ? singleList.indexOf(shownUrl) : -1;
+            }
+            _lineEnd = end;
+            var first = Math.min(_turnFirst, singleImages.length - 1);
+            while (first >= 0 && !isThere(singleImages[first])) {
+                first--;
+            }
+            _turnFirst = first >= 0 ? singleList.indexOf(singleImages[first]) : 0;
+            if (!spanImages.some(function (url) { return spanList.indexOf(url) !== -1 || isThere(url); })
+                    && !singleImages.some(function (url) { return isThere(url) || spanList.indexOf(url) !== -1; })) {
+                _pickedTick = -1; // other folders
+            }
         }
-        _lineEnd = end;
         var wasEmpty = spanImages.length + singleImages.length === 0;
         spanImages = spanList;
         singleImages = singleList;
@@ -962,8 +975,19 @@ QtObject {
             scanClaim = _claimSettings(scanClaim) + "|" + scanRound;
         }
         scanCompleted = scanClaim;
-        // What Previous shows is gone: further back.
-        if (!keep && !resumed && !(wentBack && _goBack())) {
+        if (keep || resumed) {
+            // Nothing else to show.
+        } else if (wentBack && _goBack()) {
+            // What Previous showed is gone: further back.
+            if (changed) {
+                _anchor();
+            }
+        } else {
+            if (order !== 0 && _pickedTick !== -1 && _turnSpan !== "" && spanImages.indexOf(_turnSpan) === -1) {
+                // On to the turn after the image that is gone.
+                _sortedTurns();
+                _turnOffset = _turnOffset + 1;
+            }
             pickCurrent();
             if (before !== null && _isThere(before)) {
                 _remember(before);
@@ -992,8 +1016,10 @@ QtObject {
                 }
             }
             screenNext = map;
-            singleStart = Math.max(0, _lineEnd - screenCount + 1);
         }
+        _anchor();
+    }
+    function _anchor() {
         if (order === 0) {
             _anchorLap();
         } else {
@@ -1077,9 +1103,7 @@ QtObject {
         } else {
             _screenNextTick = tickCount;
             screenNext = shown.singles;
-            if (order === 0) {
-                turnSingles = shown.singles;
-            }
+            turnSingles = shown.singles;
             isSpanTurn = false;
             currentSpanImage = "";
         }
@@ -1116,9 +1140,47 @@ QtObject {
         return { singles: map };
     }
 
+    // How many turns it is to the next one, or the next spanned (true) or
+    // individual (false) one; 0 if there is none. One that would show what
+    // Previous has just put up is skipped, while there is another, and so
+    // is the spanned image on show when the next lap begins with it. Within
+    // two laps: in Random order the next lap is reshuffled, so the next
+    // spanned turn can be up to 2 * total - 1 turns away (the rest of this
+    // lap, then all of the next one).
+    function _turnsTo(span) {
+        var total = spanImages.length + singleImages.length;
+        var laps = {};
+        var found = 0;
+        for (var i = 1; i <= 2 * total; i++) {
+            if (span !== undefined && _isSpanAt(tickCount + i, laps) !== span) {
+                continue;
+            }
+            if (!_isOnShow(tickCount + i, laps)) {
+                return i;
+            }
+            found = found || i;
+        }
+        return found;
+    }
+    // Whether the turn at `tick` would show what is on show. In Random
+    // order an individual one has other images (_deal()), if there are more
+    // than monitors.
+    function _isOnShow(tick, laps) {
+        var span = _spanAt(tick, laps);
+        if (isSpanTurn || span !== "") {
+            return isSpanTurn && span === currentSpanImage;
+        }
+        var groups = _dealGroups();
+        if (order === 0) {
+            return _backTick === tickCount && singleImages.length <= groups.length;
+        }
+        return _lineUp(groups, _turnAt(tick).single + _lineShift).join("\n") === _shownSingles(groups).join("\n");
+    }
+
     function advance() {
         _remember(_onShow());
-        tickCount = tickCount + 1;
+        // Without images it only counts, for another scan (_emptyRetry).
+        tickCount = tickCount + (_turnsTo() || 1);
         pickCurrent();
     }
 
@@ -1126,23 +1188,13 @@ QtObject {
     // turn in the existing order, rather than picking an unrelated image
     // out of sequence. The turns in between are skipped without being
     // dealt or shown: stepping through them loaded every one of them on
-    // every screen, and used up their cards in the deck. Within two laps:
-    // in Random order the next lap is reshuffled, so the next spanned
-    // turn can be up to 2 * total - 1 turns away (the rest of this lap,
-    // then all of the next one).
+    // every screen, and used up their cards in the deck.
     function advanceTo(span) {
-        if ((span ? spanImages.length : singleImages.length) === 0) {
-            return;
-        }
-        var total = spanImages.length + singleImages.length;
-        var laps = {};
-        for (var i = 1; i <= 2 * total; i++) {
-            if (_isSpanAt(tickCount + i, laps) === span) {
-                _remember(_onShow());
-                tickCount = tickCount + i;
-                pickCurrent();
-                return;
-            }
+        var turns = (span ? spanImages.length : singleImages.length) > 0 ? _turnsTo(span) : 0;
+        if (turns > 0) {
+            _remember(_onShow());
+            tickCount = tickCount + turns;
+            pickCurrent();
         }
     }
 
@@ -1160,7 +1212,7 @@ QtObject {
             if (!_goBack()) {
                 return;
             }
-            _backs = _backs + 1;
+            _changesWithinTurn = _changesWithinTurn + 1;
         } else {
             advance();
         }
@@ -1168,46 +1220,15 @@ QtObject {
     }
 
     // The images on the monitors on an individual turn, Next on one
-    // monitor included: one per position in `groups` (_dealGroups()). In
-    // the sorted orders a position's place in line is its place on the
-    // desk, left to right (main.qml's myScreenIndex()).
+    // monitor included: one per position in `groups` (_dealGroups()).
     function _shownSingles(groups) {
-        var row = groups.map(function (g, i) { return i; });
-        if (order !== 0) {
-            var pos = groups.map(function (g) {
-                for (var i = 0; i < screens.length; i++) {
-                    if (screens[i].name === g[0]) {
-                        return [screens[i].virtualX, screens[i].virtualY];
-                    }
-                }
-                return [0, 0];
-            });
-            var byDesk = row.slice().sort(function (a, b) {
-                return pos[a][0] - pos[b][0] || pos[a][1] - pos[b][1];
-            });
-            row = row.map(function (i) { return byDesk.indexOf(i); });
-        }
-        return groups.map(function (g, i) {
-            var picked = screenNext[g[0]];
-            if (picked !== undefined) {
-                return picked;
-            }
-            return order === 0 ? turnSingles[g[0]]
-                               : singleImages[(singleStart + row[i]) % singleImages.length];
-        });
+        return groups.map(function (g) { return screenNext[g[0]] !== undefined ? screenNext[g[0]] : turnSingles[g[0]]; });
     }
 
     // The same by connector name.
     function _shownMap() {
         var groups = _dealGroups();
-        var shown = _shownSingles(groups);
-        var map = {};
-        for (var g = 0; g < groups.length; g++) {
-            for (var n = 0; n < groups[g].length; n++) {
-                map[groups[g][n]] = shown[g];
-            }
-        }
-        return map;
+        return _byName(groups, _shownSingles(groups));
     }
 
     // Next Individual from one monitor's menu, or from next.sh with a
@@ -1242,6 +1263,8 @@ QtObject {
             map[group[n]] = card;
         }
         screenNext = map;
+        _backTick = -1;
+        _changesWithinTurn = _changesWithinTurn + 1;
         _restartTimer();
     }
 
@@ -1520,7 +1543,7 @@ QtObject {
         if (isSpanTurn) {
             return _onShow();
         }
-        var all = Object.assign({}, order === 0 ? turnSingles : {}, screenNext, _shownMap());
+        var all = Object.assign({}, turnSingles, screenNext, _shownMap());
         var singles = {};
         Object.keys(all).sort().forEach(function (name) { singles[name] = all[name]; });
         return { singles: singles };
@@ -1544,7 +1567,7 @@ QtObject {
         var key = function (url) { return url ? _sortKeys[url] || null : null; };
         var saved = { order: order, turn: _turnSpan };
         if (order !== 0) {
-            saved.turnKey = key(_turnSpan || singleImages[_turnAt(tickCount).single]);
+            saved.turnKey = key(_turnSpan || singleImages[_turnFirst]);
             saved.lineKey = key(singleImages[_lineEnd]);
             return saved;
         }
@@ -1627,10 +1650,10 @@ QtObject {
         _show(shown);
         _turnSpan = s.sequence.turn;
         if (order !== 0) {
-            singleStart = Math.max(0, _lineEnd - screenCount + 1);
-            _turns = buildTurns();
-            _turnsScreens = screenCount;
-            _anchorTurns(same && _turnSpan === "" && s.sequence.turnKey ? _placeInLine(s.sequence.turnKey) : undefined);
+            _turnFirst = same && _turnSpan === "" && s.sequence.turnKey ? _placeInLine(s.sequence.turnKey)
+                                                                        : Math.max(0, _lineEnd - screenCount + 1);
+            _turnsScreens = -1;
+            _sortedTurns();
         } else {
             _dealtTick = shown.span === undefined ? tickCount : -1;
             if (!same) {
@@ -1641,7 +1664,7 @@ QtObject {
             _shownAt = since;
             _timeLeft = slideInterval === 0 ? 0 : left;
         } else {
-            tickCount = tickCount + 1;
+            tickCount = tickCount + (_turnsTo() || 1);
             pickCurrent();
             if (wasThere) {
                 _remember(s.show);
