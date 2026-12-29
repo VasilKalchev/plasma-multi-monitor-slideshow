@@ -1034,9 +1034,23 @@ def a_first_picture_replaced_before_it_is_loaded(d):
     d.picture("b.png", GREEN)
     for i in d.monitors or (0, 1):
         d.plug(i, SinglePaths=[d.folder("one")], SlideInterval=0)
-    d.until(lambda: d.js("pending === front"), "the first load")
-    d.js("currentSource = '%s'" % d.url("b.png"))
-    d.until(lambda: d.js("pending === null"), "the picture")
+    # The load can be over between two looks at it, so the other picture comes
+    # by itself: called later as the load starts, it runs before the loaded
+    # picture is handled.
+    d.js("""(function () {
+        function replace() {
+            if (pending !== front || front.status !== Image.Loading) {
+                console.warn('the first load was over');
+            }
+            currentSource = '%s';
+        }
+        function started() {
+            pendingChanged.disconnect(started);
+            Qt.callLater(replace);
+        }
+        pendingChanged.connect(started);
+    })()""" % d.url("b.png"))
+    d.until(lambda: d.js("currentSource") == d.url("b.png") and d.js("pending === null"), "the picture")
     equal([d.color(0), d.js("front.opacity"), d.js("back.picture")], [GREEN, 1, ""], "without a fade")
 
 
