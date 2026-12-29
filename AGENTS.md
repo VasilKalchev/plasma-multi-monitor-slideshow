@@ -44,7 +44,7 @@ them.
 |---|---|---|---|---|---|
 | 1.1.0 | 6.8.4, 6.12.1 | 149 MB | 154 MB | 188 MB | 139 ms, 165 ms |
 | 1.2.2 | 6.8.4, 6.12.1 | 148 MB | 153 MB | 187 MB | 186 ms, 223 ms |
-| 1.3.0 | 6.8.4, 6.12.1 | 151 MB | 156 MB | 188 MB | 147 ms, 200 ms |
+| 1.3.0 | 6.8.4, 6.12.1 | 151 MB | 156 MB | 190 MB | 146 ms, 192 ms |
 
 (Averages of two or three runs. Single runs differ by up to 5 MB, and the
 CPU of the built-in Slideshow alone went from 120 to 202 ms. The pictures
