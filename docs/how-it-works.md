@@ -290,8 +290,9 @@ since the last Apply, stays as it is there. If the shell doesn't answer,
 edits of settings without a stamp get a stamp older than any real one: the
 other screens' settings win.
 
-Applying also scans the folders again. Images added to or deleted from
-them later are noticed at the next image change.
+Applying other folders, another interval or another order also scans the
+folders again. Images added to or deleted from them otherwise are noticed
+at the next image change.
 
 ## Which monitors show it
 
