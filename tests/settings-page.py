@@ -31,7 +31,8 @@ DBUS_SEND = """#!/bin/sh
 for script; do :; done
 name=$(mktemp "$MMS_SHELL/XXXXXX")
 printf %s "${script#string:}" > "$name.new" && mv "$name.new" "$name.ask"
-while [ ! -e "$name.answer" ]; do sleep 0.01; done
+# The folder goes with the test, which may end before it answers.
+while [ ! -e "$name.answer" ]; do [ -d "$MMS_SHELL" ] || exit 1; sleep 0.01; done
 cat "$name.answer"
 [ ! -s "$name.answer" ] && exit 1 || exit 0
 """
