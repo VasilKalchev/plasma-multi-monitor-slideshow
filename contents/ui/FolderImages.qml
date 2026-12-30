@@ -1,7 +1,8 @@
 /*
     A dense thumbnail grid of the images in one folder, for config.qml.
     Lists the same files the wallpaper uses (flat, same name filters), in
-    the order the settings pick. Double-click opens an image.
+    the order the settings pick. Double-click opens an image, and so does
+    Return on the one the arrow keys have chosen.
 
     Thumbnails come from this plugin's own cache, else from the
     freedesktop thumbnail cache when Dolphin or a file dialog has made
@@ -55,16 +56,33 @@ ColumnLayout {
     property int filesRevision: 0
     Connections {
         target: root.files
-        function onRowsInserted() { root.filesRevision++; }
-        function onRowsRemoved() { root.filesRevision++; }
-        function onModelReset() { root.filesRevision++; }
+        function onRowsInserted() { root.relist(); }
+        function onRowsRemoved() { root.relist(); }
+        function onModelReset() { root.relist(); }
         // As many files as before: one was renamed or replaced. The rows
         // can be the same numbers then, and the grid would keep its cells.
         function onDataChanged() {
             root.relisting = true;
-            root.filesRevision++;
+            root.relist();
             root.relisting = false;
         }
+    }
+    // Other rows scroll the grid to the top. The sorted orders go back to
+    // where it was, once all the changes of one update are in; Random is
+    // shuffled anew, so there is no place to go back to.
+    property real scrolledTo: -1
+    function relist() {
+        if (order !== 0 && scrolledTo < 0) {
+            scrolledTo = grid.contentY;
+            Qt.callLater(scrollBack);
+        }
+        filesRevision++;
+    }
+    function scrollBack() {
+        grid.forceLayout();
+        grid.contentY = scrolledTo;
+        grid.returnToBounds();
+        scrolledTo = -1;
     }
     property bool relisting: false
     readonly property var rows: {
@@ -152,7 +170,7 @@ ColumnLayout {
     property var sharedIndex: ({})
     property string sharedIndexDir: ""
     readonly property bool thumbsReady: ownCacheFailed
-        || (ownCacheReady && ownIndexDir === ownThumbnails + "/" + ownSize
+        || (ownCacheReady && ownIndexDir === ownSizeDir
             && (sharedSize === "" || sharedIndexDir === sharedThumbnails + "/" + sharedSize))
 
     function localPath(fileUrl) {
@@ -206,8 +224,12 @@ ColumnLayout {
         onTriggered: root.ownCacheFailed = true
     }
 
+    // The listing of the current size directory of the own cache. The model
+    // goes once it's in: it would list the directory again after every
+    // thumbnail saved there, and ownThumbnailSaved() adds those.
+    readonly property string ownSizeDir: ownThumbnails + "/" + ownSize
     Instantiator {
-        model: root.ownCacheReady ? [root.ownThumbnails + "/" + root.ownSize] : []
+        model: root.ownCacheReady && root.ownIndexDir !== root.ownSizeDir ? [root.ownSizeDir] : []
         delegate: FolderListModel {
             required property string modelData
             folder: modelData
@@ -322,7 +344,7 @@ ColumnLayout {
             if (root.folder === "") {
                 return i18nd(td, "Images");
             }
-            const name = decodeURIComponent(root.folder.replace(/\/+$/, "").split("/").pop());
+            const name = Images.plainText(decodeURIComponent(root.folder.replace(/\/+$/, "").split("/").pop()));
             return root.files ? i18ndp(td, "%2: %1 image", "%2: %1 images", root.files.count, name) : name;
         }
     }
@@ -395,6 +417,20 @@ ColumnLayout {
                     }
                 }
 
+                // Tab reaches the grid, the arrow keys choose an image and
+                // Return opens it.
+                activeFocusOnTab: count > 0
+                Keys.onReturnPressed: openCurrent()
+                Keys.onEnterPressed: openCurrent()
+                Keys.onSpacePressed: openCurrent()
+                function openCurrent() {
+                    if (currentItem) {
+                        currentItem.open();
+                    }
+                }
+                Accessible.role: Accessible.List
+                Accessible.name: i18nd(td, "Images")
+
                 clip: true
                 opacity: root.folderEnabled ? 1 : 0.5
                 model: root.relisting ? [] : root.rows
@@ -410,6 +446,17 @@ ColumnLayout {
                     readonly property url fileUrl: root.files ? root.files.get(modelData, "fileUrl") : ""
                     readonly property string fileName: root.files ? root.files.get(modelData, "fileName") : ""
                     readonly property var fileModified: root.files ? root.files.get(modelData, "fileModified") : undefined
+
+                    // The keyboard is on this one.
+                    readonly property bool chosen: GridView.isCurrentItem && grid.activeFocus
+                    function open() {
+                        Qt.openUrlExternally(fileUrl);
+                    }
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: fileName
+                    Accessible.focusable: true
+                    Accessible.focused: chosen
+                    Accessible.onPressAction: open()
 
                     // 0 = waiting for grid.pump(), 1 = loading, 2 = done
                     property int thumbState: 0
@@ -509,7 +556,7 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 1
                         color: Kirigami.Theme.alternateBackgroundColor
-                        border.width: hover.hovered ? 2 : 0
+                        border.width: hover.hovered || cell.chosen ? 2 : 0
                         border.color: Kirigami.Theme.highlightColor
 
                         Image {
@@ -542,10 +589,10 @@ ColumnLayout {
                         id: hover
                     }
                     TapHandler {
-                        onDoubleTapped: Qt.openUrlExternally(cell.fileUrl)
+                        onDoubleTapped: cell.open()
                     }
-                    QQC2.ToolTip.visible: hover.hovered
-                    QQC2.ToolTip.text: cell.fileName
+                    QQC2.ToolTip.visible: hover.hovered || cell.chosen
+                    QQC2.ToolTip.text: Images.plainText(cell.fileName)
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 }
 

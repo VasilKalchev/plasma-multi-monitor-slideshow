@@ -13,7 +13,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import QtQuick.Window
 import org.kde.kirigami as Kirigami
 import "colors.js" as Colors
 import "images.js" as Images
@@ -43,10 +42,19 @@ Window {
     title: i18nd(td, "Similar Colors Preview")
     // Sized to its content and not resizable: as wide as a turn or the
     // header, whichever is wider, and as tall as all the turns (at most most
-    // of the screen, then it scrolls).
-    readonly property real fitWidth: Math.max(contentWidth, header.implicitWidth, Kirigami.Units.gridUnit * 20)
-    readonly property real fitHeight: Math.min(header.implicitHeight + contentHeight + 1 + footer.implicitHeight,
-                                               screen ? Math.round(screen.desktopAvailableHeight * 0.9) : Infinity)
+    // of the screen, then it scrolls, and is wider by the scroll bar). The
+    // available height is that of all screens together, so the screen's own
+    // counts too.
+    readonly property real wholeWidth: Math.max(contentWidth, header.implicitWidth, Kirigami.Units.gridUnit * 20)
+    readonly property real wholeHeight: header.implicitHeight + contentHeight + 1 + footer.implicitHeight
+    readonly property real mostHeight: screen ? Math.round(Math.min(screen.height, screen.desktopAvailableHeight) * 0.9) : Infinity
+    readonly property real fitWidth: wholeWidth + (wholeHeight > mostHeight ? Math.ceil(scrollBarMetrics.implicitWidth) : 0)
+    readonly property real fitHeight: Math.min(wholeHeight, mostHeight)
+    QQC2.ScrollBar {
+        id: scrollBarMetrics
+        visible: false
+        orientation: Qt.Vertical
+    }
     width: fitWidth
     height: fitHeight
     minimumWidth: fitWidth
@@ -100,12 +108,18 @@ Window {
     }
 
     property var sample: []
+    // Every folder has been read since the window opened or they changed.
+    property bool listed: false
+    onActiveChanged: listed = false
+    onFoldersChanged: listed = false
     function shuffle() {
         // An object: QML's Set looks through all it holds at every add.
         const seen = {};
+        let settled = true;
         for (let m = 0; m < folderModels.count; m++) {
             const model = folderModels.objectAt(m);
             if (!model || !model.settled || model.missing) {
+                settled = settled && model !== null && model.settled;
                 continue;
             }
             for (let i = 0; i < model.count; i++) {
@@ -120,6 +134,7 @@ Window {
             urls[j] = swap;
         }
         sample = urls;
+        listed = settled;
     }
 
     // -- the colors: of every card the turns shown can come from, at any
@@ -257,6 +272,10 @@ Window {
         const n = positions.length;
         if (n < 1 || sample.length === 0) {
             return [];
+        }
+        if (sample.length < n) {
+            // Fewer images than monitors: some show the same one.
+            return [positions.map((p, i) => sample[i % sample.length])];
         }
         const t = strength > 0 ? Colors.turnsPerChunk(strength, n, sample.length) : 0;
         let list = [];
@@ -415,6 +434,7 @@ Window {
                                         required property var modelData
                                         required property int index
                                         readonly property string url: turnRow.modelData[index] || ""
+                                        readonly property string name: decodeURIComponent(url.split("/").pop())
                                         readonly property var colors: root.colors[url] || null
                                         width: root.tileWidth(modelData)
                                         spacing: root.swatchGap
@@ -451,7 +471,9 @@ Window {
                                             }
                                             QQC2.ToolTip.visible: imageHover.hovered && tile.url !== ""
                                             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                                            QQC2.ToolTip.text: decodeURIComponent(tile.url.split("/").pop())
+                                            QQC2.ToolTip.text: Images.plainText(tile.name)
+                                            Accessible.role: Accessible.Graphic
+                                            Accessible.name: tile.name
                                         }
 
                                         // The most common color, then the
@@ -485,6 +507,8 @@ Window {
                                                         QQC2.ToolTip.visible: swatchHover.hovered && tile.colors !== null
                                                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                                                         QQC2.ToolTip.text: tile.colors ? modelData + " " + root.hex(tile.colors[index]) : ""
+                                                        Accessible.role: Accessible.StaticText
+                                                        Accessible.name: QQC2.ToolTip.text
                                                     }
                                                 }
                                             }
@@ -521,7 +545,8 @@ Window {
                 width: parent.width - 2 * root.pad
                 visible: root.turns.length === 0 && !root.waiting
                 icon.name: "folder-pictures"
-                text: root.folders.length === 0 ? i18nd(td, "No individual folders") : i18nd(td, "No individual images")
+                text: root.folders.length === 0 ? i18nd(td, "No individual folders")
+                    : !root.listed ? i18nd(td, "Reading the folders…") : i18nd(td, "No individual images")
                 explanation: i18nd(td, "The preview uses the images of the ticked individual folders.")
             }
         }
@@ -533,6 +558,9 @@ Window {
         QQC2.Label {
             id: footer
             Layout.fillWidth: true
+            // Its height decides whether there is a scroll bar, so its width
+            // mustn't follow from it.
+            Layout.maximumWidth: root.wholeWidth
             Layout.preferredWidth: root.contentWidth
             padding: root.pad
             wrapMode: Text.WordWrap

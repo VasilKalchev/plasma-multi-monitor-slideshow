@@ -20,13 +20,11 @@
     property bindings - no clock math, no polling, no IPC.
 */
 import QtQuick
-import QtQuick.Window
 import QtQml.Models
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import "colors.js" as Colors
 import "desk.js" as Desk
-import "images.js" as Images
 
 WallpaperItem {
     id: root

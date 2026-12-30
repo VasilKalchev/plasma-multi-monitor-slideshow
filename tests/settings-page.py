@@ -783,6 +783,167 @@ def folders_with_nothing_to_show(d):
 
 
 @test()
+def names_that_look_like_markup(d):
+    from PySide6.QtGui import Qt
+    d.picture("cats & dogs <b>x/R&D <i>1.png", RED)
+    d.plug(0, SinglePaths=[d.url("cats & dogs <b>x")], SlideInterval=0)
+    page = d.dialog(0)
+    d.until(lambda: page.js(SHOWN) == ["R&D <i>1.png"], "the image")
+    cell = CELLS % "i => i" + "[0]"
+    page.js("(function (c) { c.QQC2.ToolTip.show(c.QQC2.ToolTip.text); })(%s)" % cell)
+    texts = {
+        "the row": page.js(item("i.title !== undefined && i.subtitle !== undefined && i.parent.parent.folderEnabled !== undefined") + ".title"),
+        "the header": page.js(item("i.toString().startsWith('InlineViewHeader')").replace("(root)", "(folderImages)") + ".text"),
+        "the tooltip": page.js("(function (c) { return c.QQC2.ToolTip.toolTip.contentItem.children[0].text; })(%s)" % cell),
+    }
+    for (what, text), name in zip(texts.items(), ("cats & dogs <b>x", "cats & dogs <b>x: 1 image", "R&D <i>1.png")):
+        equal(text.replace("\u200b", ""), name, what)
+        equal(Qt.mightBeRichText(text), False, what)
+
+
+@test()
+def lists_stay_where_they_were_scrolled_to(d):
+    names = ["f%02d" % i for i in range(16)]
+    for name in names + ["new"]:
+        d.folder(name)
+    for i in range(80):
+        os.link(d_picture(d), os.path.join(d.work, "f15", "p%02d.png" % i))
+    d.plug(0, SinglePaths=[d.folder(n) for n in names], SlideInterval=0, SlideshowOrder=1)
+    page = d.dialog(0)
+    view = item("i.positionViewAtIndex !== undefined").replace("(root)", "(singleFolders)")
+    y = page.js("(function (v) { v.positionViewAtEnd(); return v.contentY; })(%s)" % view)
+    assert y > 100, y
+    page.js("singleFolders.removePath(13, false)")
+    d.wait(0.1)
+    now = page.js(view + ".contentY")
+    assert y - 60 < now <= y, "removed one: from %s to %s" % (y, now)
+    # An added folder is in view.
+    page.js("(function (v) { v.positionViewAtBeginning(); })(%s)" % view)
+    page.js("singleFolders.addPath('%s')" % d.folder("new"))
+    d.wait(0.1)
+    equal(page.js("(function (v) { const i = v.itemAtIndex(v.count - 1);"
+                  " return !!i && i.y >= v.contentY - 1 && i.y + i.height <= v.contentY + v.height + 1; })(%s)" % view), True, "in view")
+    equal(page.js("selectedFolder"), d.folder("new"))
+    # With the keyboard, on to the next folder's button.
+    page.js("(function (v) { v.positionViewAtIndex(5, 0); v.itemAtIndex(5).removeButton.forceActiveFocus(Qt.TabFocusReason); })(%s)" % view)
+    page.press("Space")
+    d.wait(0.1)
+    equal(page.js("cfg_SinglePaths.length"), 15)
+    equal(page.js(view + ".itemAtIndex(5).removeButton.activeFocus"), True)
+    # The images, when one is added to the folder.
+    page.js("selectedFolder = '%s'" % d.folder("f15"))
+    grid = item("i.maxLoading !== undefined").replace("(root)", "(folderImages)")
+    d.until(lambda: page.js("folderImages.rows.length") == 80, "the images")
+    page.js("(function (g) { g.contentY = 300; })(%s)" % grid)
+    os.link(d_picture(d), os.path.join(d.work, "f15", "z.png"))
+    d.until(lambda: page.js("folderImages.rows.length") == 81, "the new image")
+    d.wait(0.2)
+    equal(page.js(grid + ".contentY"), 300)
+
+
+def d_picture(d):
+    path = os.path.join(d.work, "p.png")
+    if not os.path.exists(path):
+        d.picture("p.png", RED)
+    return path
+
+
+@test()
+def images_with_the_keyboard(d):
+    from PySide6.QtCore import QObject, QUrl, Slot
+    from PySide6.QtGui import QDesktopServices
+
+    class Opener(QObject):
+        opened = []
+
+        @Slot(QUrl)
+        def open(self, url):
+            self.opened.append(url.fileName())
+
+    opener = Opener()
+    QDesktopServices.setUrlHandler("file", opener, "open")
+    for name in "abc":
+        d.picture("one/%s.png" % name, RED)
+    d.plug(0, SinglePaths=[d.folder("one")], SlideInterval=0, SlideshowOrder=1)
+    page = d.dialog(0)
+    d.until(lambda: page.js(SHOWN) == ["a.png", "b.png", "c.png"], "the images")
+    grid = item("i.maxLoading !== undefined").replace("(root)", "(folderImages)")
+    page.js("singleFolders.forceActiveFocus()")
+    for _ in range(40):
+        page.press("Tab")
+        if page.js(grid + ".activeFocus"):
+            break
+    equal(page.js(grid + ".activeFocus"), True, "reached with Tab")
+    page.press("Right")
+    page.press("Return")
+    equal(opener.opened, ["b.png"])
+    equal(page.accessible(CELLS % "i => i" + "[1]")[:2], ("ListItem", "b.png"))
+    if os.environ.get("MMS_GRAB"):
+        page.window.grabWindow().save(os.environ["MMS_GRAB"])
+
+
+@test()
+def new_thumbnails_dont_list_the_cache_again(d):
+    for i in range(12):
+        d.picture("one/%02d.png" % i, RED)
+        d.picture("two/%02d.png" % i, RED, "1600x900")
+    d.plug(0, SinglePaths=[d.folder("one"), d.folder("two")], SlideInterval=0, SlideshowOrder=1)
+    page = d.dialog(0)
+    thumbnails(d, page)
+    d.wait(0.3)
+    page.js("folderImages.ownIndexChanged.connect(() => { root.updateState += '!'; })")
+    page.js("selectedFolder = cfg_SinglePaths[1]")
+    d.until(lambda: page.js("folderImages.rows.length") == 12, "the images")
+    thumbnails(d, page)
+    d.wait(0.5)
+    equal(page.js("updateState"), "", "listings")
+    equal(len(glob.glob(os.path.join(d.work, "cache", PLUGIN, "thumbnails", "*", "*.jpg"))), 24)
+    # They count, all the same.
+    page.js("cfg_SlideshowOrder = 2")
+    d.wait(0.1)
+    thumbnails(d, page)
+    equal([t.endswith(".jpg") for t in page.js(THUMBNAILS)], [True] * 12)
+
+
+@test([(0, 0, 1366, 768), (1366, 0, 2560, 1440)])
+def the_preview_on_a_small_monitor(d):
+    for i in range(40):
+        d.picture("one/%02d.png" % i, RED)
+    d.plug(0, SinglePaths=[d.folder("one")], SlideInterval=0)
+    page = d.dialog(0)
+    page.js("colorPreview.turnsShown = 12; colorPreview.show()")
+    d.until(lambda: page.js("colorPreview.turns.length") == 12, "the preview")
+    d.wait(0.2)
+    equal(page.js("colorPreview.screen.height"), 768)
+    assert page.js("colorPreview.height") <= 768 * 0.9 + 1, page.js("colorPreview.height")
+    # Nothing is cut off at the side by the scroll bar.
+    scroll = item("i.contentItem && i.availableWidth !== undefined && i.contentItem.contentY !== undefined").replace(
+        "(root)", "(colorPreview.contentItem)")
+    page.js("(function (s) { s.QQC2.ScrollBar.vertical.policy = QQC2.ScrollBar.AlwaysOn; })(%s)" % scroll)
+    needed, room = page.js("[colorPreview.contentWidth, %s.availableWidth]" % scroll)
+    assert room >= needed, "%s px of %s" % (room, needed)
+
+
+@test()
+def the_preview_of_very_few_images(d):
+    d.picture("one/a.png", RED)
+    d.folder("empty")
+    d.plug(0, SinglePaths=[d.folder("one")], SlideInterval=0)
+    page = d.dialog(0)
+    text = item("i.explanation !== undefined && i.text !== undefined").replace("(root)", "(colorPreview.contentItem)") + ".text"
+    page.js("colorPreview.show()")
+    equal(page.js(text), "Reading the folders…")
+    d.until(lambda: page.js("colorPreview.listed"), "the preview")
+    equal(page.js("colorPreview.turns"), [[d.url("one/a.png")] * 2], "on both monitors, as in the slideshow")
+    page.js("setPaths(false, ['%s'])" % d.folder("empty"))
+    d.until(lambda: page.js("colorPreview.listed && colorPreview.sample.length === 0"), "the empty folder")
+    equal(page.js(text), "No individual images")
+    page.js("setPaths(false, [])")
+    d.wait(0.1)
+    equal(page.js(text), "No individual folders")
+
+
+@test()
 def the_preview_of_very_many_images(d):
     os.makedirs(os.path.join(d.work, "many"))
     for i in range(40000):

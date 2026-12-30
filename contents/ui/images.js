@@ -3,7 +3,7 @@
     by the slideshow (main.qml, SpanState.qml) and the settings page's
     thumbnail grid (FolderImages.qml), so the grid lists the files the
     slideshow shows, in the slideshow's order. And how to name a folder to
-    FolderListModel.
+    FolderListModel, and a file to a label.
 */
 .pragma library
 
@@ -26,6 +26,14 @@ function encodedTwice(url) {
     } catch (e) {
         return "";
     }
+}
+
+// A name as a label or tooltip shows it unchanged. Kirigami's take "<b>" for
+// markup, with no way to turn that off in some, and KDE's tooltips drop the
+// "&" of "R&D", as the mark of a shortcut. A zero-width space after either
+// character stops both.
+function plainText(name) {
+    return name.replace(/[<&]/g, "$&\u200b");
 }
 
 // Sort comparator for SlideshowOrder 1 = A to Z, 2 = Z to A, 3 = date

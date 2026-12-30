@@ -8,6 +8,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Dialogs as QtDialogs
 import org.kde.kirigami as Kirigami
+import "images.js" as Images
 
 ColumnLayout {
     id: root
@@ -35,6 +36,37 @@ ColumnLayout {
             return decodeURIComponent(path);
         } catch (e) {
             return path;
+        }
+    }
+
+    // Changing the list makes its rows anew and scrolls it to the top: these
+    // put it back where it was.
+    function editPaths(list) {
+        const y = pathsView.contentY;
+        root.pathsEdited(list);
+        pathsView.forceLayout();
+        pathsView.contentY = y;
+        pathsView.returnToBounds();
+    }
+    function removePath(index, byKeyboard) {
+        const list = root.paths.slice();
+        list.splice(index, 1);
+        root.editPaths(list);
+        // On to the next folder's button, or Tab would start over at the
+        // top of the page.
+        const next = pathsView.itemAtIndex(Math.min(index, list.length - 1));
+        if (byKeyboard && next) {
+            next.removeButton.forceActiveFocus(Qt.TabFocusReason);
+        }
+    }
+    function addPath(folder) {
+        if (root.paths.indexOf(folder) === -1) {
+            root.editPaths(root.paths.concat([folder]));
+        }
+        root.folderSelected(folder);
+        const index = root.paths.indexOf(folder);
+        if (index !== -1) {
+            pathsView.positionViewAtIndex(index, ListView.Contain);
         }
     }
 
@@ -129,6 +161,7 @@ ColumnLayout {
                 required property string modelData
                 required property int index
                 readonly property string path: root.localPath(modelData)
+                readonly property alias removeButton: removeButton
                 readonly property bool folderEnabled: root.disabledPaths.indexOf(modelData) === -1
 
                 width: pathsView.width
@@ -167,20 +200,17 @@ ColumnLayout {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         opacity: baseListItem.folderEnabled ? 1 : 0.5
-                        title: baseListItem.text
-                        subtitle: baseListItem.subtitle
+                        title: Images.plainText(baseListItem.text)
+                        subtitle: Images.plainText(baseListItem.subtitle)
                         selected: baseListItem.highlighted
                     }
 
                     QQC2.ToolButton {
+                        id: removeButton
                         icon.name: "edit-delete-remove-symbolic"
                         text: i18nd(td, "Remove Folder")
                         display: QQC2.Button.IconOnly
-                        onClicked: {
-                            const list = root.paths.slice();
-                            list.splice(baseListItem.index, 1);
-                            root.pathsEdited(list);
-                        }
+                        onClicked: root.removePath(baseListItem.index, visualFocus)
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.text: text
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
@@ -213,13 +243,7 @@ ColumnLayout {
         sourceComponent: QtDialogs.FolderDialog {
             visible: folderDialogLoader.status === Loader.Ready
             onAccepted: {
-                const list = root.paths.slice();
-                const f = selectedFolder.toString();
-                if (list.indexOf(f) === -1) {
-                    list.push(f);
-                    root.pathsEdited(list);
-                }
-                root.folderSelected(f);
+                root.addPath(selectedFolder.toString());
                 folderDialogLoader.active = false;
             }
             onRejected: folderDialogLoader.active = false

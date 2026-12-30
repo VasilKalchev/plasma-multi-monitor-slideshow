@@ -30,8 +30,10 @@ is about QML and Kirigami in general.
   Check the alignment in a zoomed grab, not by reading the code.
 - **Size a window from its content**: bind `width`/`height` to computed
   sizes (rows times row height, plus header and footer), cap the height
-  at a share of `screen.desktopAvailableHeight`, and let a `ScrollView`
-  take the rest. Resizing by hand breaks the bindings, which is what you
+  at a share of the smaller of `screen.height` and
+  `screen.desktopAvailableHeight` (the latter is that of all screens
+  together, not of this one), and let a `ScrollView` take the rest. Leave
+  room for its scroll bar in the width when the height is capped. Resizing by hand breaks the bindings, which is what you
   want.
 - **Arrays of tiles**: compute tile sizes in one function and use it both
   for the tiles and for the window's size, so they can't disagree.

@@ -276,6 +276,10 @@ Kirigami and checking lessons that aren't about this plugin.
 - **`Set` and `Map` are slow in QML**: they look through everything they
   hold at each `has()` and `add()`. For thousands of images use the keys of
   an object.
+- **Names of files, folders and monitors** go through `Images.plainText()`
+  before a label or tooltip shows them. Without it Kirigami's labels take
+  `<b>` in a name for markup, and KDE's tooltips drop the `&` of `R&D`.
+  Screen readers (`Accessible.name`) get the name as it is.
 - **A list view given an equal array keeps its cells.** After a change
   that only the cells' bindings could see, set the model to `[]` first
   (`relisting` in `FolderImages.qml`).

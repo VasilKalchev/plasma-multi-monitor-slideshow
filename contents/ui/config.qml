@@ -9,6 +9,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.kquickcontrols as KQuickControls
 import org.kde.plasma.plasma5support as P5Support
 import "desk.js" as Desk
+import "images.js" as Images
 
 ColumnLayout {
     id: root
@@ -426,8 +427,8 @@ ColumnLayout {
     // unless the model already starts with it.
     function monitorModel(s) {
         const make = (s.manufacturer || "").split(" ")[0];
-        return make && !s.model.toLowerCase().startsWith(make.toLowerCase())
-            ? make + " " + s.model : s.model || s.name;
+        return Images.plainText(make && !s.model.toLowerCase().startsWith(make.toLowerCase())
+            ? make + " " + s.model : s.model || s.name);
     }
     function monitorName(s) {
         const model = monitorModel(s);
