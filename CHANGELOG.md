@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The settings work with the keyboard throughout: the entries of
+  **Desktop menu**, and the images, which the arrow keys choose and Return
+  opens. Screen readers get names for the lists and images.
+
+### Fixed
+
+- The lock screen's settings page replaced the lock screen's own folders
+  and settings with the desktop's when those were newer.
+- A monitor that was off while a folder was removed, or its image deleted,
+  still showed that image when it came back.
+- A background color stayed on its button after the color dialog was
+  cancelled, though it wasn't the one in use.
+- With **Positioning** on **Centered**, an image was enlarged after the
+  monitor's scaling was lowered, until the next change.
+- After another order or other folders were applied, the first images got
+  only what was left of the interval of the ones before.
+- `next.sh color` with **Similar colors** on could be followed by images
+  that didn't match.
+- Thumbnails of a new folder load faster when there are many already.
+- The folder lists and thumbnails no longer jump to the top when a folder
+  or an image is added or removed.
+- File and folder names with `&` or `<` are shown as they are.
+- The **Similar Colors Preview** window fits on a monitor smaller than the
+  others, isn't cut off at the right when it scrolls, and shows something
+  with fewer images than monitors.
+- In a small settings dialog the last spanning folder couldn't be scrolled
+  to, and in right-to-left languages the settings' labels didn't line up.
+
 ## 1.3.0 (2026-12-29)
 
 ### Added

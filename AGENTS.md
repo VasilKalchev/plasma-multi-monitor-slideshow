@@ -306,6 +306,15 @@ Kirigami and checking lessons that aren't about this plugin.
 - **Full-width layers use `Image.Stretch`**, not `PreserveAspectCrop`: the
   latter re-crops around the layer's own center, which drifts the seam off
   the bezel on every screen but the largest.
+- **Every monitor holds the whole spanned picture**, at the size it has on
+  the desk, and shows its part. `sourceClipRect` looks like the way to
+  decode only that part (28 MB less on each of three 2560x1440 monitors),
+  but the parts then only match if the picture has exactly the box's
+  shape, is at least as large and isn't turned by its EXIF data. Qt keeps
+  the picture's proportions and never scales up when it decodes, and the
+  clip doesn't follow that, so other pictures moved at the seam. The probe
+  doesn't know the picture's size in pixels, so it can't tell which are
+  safe.
 - **Probes** decode at `sourceSize: Qt.size(1024, 0)`, and the natural
   size is read from `implicitWidth`/`implicitHeight` (`sourceSize` reads
   back the requested size). Only the aspect ratio is used.
