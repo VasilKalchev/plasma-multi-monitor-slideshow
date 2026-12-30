@@ -691,6 +691,15 @@ QtObject {
         var groups = _dealGroups();
         var map = Object.assign({}, turnSingles);
         var next = Object.assign({}, screenNext);
+        // What a monitor that was off had may have left the slideshow since:
+        // _keepTurn() replaces images only on the monitors that are on.
+        [map, next].forEach(function (images) {
+            Object.keys(images).forEach(function (name) {
+                if (singleImages.indexOf(images[name]) === -1) {
+                    delete images[name];
+                }
+            });
+        });
         var on = function (name) { return next[name] !== undefined ? next[name] : map[name]; };
         // With the images of monitors that are off, which may come back. If
         // there aren't enough images for that, those lose theirs.
@@ -991,6 +1000,10 @@ QtObject {
             if (before !== null && _isThere(before)) {
                 _remember(before);
             }
+        }
+        if (!keep && !resumed && !wasEmpty) {
+            // Other images than before: a whole interval for them.
+            _restartTimer();
         }
         picking = false;
         configured();
@@ -1320,14 +1333,18 @@ QtObject {
         return card;
     }
 
-    // Similar colors: a card has left the next chunk; the one that moved
-    // up into it has its colors read too, so the chunk is still grouped by
-    // color.
+    // Similar colors: cards have left the next chunk (one for Next
+    // Individual on one monitor, up to one per monitor for next.sh color);
+    // the ones that moved up into it have their colors read too, so the
+    // chunk is still grouped by color.
     function _askMovedColors(screensNow) {
         var turns = _turnsPerChunk();
-        var moved = _stream[turns * screensNow - 1];
-        if (turns >= 2 && moved !== undefined && colorsWanted.indexOf(moved) === -1) {
-            colorsWanted = colorsWanted.concat([moved]);
+        if (turns < 2) {
+            return;
+        }
+        var moved = _stream.slice(0, turns * screensNow).filter(function (url) { return colorsWanted.indexOf(url) === -1; });
+        if (moved.length > 0) {
+            colorsWanted = colorsWanted.concat(moved);
         }
     }
 

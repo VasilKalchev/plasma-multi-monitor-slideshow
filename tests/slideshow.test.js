@@ -215,6 +215,40 @@ test("a monitor that joins gets its own image, the others keep theirs", () => {
     assert.equal(s.shown()["DP-2"], before["DP-2"]);
 });
 
+test("a monitor that comes back after its image has left the slideshow gets another one", () => {
+    for (const order of [0, 1]) {
+        for (const before of ["turn", "nextOn"]) {
+            const s = start(TWO, 0, 10, { order });
+            if (before === "nextOn") {
+                s.nextOn("DP-2");
+            }
+            const gone = s.shown()["DP-2"];
+            s.setScreens(ONE);
+            const left = files("i", 10).filter((u) => u !== gone);
+            s.load([], left, { order });
+            const kept = s.shown()["DP-1"];
+            s.setScreens(TWO);
+            assert.equal(s.shown()["DP-1"], kept);
+            assert.ok(left.includes(s.shown()["DP-2"]), before + ": " + s.shown()["DP-2"] + " was " + gone);
+            assert.notEqual(s.shown()["DP-2"], kept);
+        }
+    }
+});
+
+test("other images after Apply get a whole interval, the ones that stay go on with theirs", () => {
+    const s = start(TWO, 0, 10, { order: 1 });
+    const begun = s._shownAt;
+    const restarts = s._timer.restarts;
+    s.clock += 890e3;
+    s.load([], files("i", 11), { order: 1 });
+    assert.deepEqual([s._shownAt, s._timer.restarts], [begun, restarts], "a scan that keeps the turn");
+    s.load([], files("i", 11), { order: 2 });
+    assert.deepEqual([s._shownAt, s._timer.restarts], [s.clock, restarts + 1], "another order");
+    s.clock += 890e3;
+    s.load([], files("n", 11), { order: 2 });
+    assert.deepEqual([s._shownAt, s._timer.restarts], [s.clock, restarts + 2], "other folders");
+});
+
 test("only the monitors that show the wallpaper count", () => {
     const s = spanState(THREE);
     assert.equal(s.screens.length, 3, "all of them until one has reported");
@@ -701,6 +735,21 @@ test("next.sh color: not the images on show, and the ones it takes leave the dec
             s.advance();
         }
         assert.equal(new Set(dealt).size, 30, "no image twice in the deck");
+    }
+});
+
+test("next.sh color: with Similar colors, the next chunk's colors are all read", () => {
+    for (const seed of SEEDS.concat(Array.from({ length: 60 }, (_, i) => 100 + i))) {
+        const s = start(THREE, 0, 60, { seed, similar: 2 });
+        for (let i = 0; i < 2; i++) {
+            readColors(s, redOrBlue);
+            s.advance();
+        }
+        readColors(s, redOrBlue);
+        s.showColor("#cc1a1a");
+        readColors(s, redOrBlue);
+        const next = s._stream.slice(0, 3 * Colors.turnsPerChunk(2, 3, 60));
+        assert.deepEqual(next.filter((u) => !(u in s._colors)), [], "seed " + seed);
     }
 });
 
