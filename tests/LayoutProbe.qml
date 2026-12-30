@@ -104,16 +104,22 @@ QtObject {
     }
 
     // Inside the folders and images: the headers above them, and the
-    // thumbnail grid with the view it scrolls in.
+    // thumbnail grid with the view it scrolls in, and how far the folder
+    // lists go past the bottom, where they can't be scrolled to.
     function panesOf(split, page) {
         const headers = [];
         let grid = null;
+        let past = 0;
+        const bottom = split.mapToItem(page, 0, 0).y + split.height;
         function walk(item) {
             if (!item.visible) {
                 return;
             }
             const cls = className(item);
             const p = item.mapToItem(page, 0, 0);
+            if (item instanceof ListView) {
+                past = Math.max(past, round(p.y + item.height - bottom));
+            }
             if (cls === "InlineViewHeader") {
                 headers.push({ text: textOf(item), x: round(p.x), y: round(p.y), w: round(item.width), h: round(item.height) });
                 return;
@@ -135,7 +141,7 @@ QtObject {
             }
         }
         walk(split);
-        return { headers: headers, grid: grid };
+        return { headers: headers, grid: grid, past: past };
     }
 
     function snapshot(page) {

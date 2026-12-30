@@ -185,7 +185,7 @@ ColumnLayout {
         // only now getting the wallpaper. Until the shell has said what the
         // others use (takeSettings()), an edit of them gets the oldest
         // stamp there is, so it can't replace theirs.
-        const now = shellAnswered || baseStamp > 0 ? Date.now() : 1;
+        const now = shellAnswered || baseStamp > 0 || forLockScreen ? Date.now() : 1;
         ownStamp = String(Math.max(now, (Number(cfg_ConfigStamp) || 0) + 1));
         cfg_ConfigStamp = ownStamp;
     }
@@ -199,6 +199,8 @@ ColumnLayout {
     // wallpaper (checkShell()) and takes them over, but keeps what was
     // edited here in the meantime. The same goes for a page left open
     // while another monitor's dialog changes the settings.
+    //
+    // Not the lock screen's page: its settings are its own, and it doesn't ask.
 
     // What the page started from, or took over last: each setting as text,
     // and the stamp.
@@ -650,7 +652,7 @@ ColumnLayout {
         // What comes next is edited from here: a setting put back to what it
         // was before is an edit too. Unless the shell may still name newer
         // settings than these.
-        if (shellAnswered || baseStamp > 0) {
+        if (shellAnswered || baseStamp > 0 || forLockScreen) {
             rebase();
         }
         const on = [], off = [];
@@ -772,9 +774,10 @@ ColumnLayout {
     // and the settings follow changes made elsewhere (in another monitor's
     // dialog). A shell that doesn't answer leaves the monitors unclickable.
     // Not without a dialog: the tests must not get this desktop's settings.
+    // Nor for the lock screen, whose settings the desktop's would replace.
     Timer {
         interval: 3000
-        running: !!root.configDialog && root.visible
+        running: !!root.configDialog && !root.forLockScreen && root.visible
         repeat: true
         triggeredOnStart: true
         onTriggered: root.checkShell()
@@ -912,6 +915,15 @@ ColumnLayout {
             return Math.ceil(w);
         }
 
+        // Where a form goes in its cell, so its labels end `labelsEnd` from
+        // the side they're on: the right in right-to-left languages, where
+        // Plasma's dialog mirrors the layouts, but not an x.
+        readonly property bool mirrored: LayoutMirroring.enabled
+        function formX(f, labelsEnd, column) {
+            const x = labelsEnd - labelWidth(f);
+            return mirrored ? column - x - f.width : x;
+        }
+
         // Layouts give every item whole pixels, so each width counts
         // rounded up.
         function widest(...widths) {
@@ -979,7 +991,7 @@ ColumnLayout {
 
             Kirigami.FormLayout {
                 id: form
-                x: settingsGrid.leftLabelsEnd - settingsGrid.labelWidth(form)
+                x: settingsGrid.formX(form, settingsGrid.leftLabelsEnd, settingsGrid.leftColumn)
                 width: implicitWidth
 
                 // Change every and Order share a row in one column, where
@@ -994,6 +1006,8 @@ ColumnLayout {
                     QQC2.ComboBox {
                         id: intervalCombo
                         editable: true
+                        // The form's label is the row's, not its controls'.
+                        Accessible.name: i18nd(td, "Change every")
                         textRole: "text"
                         valueRole: "value"
                         // The presets, then Custom…, which puts the cursor in the
@@ -1045,7 +1059,10 @@ ColumnLayout {
                             contentItem.forceActiveFocus();
                             contentItem.selectAll();
                         }
-                        Component.onCompleted: show()
+                        Component.onCompleted: {
+                            contentItem.Accessible.name = Accessible.name;
+                            show();
+                        }
                         Connections {
                             target: root
                             function onCfg_SlideIntervalChanged() { intervalCombo.show(); }
@@ -1093,6 +1110,7 @@ ColumnLayout {
                     QQC2.ComboBox {
                         id: orderCombo
                         parent: settingsGrid.splitRows ? orderRow : intervalRow
+                        Accessible.name: i18nd(td, "Order")
                         model: [
                             i18nd(td, "Random"),
                             i18nd(td, "A to Z"),
@@ -1125,6 +1143,7 @@ ColumnLayout {
 
                     QQC2.ComboBox {
                         id: fillCombo
+                        Accessible.name: i18nd(td, "Positioning")
                         model: root.fillModes
                         textRole: "text"
                         valueRole: "value"
@@ -1152,6 +1171,7 @@ ColumnLayout {
 
                         QQC2.ComboBox {
                             id: backgroundCombo
+                            Accessible.name: i18nd(td, "Background")
                             model: [
                                 i18nd(td, "Blur"),
                                 i18nd(td, "Solid color")
@@ -1174,8 +1194,21 @@ ColumnLayout {
                             enabled: root.fillModeHasBackground
                             showAlphaChannel: false
                             dialogTitle: i18nd(td, "Select Background Color")
-                            Component.onCompleted: color = root.cfg_SingleColor
+                            Component.onCompleted: {
+                                color = root.cfg_SingleColor;
+                                cancelled.target = Array.from(resources).find(o => o.selectedColor !== undefined) || null;
+                            }
                             onAccepted: (color) => { root.cfg_SingleColor = color; root.stamp(); }
+
+                            // The dialog changes `color` with every click in it,
+                            // and leaves it so when it is cancelled. The button
+                            // doesn't say that it was, but its dialog does.
+                            Connections {
+                                id: cancelled
+                                target: null
+                                ignoreUnknownSignals: true
+                                function onRejected() { colorButton.color = root.cfg_SingleColor; }
+                            }
                         }
                     }
                 }
@@ -1208,7 +1241,7 @@ ColumnLayout {
 
             Kirigami.FormLayout {
                 id: monitorsForm
-                x: settingsGrid.rightLabelsEnd - settingsGrid.labelWidth(monitorsForm)
+                x: settingsGrid.formX(monitorsForm, settingsGrid.rightLabelsEnd, settingsGrid.rightColumn)
                 width: implicitWidth
 
                 // The monitors drawn as they are arranged, like Display
@@ -1556,7 +1589,7 @@ ColumnLayout {
 
             Kirigami.FormLayout {
                 id: advancedLeft
-                x: settingsGrid.leftLabelsEnd - settingsGrid.labelWidth(advancedLeft)
+                x: settingsGrid.formX(advancedLeft, settingsGrid.leftLabelsEnd, settingsGrid.leftColumn)
                 width: implicitWidth
 
                 // The wallpaper entries in the desktop's right-click menu.
@@ -1588,11 +1621,16 @@ ColumnLayout {
                         id: menuPopup
                         y: menuButton.height
                         margins: 0
+                        // For the keyboard: Tab goes through the entries, and
+                        // Esc closes the popup, not the dialog.
+                        focus: true
+                        onOpened: menuChecks.itemAt(0).forceActiveFocus(Qt.PopupFocusReason)
 
                         contentItem: ColumnLayout {
                             spacing: 0
 
                             Repeater {
+                                id: menuChecks
                                 model: root.menuEntries
 
                                 QQC2.CheckBox {
@@ -1629,7 +1667,7 @@ ColumnLayout {
 
             Kirigami.FormLayout {
                 id: advancedRight
-                x: settingsGrid.rightLabelsEnd - settingsGrid.labelWidth(advancedRight)
+                x: settingsGrid.formX(advancedRight, settingsGrid.rightLabelsEnd, settingsGrid.rightColumn)
                 width: implicitWidth
 
                 RowLayout {
@@ -1879,8 +1917,11 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         // In a small dialog the page scrolls rather than squeeze the
-        // folders and images to nothing.
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 12
+        // folders and images to nothing. SplitView doesn't pass on what its
+        // panes need, and a folder list that was cut off couldn't be
+        // scrolled to its end.
+        Layout.minimumHeight: Math.max(Kirigami.Units.gridUnit * 12,
+                                       singleFolders.minimumHeight + spanFolders.minimumHeight + 2 * foldersSeparator.implicitHeight)
         orientation: Qt.Horizontal
 
         // A line like the separators around it, so the folders and the
@@ -1914,6 +1955,7 @@ ColumnLayout {
             spacing: 0
 
             Kirigami.Separator {
+                id: foldersSeparator
                 Layout.fillWidth: true
             }
 

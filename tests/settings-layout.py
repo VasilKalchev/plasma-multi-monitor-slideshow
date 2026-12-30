@@ -16,9 +16,10 @@ advanced settings hidden and shown, and checks each layout:
   check) don't move anything else;
 - settings of different groups are the same distance apart, and further
   than those of one group; in two columns, neither has a hole;
-- the folders' and images' headers are the same height, the handle
-  between them is a line, and the thumbnails fill their view's width
-  (what's left over is split between the two sides);
+- the folder lists end on the page; the folders' and images' headers are
+  the same height, the handle between them is a line, and the thumbnails
+  fill their view's width (what's left over is split between the two
+  sides);
 - the layout settles (a layout that keeps moving is a binding loop);
 - no QML warnings.
 
@@ -388,6 +389,8 @@ def check_case(case, res, setup):
         elif top[1]["x"] - (top[0]["x"] + top[0]["w"]) > 1 + TOL:
             problems.append("the handle between the folders and the images is %.0f px wide, not a line"
                             % (top[1]["x"] - (top[0]["x"] + top[0]["w"])))
+        if panes["past"] > TOL:
+            problems.append("the folders go on %.0f px past the end of the page" % panes["past"])
         g = panes.get("grid")
         given = case["settings"]
         if (given.get("cfg_SinglePaths") or given.get("cfg_SpanPaths")) and not (g and g["count"]):

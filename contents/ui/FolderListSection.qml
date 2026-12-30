@@ -23,6 +23,7 @@ ColumnLayout {
     // The header's height, with its add button: the images' header next
     // to it takes the same.
     readonly property real headerHeight: header.implicitHeight
+    readonly property real minimumHeight: header.implicitHeight + scrollView.Layout.minimumHeight
     signal pathsEdited(var newPaths)
     signal folderSelected(string folder)
     signal folderEnabledToggled(string folder, bool enabled)
@@ -135,7 +136,10 @@ ColumnLayout {
                 // The highlight starts after the checkbox: Breeze fills a
                 // ticked box with the highlight color, so on a selected row
                 // only the tick would show.
-                leftInset: leftPadding + enabledBox.width
+                leftInset: mirrored ? plainInset : leftPadding + enabledBox.width
+                rightInset: mirrored ? rightPadding + enabledBox.width : plainInset
+                // The style's own.
+                readonly property real plainInset: Math.max(0, leftPadding - Kirigami.Units.smallSpacing)
                 onClicked: root.folderSelected(baseListItem.modelData)
 
                 text: path.split("/").pop()

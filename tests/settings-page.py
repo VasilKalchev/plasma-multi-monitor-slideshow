@@ -485,6 +485,9 @@ def names_for_screen_readers(d):
     page = d.dialog(0)
     equal(page.accessible(FOLDER_TICK % 0), ("CheckBox", "Use one in the slideshow", True))
     equal(page.accessible("strengthSlider")[:2], ("Slider", "Similar colors"))
+    for combo, name in (("intervalCombo", "Change every"), ("intervalCombo.contentItem", "Change every"), ("orderCombo", "Order"),
+                        ("fillCombo", "Positioning"), ("backgroundCombo", "Background")):
+        equal(page.accessible(combo)[1], name)
     for i in (0, 1):
         name = page.accessible(SIZE_BUTTON % i)[1]
         assert page.js("monitors[%d].name" % i) in name and page.js("inchesText(monitors[%d].inches)" % i) in name, name
@@ -554,6 +557,71 @@ def every_control_saves(d):
 
 
 @test()
+def a_background_color_that_is_cancelled(d):
+    two_monitors_one_with_the_wallpaper(d, SingleFillMode=1, SingleBlur=False)
+    page = d.dialog(0)
+    dialog = "Array.from(colorButton.resources).find(o => o.selectedColor !== undefined)"
+    page.js(dialog + ".selectedColor = '#2a7f7f'")  # a click in the palette
+    equal(page.js("String(colorButton.color)"), "#2a7f7f")
+    page.js(dialog + ".rejected()")
+    equal(page.js("[String(colorButton.color), String(cfg_SingleColor)]"), ["#000000", "#000000"])
+    page.js(dialog + ".selectedColor = '#0000ff'")
+    page.js(dialog + ".accepted()")
+    equal(page.js("[String(colorButton.color), String(cfg_SingleColor)]"), [BLUE, BLUE])
+
+
+@test()
+def the_menus_entries_with_the_keyboard(d):
+    two_monitors_one_with_the_wallpaper(d, ShowAdvancedSettings=True)
+    page = d.dialog(0)
+    page.js("menuButton.forceActiveFocus()")
+    page.press("Space")
+    d.until(lambda: page.js("menuPopup.opened"), "the menu's entries")
+    entries = page.js("menuEntries.map(e => e.key)")
+    before = page.js("root['cfg_%s']" % entries[1])
+    page.press("Tab")
+    page.press("Space")
+    equal(page.js("menuEntries.map(e => root['cfg_' + e.key])")[1], not before, "the second entry")
+    reached = []
+    for _ in entries:
+        reached.append(page.js("menuEntries.findIndex((e, i) => menuChecks.itemAt(i).activeFocus)"))
+        page.press("Tab")
+    equal(sorted(reached), list(range(len(entries))), "reached with Tab")
+    page.press("Escape")
+    d.until(lambda: not page.js("menuPopup.visible"), "the popup to close")
+    equal(page.js("menuButton.activeFocus"), True, "back at the button")
+
+
+@test()
+def in_a_right_to_left_language(d):
+    from PySide6.QtCore import Qt
+    d.picture("wide/w.png", BLUE, "640x180")
+    two_monitors_one_with_the_wallpaper(d, ShowAdvancedSettings=True, SpanPaths=[d.folder("wide")])
+    d.app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    page = d.dialog(0)
+    page.js("LayoutMirroring.enabled = true; LayoutMirroring.childrenInherit = true")  # as Plasma's dialog
+    starts = """[form, advancedLeft, monitorsForm, advancedRight].map(f => {
+        const labels = f.children[0].buddies.filter(b => b.visible && b.item && b.text !== '');
+        return Math.min(...labels.map(b => b.mapToItem(root, 0, 0).x)); })"""
+    for width in (1100, 640):
+        page.window.resize(width, 900)
+        page.item.setSize(page.window.size())
+        d.wait(0.3)
+        columns = 2 if page.js("settingsGrid.twoColumns") else 1
+        equal(columns, 2 if width == 1100 else 1)
+        x = page.js(starts)
+        for pair in ([x[:2], x[2:]] if columns == 2 else [x]):
+            assert max(pair) - min(pair) <= 1, "the labels begin at %s, %d px wide" % (x, width)
+        for f in ("form", "advancedLeft", "monitorsForm", "advancedRight"):
+            left, right = page.js("[%s.x, %s.x + %s.width - %s.parent.width]" % (f, f, f, f))
+            assert left >= -1 and right <= 1, "%s sticks out: %s" % (f, (left, right))
+    row = FOLDER_TICK.replace("return i;", "return i.parent.parent;") % 0
+    equal(page.js("(function (r) { return r.rightInset > r.leftInset; })(%s)" % row), True, "the highlight leaves out the tick")
+    if os.environ.get("MMS_GRAB"):
+        page.window.grabWindow().save(os.environ["MMS_GRAB"])
+
+
+@test()
 def settings_out_of_range(d):
     # From a file edited by hand: what the slideshow makes of them.
     two_monitors_one_with_the_wallpaper(d, SlideshowOrder=7)
@@ -600,6 +668,26 @@ def the_lock_screens_page(d):
     page, parts = shown(None)
     equal(parts, [False, True, True, True])
     equal(page.js("menuButton.visible"), True)
+
+
+@test()
+def the_lock_screens_settings_stay_its_own(d):
+    from PySide6.QtCore import Property, QObject
+
+    class ScreenLocking(QObject):
+        shellConfigFile = Property(str, lambda self: "", constant=True)
+
+    module = ScreenLocking()
+    # The desktop's are newer.
+    two_monitors_one_with_the_wallpaper(d)
+    d.stored[1] = {"SinglePaths": [d.folder("two")], "ConfigStamp": "1600000000000"}
+    page = Page(d, 1, module)
+    for _ in range(50):
+        d.wait(0.02)  # each one answers what the page asked
+    equal([page.js("cfg_SinglePaths.join()"), page.js("cfg_ConfigStamp")], [d.folder("two"), "1600000000000"])
+    # An edit counts from now.
+    page.click("advancedCheck")
+    assert int(page.js("cfg_ConfigStamp")) > 1700000000000, page.js("cfg_ConfigStamp")
 
 
 # -- the images --
