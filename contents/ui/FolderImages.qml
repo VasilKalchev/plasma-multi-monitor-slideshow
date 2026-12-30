@@ -417,8 +417,8 @@ ColumnLayout {
                     }
                 }
 
-                // Tab reaches the grid, the arrow keys choose an image and
-                // Return opens it.
+                // Tab or a click on an image reaches the grid, the arrow keys
+                // choose an image and Return opens it.
                 activeFocusOnTab: count > 0
                 Keys.onReturnPressed: openCurrent()
                 Keys.onEnterPressed: openCurrent()
@@ -556,7 +556,8 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 1
                         color: Kirigami.Theme.alternateBackgroundColor
-                        border.width: hover.hovered || cell.chosen ? 2 : 0
+                        // Wide enough to be seen around a photo.
+                        border.width: cell.chosen ? 4 : hover.hovered ? 2 : 0
                         border.color: Kirigami.Theme.highlightColor
 
                         Image {
@@ -589,6 +590,10 @@ ColumnLayout {
                         id: hover
                     }
                     TapHandler {
+                        onTapped: {
+                            grid.currentIndex = cell.index;
+                            grid.forceActiveFocus(Qt.MouseFocusReason);
+                        }
                         onDoubleTapped: cell.open()
                     }
                     QQC2.ToolTip.visible: hover.hovered || cell.chosen

@@ -475,6 +475,17 @@ None of this needs clicking or a screenshot of the screen.
   monitor off there. Test code in `config.qml` that sets `cfg_` values and
   clicks OK does no harm there. `QT_FORCE_STDERR_LOGGING=1` keeps its log
   out of your journal. Stop what it leaves running (D-Bus starts portals).
+- **Keys and clicks in the real settings dialog**: in a Plasma of its own,
+  put a copy of `/usr/share/plasma/shells/org.kde.plasma.desktop` into the
+  scratch data folder and add a `TestEvent` (`import QtTest`) with a timer
+  to its `ConfigurationContainmentAppearance.qml`. `keyClick()` and
+  `mouseClick()` go through the window as real ones do. Log
+  `Window.window.activeFocusItem` and its `visualFocus`, and look at a
+  grab: an item can have the keyboard without showing it. Kirigami's and
+  Qt's controls show it only if the focus reason is Tab, Backtab or a
+  shortcut. Return on an image opens a real viewer there: stop it after.
+- **The lock screen's settings page** shows one line and no settings while
+  the desktop uses the plugin, so there is nothing to try by hand then.
 - **Seam check**: grab every screen on the seam-test picture before and
   after a change and compare the grabs with `magick compare -metric AE`.
   They should be identical.

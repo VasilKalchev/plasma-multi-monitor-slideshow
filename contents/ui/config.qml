@@ -1622,10 +1622,20 @@ ColumnLayout {
                         id: menuPopup
                         y: menuButton.height
                         margins: 0
-                        // For the keyboard: Tab goes through the entries, and
-                        // Esc closes the popup, not the dialog.
+                        // For the keyboard: Tab and the arrow keys go through
+                        // the entries, and Esc closes the popup, not the
+                        // dialog. Controls show that they have the keyboard
+                        // only when Tab is the reason they got it, so it is
+                        // unless the popup was opened with the mouse.
                         focus: true
-                        onOpened: menuChecks.itemAt(0).forceActiveFocus(Qt.PopupFocusReason)
+                        property bool byKeyboard: false
+                        onAboutToShow: byKeyboard = menuButton.visualFocus
+                        onOpened: menuChecks.itemAt(0).forceActiveFocus(byKeyboard ? Qt.TabFocusReason : Qt.PopupFocusReason)
+                        onClosed: {
+                            if (byKeyboard && menuButton.activeFocus) {
+                                menuButton.focusReason = Qt.TabFocusReason;
+                            }
+                        }
 
                         contentItem: ColumnLayout {
                             spacing: 0
@@ -1634,11 +1644,33 @@ ColumnLayout {
                                 id: menuChecks
                                 model: root.menuEntries
 
+                                function focusIndex() {
+                                    for (let i = 0; i < count; i++) {
+                                        if (itemAt(i).activeFocus) {
+                                            return i;
+                                        }
+                                    }
+                                    return -1;
+                                }
+                                function step(by) {
+                                    const next = itemAt(focusIndex() + by);
+                                    if (next) {
+                                        next.forceActiveFocus(Qt.TabFocusReason);
+                                    }
+                                }
+
                                 QQC2.CheckBox {
                                     required property var modelData
                                     text: modelData.text
                                     checked: root["cfg_" + modelData.key]
                                     onToggled: { root["cfg_" + modelData.key] = checked; root.stamp(); }
+                                    onVisualFocusChanged: {
+                                        if (visualFocus) {
+                                            menuPopup.byKeyboard = true;
+                                        }
+                                    }
+                                    Keys.onUpPressed: menuChecks.step(-1)
+                                    Keys.onDownPressed: menuChecks.step(1)
                                     QQC2.ToolTip.visible: hovered
                                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                                     QQC2.ToolTip.text: modelData.tip

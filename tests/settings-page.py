@@ -574,10 +574,18 @@ def a_background_color_that_is_cancelled(d):
 def the_menus_entries_with_the_keyboard(d):
     two_monitors_one_with_the_wallpaper(d, ShowAdvancedSettings=True)
     page = d.dialog(0)
-    page.js("menuButton.forceActiveFocus()")
+    page.js("menuButton.forceActiveFocus(Qt.TabFocusReason)")
     page.press("Space")
     d.until(lambda: page.js("menuPopup.opened"), "the menu's entries")
     entries = page.js("menuEntries.map(e => e.key)")
+    at = "[menuChecks.focusIndex(), menuChecks.itemAt(menuChecks.focusIndex()).visualFocus]"
+    equal(page.js(at), [0, True], "the first entry, and it shows")
+    page.press("Up")
+    equal(page.js(at), [0, True], "nothing above it")
+    page.press("Down", 2)
+    equal(page.js(at), [2, True], "two down")
+    page.press("Up", 2)
+    equal(page.js(at), [0, True], "and up")
     before = page.js("root['cfg_%s']" % entries[1])
     page.press("Tab")
     page.press("Space")
@@ -589,7 +597,12 @@ def the_menus_entries_with_the_keyboard(d):
     equal(sorted(reached), list(range(len(entries))), "reached with Tab")
     page.press("Escape")
     d.until(lambda: not page.js("menuPopup.visible"), "the popup to close")
-    equal(page.js("menuButton.activeFocus"), True, "back at the button")
+    equal(page.js("[menuButton.activeFocus, menuButton.visualFocus]"), [True, True], "back at the button")
+    # Nothing needs to show where the keyboard is when only the mouse is used.
+    page.js("singleFolders.forceActiveFocus()")
+    page.click("menuButton")
+    d.until(lambda: page.js("menuPopup.opened"), "the menu's entries")
+    equal(page.js(at), [0, False], "opened with a click")
 
 
 @test()
@@ -878,6 +891,12 @@ def images_with_the_keyboard(d):
     page.press("Return")
     equal(opener.opened, ["b.png"])
     equal(page.accessible(CELLS % "i => i" + "[1]")[:2], ("ListItem", "b.png"))
+    # A click on an image is a start too.
+    page.js("singleFolders.forceActiveFocus()")
+    page.click(CELLS % "i => i" + "[2]")
+    page.press("Left", 2)
+    page.press("Return")
+    equal(opener.opened, ["b.png", "a.png"], "from the clicked one")
     if os.environ.get("MMS_GRAB"):
         page.window.grabWindow().save(os.environ["MMS_GRAB"])
 

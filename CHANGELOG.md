@@ -6,12 +6,14 @@
 
 - The settings work with the keyboard throughout: the entries of
   **Desktop menu**, and the images, which the arrow keys choose and Return
-  opens. Screen readers get names for the lists and images.
+  opens, from the one that was clicked or reached with Tab. Screen readers
+  get names for the lists and images.
 
 ### Fixed
 
-- The lock screen's settings page replaced the lock screen's own folders
-  and settings with the desktop's when those were newer.
+- With another wallpaper type on the desktop, the lock screen's settings
+  page replaced the lock screen's folders and settings with newer ones of
+  another activity or of a monitor that is off.
 - A monitor that was off while a folder was removed, or its image deleted,
   still showed that image when it came back.
 - A background color stayed on its button after the color dialog was
