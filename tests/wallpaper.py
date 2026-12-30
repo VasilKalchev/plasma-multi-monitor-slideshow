@@ -371,6 +371,24 @@ def sharp_on_a_scaled_monitor(d):
     equal([d.color(0, x) for x in (0.2, 0.3, 0.7, 0.8)], ["#000000", RED, RED, "#000000"])
 
 
+@test(ONE, dpr=2)
+def a_centered_picture_on_a_monitor_that_grows(d):
+    # Its scaling is lowered, or it gets a higher resolution.
+    d.picture("one/a.png", RED, "400x200")
+    d.start(SinglePaths=[d.folder("one")], SingleFillMode=6, SingleBlur=False)
+    size = "[front.shrunk, front.paintedWidth, front.paintedHeight]"
+    equal(d.js(size), [True, 320, 160], "larger than the monitor")
+    d.js("root.width = 640; root.height = 360")
+    d.until(lambda: d.js("front.width") == 640, "the new size")
+    d.settle()
+    d.until(lambda: d.js("front.status === Image.Ready"), "the picture")
+    equal(d.js(size), [False, 400, 200], "its own size")
+    d.js("root.width = 320; root.height = 180")
+    d.until(lambda: d.js("front.width") == 320, "the old size")
+    d.until(lambda: d.js("front.shrunk && front.status === Image.Ready"), "the picture")
+    equal(d.js(size), [True, 320, 160], "and back")
+
+
 @test()
 def photos_taken_on_their_side(d):
     d.picture("one/a.jpg", RED, "300x400", "xc:" + BLUE, "+append")

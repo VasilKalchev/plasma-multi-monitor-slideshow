@@ -129,6 +129,12 @@ Image {
         turned = false;
     }
     onSingleFillModeChanged: shrunk = false
+    // Or another size of the monitor, on which it may fit as it is: a fitted
+    // picture would be enlarged. decodeAgain() decides anew. Not on
+    // decodeSize, which `shrunk` itself changes.
+    onWidthChanged: shrunk = false
+    onHeightChanged: shrunk = false
+    onMonitorScaleChanged: shrunk = false
 
     // From the opacity it has now.
     function fadeTo(value) {
