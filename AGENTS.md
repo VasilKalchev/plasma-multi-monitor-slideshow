@@ -152,7 +152,9 @@ script refuses to replace a folder that is a git checkout.
   monitors' tiles follow the accent color, which may come from the
   wallpaper, while some widget styles (Kvantum themes) keep their own:
   if they clash, replace `Kirigami.Theme.highlightColor` in the copy's
-  `config.qml` with a color that fits. Before a release, set the coming
+  `config.qml` with a color that fits, and `Kirigami.Theme.linkColor`,
+  which follows the accent color too. Resize the window a few seconds
+  after the dialog opened: at once, Plasma undoes it. Before a release, set the coming
   version in the copy's `metadata.json`: the advanced settings show it.
   Resize the dialog back at the end, as Plasma remembers its size. Run the
   copy's `utils/deploy.sh`, open the dialog with the `qdbus …
