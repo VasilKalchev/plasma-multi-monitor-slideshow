@@ -686,6 +686,7 @@ ColumnLayout {
     readonly property string metadataPath: decodeURIComponent(
         String(Qt.resolvedUrl("../../metadata.json")).replace(/^file:\/\//, ""))
     readonly property string storeUrl: "https://store.kde.org/p/2375225/"
+    readonly property string donateUrl: "https://ko-fi.com/vasilkalchev"
     readonly property string storeApi: "https://api.kde-look.org/ocs/v1/content/data/2375225?format=json"
     property string version: ""
     property string latestVersion: ""
@@ -1834,16 +1835,16 @@ ColumnLayout {
 
     // Above the folders and images, at the right: the installed version,
     // small and faint, with a button that asks the KDE Store for a newer
-    // one, and the checkbox that shows the advanced settings, the version
-    // among them. The checkbox comes last and what the check found comes
-    // before the version, so a text that comes or goes moves neither the
-    // checkbox nor the button. The row ends where the settings' room
+    // one, a link to donate, and the checkbox that shows the advanced
+    // settings. The checkbox comes last and what the check found comes
+    // before the version, so a text that comes or goes moves nothing
+    // else. The row ends where the settings' room
     // ends: the dialog's scroll bar, when it comes, takes its width from
     // the margin, and the checkbox stays under the mouse.
     RowLayout {
         id: advancedRow
         visible: !root.followsDesktop
-        readonly property bool showVersion: root.version !== "" && settingsGrid.advanced
+        readonly property bool showVersion: root.version !== ""
         Layout.alignment: Qt.AlignRight
         // A layout with a filling child fills too, unless told not to.
         Layout.fillWidth: false
@@ -1929,16 +1930,54 @@ ColumnLayout {
             QQC2.ToolTip.text: text
         }
 
+        QQC2.AbstractButton {
+            id: donateButton
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            hoverEnabled: true
+            focusPolicy: Qt.TabFocus
+            padding: Kirigami.Units.smallSpacing / 2
+            text: i18nd(td, "Donate")
+            Accessible.role: Accessible.Link
+            Accessible.name: text
+            onClicked: Qt.openUrlExternally(root.donateUrl)
+
+            contentItem: QQC2.Label {
+                font.family: Kirigami.Theme.smallFont.family
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                font.underline: donateButton.hovered
+                color: Kirigami.Theme.linkColor
+                text: donateButton.text
+            }
+            background: Rectangle {
+                radius: Kirigami.Units.cornerRadius
+                color: "transparent"
+                border.width: donateButton.visualFocus ? 1 : 0
+                border.color: Kirigami.Theme.highlightColor
+            }
+
+            HoverHandler {
+                cursorShape: Qt.PointingHandCursor
+            }
+
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            QQC2.ToolTip.text: root.donateUrl
+        }
+
         QQC2.CheckBox {
             id: advancedCheck
             Layout.leftMargin: Kirigami.Units.gridUnit
+            // The row would round a height like 20.28 px up, and at 21 the
+            // style draws the box a pixel lower than its text, unlike on
+            // the page's other checkboxes.
+            Layout.preferredHeight: Math.floor(implicitHeight)
             text: i18nd(td, "Advanced")
             checked: root.cfg_ShowAdvancedSettings
             onToggled: { root.cfg_ShowAdvancedSettings = checked; root.stamp(); }
 
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            QQC2.ToolTip.text: i18nd(td, "Shows Desktop menu, Similar colors, monitor sizes, spanned-image settings and the version. Hidden settings still apply.")
+            QQC2.ToolTip.text: i18nd(td, "Shows Desktop menu, Similar colors, monitor sizes and spanned-image settings. Hidden settings still apply.")
         }
     }
 

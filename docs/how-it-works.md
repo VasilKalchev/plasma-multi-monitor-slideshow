@@ -347,8 +347,8 @@ Above them are the settings, the basic ones first: Change every, Order,
 Positioning, Background and Monitors. The **Advanced** checkbox, above
 the folders and images at the right, shows the advanced ones under them
 (`ShowAdvancedSettings`, shared by the screens like every setting):
-Desktop menu, Similar colors, the monitors' sizes, the spanned-image
-settings and the version. Hidden, they still apply. The
+Desktop menu, Similar colors, the monitors' sizes and the spanned-image
+settings. Hidden, they still apply. The
 page picks a layout by its width: two columns (the slideshow on the
 left, the monitors, Similar colors and the spanned images on the right,
 the basic settings above the advanced ones), one column in which Change every and Order
@@ -391,8 +391,8 @@ executable engine (Qt's `XMLHttpRequest` doesn't read local files).
 The refresh button next to it fetches the store's OCS API
 (`api.kde-look.org/ocs/v1/content/data/2375225`), which Get New Plugins
 reads too, and compares its `version`; nothing is fetched until it's
-clicked. What it found goes before the version, so neither the button
-nor the checkbox moves. The button is drawn by the page, a 12 px icon:
+clicked. What it found goes before the version, so nothing else in the
+row moves. A link to donate comes between the button and the checkbox. The button is drawn by the page, a 12 px icon:
 the style's tool button is 32 px tall, with its icon above the middle,
 and sat high next to the version's text.
 

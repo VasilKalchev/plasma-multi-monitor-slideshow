@@ -8,6 +8,8 @@
   **Desktop menu**, and the images, which the arrow keys choose and Return
   opens, from the one that was clicked or reached with Tab. Screen readers
   get names for the lists and images.
+- The settings always show the plugin's version and the button that checks
+  for a newer one, not only with **Advanced** ticked.
 
 ### Fixed
 

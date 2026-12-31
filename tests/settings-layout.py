@@ -100,8 +100,9 @@ GROUP_GAP = 12
 # The settings that belong together, by their labels.
 GROUPS = [["Change every:", "Order:"], ["Positioning:", "Background:"], ["Monitors:"],
           ["Desktop menu:"], ["Similar colors:"], ["Spanned images:"]]
-# The version row's texts, shown with the advanced settings, next to their
-# checkbox.
+# The texts next to the checkbox that shows the advanced settings: the
+# version's, always shown, and the link.
+DONATE_TEXT = "Donate"
 VERSION_TEXTS = ["Check for updates", "Try again", "Checking…", "This is the latest version.",
                  "Couldn't reach the KDE Store."]
 TOGGLE_TEXT = "Advanced"
@@ -125,7 +126,7 @@ def in_version_row(item):
 
 def is_advanced(item):
     t = item["text"]
-    return t in ADVANCED_LABELS or in_version_row(item) or t.endswith("″") or t == "unknown"
+    return t in ADVANCED_LABELS or t.endswith("″") or t == "unknown"
 
 
 # -- test folders --
@@ -477,7 +478,7 @@ def check_case(case, res, setup):
             if not any(i["text"] == t for i in settings):
                 problems.append("shown, the advanced settings have no %r" % t)
     texts = [i["text"] for i in settings]
-    for t in ["Change every:", "Positioning:"] + (["Monitors:"] if len(SETUPS[setup]) > 1 else []):
+    for t in ["Change every:", "Positioning:", DONATE_TEXT] + (["Monitors:"] if len(SETUPS[setup]) > 1 else []):
         if t not in texts:
             problems.append("no %r" % t)
 
@@ -503,11 +504,14 @@ def check_pair(hidden, shown):
         return problems
     if abs(th["x"] - ts["x"]) > TOL or abs(th["w"] - ts["w"]) > TOL:
         problems.append("the %r checkbox moves sideways, from x %.0f to %.0f" % (TOGGLE_TEXT, th["x"], ts["x"]))
-    below = [i for i in shown["items"] if is_advanced(i) and not in_version_row(i)
+    below = [i for i in shown["items"] if is_advanced(i)
              and i["y"] + i["h"] > ts["y"] + TOL]
     if below:
         problems.append("shown, these advanced settings reach below the %r checkbox: %s"
                         % (TOGGLE_TEXT, ", ".join(name(i) for i in below)))
+    versions = [sorted(i["text"] for i in r["items"] if in_version_row(i)) for r in (hidden, shown)]
+    if versions[0] != versions[1]:
+        problems.append("the version's texts change with the advanced settings: %s, then %s" % tuple(versions))
     by_path = {i["path"]: i for i in shown["items"]}
     for i in hidden["items"]:
         if i["y"] + i["h"] > th["y"] + TOL or i["kind"] == "split":

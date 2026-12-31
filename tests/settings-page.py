@@ -863,6 +863,34 @@ def d_picture(d):
 
 
 @test()
+def the_link_to_donate(d):
+    from PySide6.QtCore import QObject, QUrl, Slot
+    from PySide6.QtGui import QDesktopServices
+
+    class Opener(QObject):
+        opened = []
+
+        @Slot(QUrl)
+        def open(self, url):
+            self.opened.append(url.toString())
+
+    opener = Opener()
+    QDesktopServices.setUrlHandler("https", opener, "open")
+    d.picture("one/a.png", RED)
+    d.plug(0, SinglePaths=[d.folder("one")], SlideInterval=0)
+    page = d.dialog(0)
+    url = page.js("donateUrl")
+    page.click("donateButton")
+    equal(opener.opened, [url])
+    page.js("advancedCheck.forceActiveFocus(Qt.TabFocusReason)")
+    page.press("Backtab")
+    equal(page.js("donateButton.visualFocus"), True, "reached with Shift+Tab")
+    page.press("Space")
+    equal(opener.opened, [url, url])
+    equal(page.accessible("donateButton")[:2], ("Link", "Donate"))
+
+
+@test()
 def images_with_the_keyboard(d):
     from PySide6.QtCore import QObject, QUrl, Slot
     from PySide6.QtGui import QDesktopServices
